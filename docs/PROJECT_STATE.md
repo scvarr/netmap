@@ -1,17 +1,11 @@
-# Текущее состояние NetMap
+# Состояние NetMap
 
-## Baseline
+## CURRENT
 
-Проверенный SHA реализации на `main` — `57a44fe33a6ba08e6ac5001400165e7e35b763e9`.
+База документационного переноса — 848a21f3753ea0974f3d6f9706213f52da5aebad. Кодовый SHA проверенной реализации — 57a44fe33a6ba08e6ac5001400165e7e35b763e9.
 
-Исходная сверка модульной конструкции проведена по `040bcdd724fe17630e9a0bff53820a7174b875d1`.
+### Доступно пользователю
 
-**CURRENT** — доступная реализация. **IMPLEMENTED** — путь существует. **ACCEPTED** — проверен указанный сценарий.
-**PARTIAL** — доступна часть целевого цикла. **OPEN** — работа или решение
-остаются. **RECHECK REQUIRED** — доступный путь требует адресной перепроверки.
-**DECIDED TARGET** — принято требование к будущей реализации.
-
-## Реализовано и доступно пользователю
 
 - **L1.** PhysicalObject, ConnectionPoint, Connection/ConnectionMember, Cable,
   NetworkInterface и физические bindings. Обычный connect/disconnect и
@@ -46,7 +40,7 @@
   принятым внешним lifecycle MOD-03B-2A/B/C, C-CAP-01-03 реализует редакторы
   точной разводки BaseTemplate и ModuleTemplate. C-CAP-01-04A/B прошли все
   десять сценариев ручной инженерной приёмки 26 ноября 2026 года.
-  [Границы приёмки](L1_CONNECTIVITY.md#ручная-инженерная-приёмка-c-cap-01-04ab).
+  [Границы приёмки](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/L1_CONNECTIVITY.md#ручная-инженерная-приёмка-c-cap-01-04ab).
 - **L1-TRACE-PERF-01 и PERF-003 IMPLEMENTED, ACCEPTED.** Реализация прошла
   внешнее ревью. На основной БД пользовательский замер дал TTFB 49,61 мс
   вместо 14,80 с для проверенного объектного запроса.
@@ -55,13 +49,13 @@
 - **L1-OPTICAL-01A/B/C и серия L1-OPTICAL-01 IMPLEMENTED, ACCEPTED.**
   Принята реализация на SHA `e3a2df5760619ab49f08118cb4488bb40b806076`.
   FN-050 закрыт. FN-048 закрыт частично.
-  [Ручная приёмка 26–27 ноября 2026 года](L1_CONNECTIVITY.md#ручная-приёмка-l1-optical-01).
+  [Ручная приёмка 26–27 ноября 2026 года](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/L1_CONNECTIVITY.md#ручная-приёмка-l1-optical-01).
 
 - **CAT-D-SIMPLIFY-01 IMPLEMENTED, ACCEPTED.** Совместимость Cable определяется
   типами окончаний. Матрица симметрична и хранит пары UUID. SM/MM задаётся
   в характеристиках модели трансивера. Одиночное подключение, bulk и reconnect показывают результаты
   ALLOW/DENY/UNKNOWN. Workspace v17 сохраняет правила, типы, линии и маркировку.
-  [Физический контракт](L1_CONNECTIVITY.md#справочники-и-совместимость).
+  [Физический контракт](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/L1_CONNECTIVITY.md#справочники-и-совместимость).
 
 - **CAT-D-05 IMPLEMENTED, ACCEPTED.** Раздельные справочники типов портов трансиверов
   и отсеков. Установка сверяет вид места и UUID типа.
@@ -92,7 +86,7 @@
   трансиверы с учётом FRONT/REAR, сохраняя реальные UUID и Cable.
   MOD-03B и MOD-03C IMPLEMENTED, ACCEPTED. C-CAP-MOD-01 IMPLEMENTED.
   Пассивная ModuleTemplate continuity задаётся явными member mappings через API и графический редактор C-CAP-01-03B.
-  [Контракт](L1_CONNECTIVITY.md#c-cap-mod-01--passive-moduletemplate-continuity).
+  [Контракт](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/L1_CONNECTIVITY.md#c-cap-mod-01--passive-moduletemplate-continuity).
   QSFP breakout и смена аппаратного режима остаются OPEN.
 - **Карта.** DOC-LOC-03 PARTIAL. Есть стрелочная расстановка, сортировка
   Location и порядок непосредственного оборудования. Остался grid-specific
@@ -102,39 +96,14 @@
 
 ## Открытые инженерные ограничения
 
-- Независимые канонические сети карт, persisted NetworkWorkspace, auth,
-  ACL, sharing, activity и отдельная переносимость определений.
+- Независимые канонические сети Workspace, управление доступом,
+  совместная история и отдельная переносимость определений отсутствуют.
 - IA-01–IA-06, PERF-002, PERF-004 и PERF-005 остаются OPEN.
 
-## Пользовательская приёмка и перепроверки
+## Гейты и ближайший этап
 
-**ACCEPTED в проверенных границах.** Ручная приёмка покрыла bulk create и delete
-на отдельных наборах по 48 Cable, группировку подключений по панелям,
-переподключение с исправленным порядком портов, автоматический маршрут и его
-подсветку, создание оборудования с initial Location и переименование с
-сохранением связей. Проверены также базовый lifecycle шаблонов (HV-01),
-локальное восстановление черновика, PortType и сохранение компоновки из настроек
-Location с reload и проверкой независимости второго варианта.
+G1 **CLOSED/ACCEPTED** в пределах текущего implicit workspace. [Свидетельства и ограничения](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/L1_CONNECTIVITY.md#L707-L755). AUD-12 **CLOSED/ACCEPTED**. G2 **OPEN**.
 
-**RECHECK REQUIRED.** Открыты отдельные проверки редакторов, карточек и дерева
-Location, графического copy, ручной работы с grid и визуальной геометрии карты.
-Перечень проверок и их место перед приёмкой ведутся в
-[BACKLOG](BACKLOG.md#проверки-доступных-сценариев). Восстановление обычного кабельного
-сценария после конфликта также не подтверждено прежней ручной приёмкой.
+**DECIDED TARGET:** предметные контракты G2 доступны через [индекс](README.md). Новый Workbench и владение Workspace относятся к целевому состоянию.
 
-## Статус готовности L1
-
-- [G1 · L1 CONNECTIVITY COMPLETE](BACKLOG.md#g1--l1-connectivity-complete) — **CLOSED**.
-  Инженерная реализация **ACCEPTED** в границах implicit workspace.
-  FN-058 закрыт после merge corrective. Формальное закрытие вступает в силу
-  после внешнего ревью и merge DOC-G1-CLOSE-01.
-  [Свидетельства приёмки](L1_CONNECTIVITY.md#итоговая-инженерная-приёмка-g1).
-- [G2 · L1 PRODUCT COMPLETE](BACKLOG.md#g2--l1-product-complete) — **OPEN**.
-  Требует принятого G1, продуктовых границ, UX, производительности и итогового
-  интеграционного прогона. Продуктовый L2 зависит от G2, продуктовый L3 — от L2.
-
-## Действующие контракты
-
-[Архитектура](ARCHITECTURE.md) · [Физическая связность](L1_CONNECTIVITY.md) ·
-[UX/IA](UX_IA_CONTRACT.md) · [Итоговая приёмка](L1_REFERENCE_NETWORK.md) ·
-[Оставшаяся работа](BACKLOG.md) · [Открытые решения](OPEN_DECISIONS.md).
+**OPEN:** [технические вопросы](OPEN_DECISIONS.md). TECH-01 согласован, не начат, стек не выбран. Ближайшая граница — внешняя проверка и приёмка документационного переноса, затем предварительная декомпозиция G2 по [последовательности](BACKLOG.md).

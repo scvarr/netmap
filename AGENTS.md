@@ -65,11 +65,15 @@ Permanent NetMap rules:
 
 ## Interface consistency
 
-- Apply these requirements to new and changed interfaces. Inspect comparable
-  screens and follow the [UX/IA contract](docs/UX_IA_CONTRACT.md).
-- Reuse PageShell, PageHeader, Breadcrumbs, and existing styles for buttons,
-  fields, tables, and messages where applicable. Follow existing control sizes,
-  spacing, and colors. Add CSS only for feature-specific behaviour.
+- For changes to the CURRENT client, inspect comparable screens and reuse
+  PageShell, PageHeader, Breadcrumbs and existing styles where applicable.
+  Follow existing control sizes, spacing and colors. Add feature-specific CSS.
+- Build the new Workbench from scratch after TECH-01 and stack acceptance.
+  Use the [Workbench UX/IA contract](docs/UX_IA_CONTRACT.md). The current
+  React components, styles and routes serve as baseline and regression evidence.
+  This client decision leaves server architecture to its own contracts.
+- Preserve RU/EN through typed i18n, accessibility, IA/PERF, exact selection,
+  engineering guarantees and acceptance evidence.
 - Check applicable dialogs, responsive layouts, keyboard focus, action
   hierarchy, confirmations, typography, localization, and control states.
 - For substantial UI changes, provide browser evidence for affected flows
