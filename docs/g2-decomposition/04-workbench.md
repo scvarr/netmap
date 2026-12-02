@@ -1,6 +1,6 @@
 # DEC-04 — новый Workbench
 
-**PROPOSED · 2026-12-02.** DEC-03 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Источники: [03-editors, 05-pair-editor, 06-layouts/projection/workbench, 07-trace-ux](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), UX_IA_CONTRACT, ACCEPTANCE, COMMANDS/SCENARIOS, FIELD_NOTES_MAP, TECH-01. Новый клиент с нуля после TECH-01; CURRENT — baseline, не эталон кода. Не выбираем стек, layout shell или физическую модульность сейчас.
+**ACCEPTED · 2026-12-03.** Workbench и пользовательские серии согласованы пользователем. DEC-03 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Источники: [03-editors, 05-pair-editor, 06-layouts/projection/workbench, 07-trace-ux](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), UX_IA_CONTRACT, ACCEPTANCE, COMMANDS/SCENARIOS, FIELD_NOTES_MAP, TECH-01. Новый клиент с нуля после TECH-01; CURRENT — baseline, не эталон кода. Не выбираем стек, layout shell или физическую модульность сейчас.
 
 ## 1. Семейства
 
