@@ -1,6 +1,6 @@
 # DEC-03 — предметное ядро G2
 
-**PROPOSED · 2026-12-02.** DEC-02 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Предварительные семейства, не milestone-ветки. Источники: [контракты 03–05, 07, стыки 02/06/08/09/10/11](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), COMMANDS-01/02/05/07, SCENARIOS-01/02/05/07, TECHNICAL_OPEN-01/02, G1_REGRESSIONS, FIELD_NOTES_MAP. Рабочие LC/I/FND из DEC-01/02.
+**ACCEPTED · 2026-12-02.** Предметное ядро согласовано пользователем. DEC-02 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Предварительные семейства, не milestone-ветки. Источники: [контракты 03–05, 07, стыки 02/06/08/09/10/11](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), COMMANDS-01/02/05/07, SCENARIOS-01/02/05/07, TECHNICAL_OPEN-01/02, G1_REGRESSIONS, FIELD_NOTES_MAP. Рабочие LC/I/FND из DEC-01/02.
 
 ## 1. Семейства и ответственность
 
