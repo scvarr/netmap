@@ -1,6 +1,6 @@
 # AUD-12.02 — Workspace, первичная инициализация и доступ
 
-**DECIDED TARGET · синтез подготовлен к рассмотрению.** Не описание реализации. Основания: [01](01-foundation.md), [UXV2-01/02](../source/01-start.md), [AUD-02](../source/aud-02.md), [AUD-09.1/2](../source/aud-09a.md), [AUD-09.2](../source/aud-09b.md), [AUD-09.3/4](../source/aud-09c.md), [AUD-09.8](../source/aud-09d.md), [CA-02/22/31](../decisions/access.md), [CA-34](../decisions/transactions.md), [CA-32](../decisions/libraries.md), [CA-38](../decisions/plans.md), [CA-39](../decisions/history-layouts.md). Main 848a21f3: PROJECT_STATE L105–107, OPEN_DECISIONS C, BACKLOG §6: полноценная изоляция и доступ — будущая работа.
+**DECIDED TARGET · синтез принят пользователем 2026-12-02.** Не описание реализации. Основания: [01](01-foundation.md), [UXV2-01/02](../source/01-start.md), [AUD-02](../source/aud-02.md), [AUD-09.1/2](../source/aud-09a.md), [AUD-09.2](../source/aud-09b.md), [AUD-09.3/4](../source/aud-09c.md), [AUD-09.8](../source/aud-09d.md), [CA-02/22/31](../decisions/access.md), [CA-34](../decisions/transactions.md), [CA-32](../decisions/libraries.md), [CA-38](../decisions/plans.md), [CA-39](../decisions/history-layouts.md). Main 848a21f3: PROJECT_STATE L105–107, OPEN_DECISIONS C, BACKLOG §6: полноценная изоляция и доступ — будущая работа.
 
 ## 1. Первый запуск и восстановление доступа
 
