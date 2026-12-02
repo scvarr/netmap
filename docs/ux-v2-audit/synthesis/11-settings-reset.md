@@ -1,6 +1,6 @@
 # AUD-12.11 — эксплуатация: настройки, сбросы и аудит
 
-**DECIDED TARGET · часть блока 11, подготовлена к рассмотрению.** Источники: [UXV2-08.02](../source/07-history-settings.md), [AUD-10.7](../source/aud-10b.md), [AUD-11.7/8](../source/aud-11c.md), CA-19/20/21/22/28/31/34/42. [11-operations](11-operations.md) — backup/restore/maintenance; [02](02-workspace-access.md) — bootstrap и auth; [08-audit-retention](08-audit-retention.md) — единая норма сроков и аудита; [10-boundary](10-boundary.md) — выдача и недоверенный ввод.
+**DECIDED TARGET · часть блока 11, принята пользователем 2026-12-02.** Источники: [UXV2-08.02](../source/07-history-settings.md), [AUD-10.7](../source/aud-10b.md), [AUD-11.7/8](../source/aud-11c.md), CA-19/20/21/22/28/31/34/42. [11-operations](11-operations.md) — backup/restore/maintenance; [02](02-workspace-access.md) — bootstrap и auth; [08-audit-retention](08-audit-retention.md) — единая норма сроков и аудита; [10-boundary](10-boundary.md) — выдача и недоверенный ввод.
 
 ## 1. Централизованная типизированная конфигурация
 
