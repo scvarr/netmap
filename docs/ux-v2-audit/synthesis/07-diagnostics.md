@@ -1,6 +1,6 @@
 # AUD-12.07 — диагностика, точные доказательства и составной путь
 
-**DECIDED TARGET · синтез подготовлен к рассмотрению.** Источники: [AUD-08](../source/aud-08.md), [UXV2-06](../source/06-trace-service.md), [CA-13/14/15](../decisions/diagnostics-cables.md), [CA-18/33](../decisions/boundary.md), [CA-23/24](../decisions/l1-l2-l3.md), CA-02/27/34/35/43. Main 848a21f3: L1_CONNECTIVITY L212–304, L620–634, L689–755, L915–1035; L1_TRACE_PERF_01. [05](05-connectivity.md) — канонические пары; [06](06-workbench.md) — контекст; [07-trace-ux](07-trace-ux.md) — запуск, отображение, исправление. Форматы API/хранения/алгоритмы OPEN, не новая реализация.
+**DECIDED TARGET · синтез принят пользователем 2026-12-02.** Источники: [AUD-08](../source/aud-08.md), [UXV2-06](../source/06-trace-service.md), [CA-13/14/15](../decisions/diagnostics-cables.md), [CA-18/33](../decisions/boundary.md), [CA-23/24](../decisions/l1-l2-l3.md), CA-02/27/34/35/43. Main 848a21f3: L1_CONNECTIVITY L212–304, L620–634, L689–755, L915–1035; L1_TRACE_PERF_01. [05](05-connectivity.md) — канонические пары; [06](06-workbench.md) — контекст; [07-trace-ux](07-trace-ux.md) — запуск, отображение, исправление. Форматы API/хранения/алгоритмы OPEN, не новая реализация.
 
 ## 1. Независимые семантики
 

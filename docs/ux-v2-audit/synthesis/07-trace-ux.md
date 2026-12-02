@@ -1,6 +1,6 @@
 # AUD-12.07 — трассировка и рабочий процесс диагностики
 
-**DECIDED TARGET · часть блока 07, подготовлена к рассмотрению.** Источники [UXV2-06](../source/06-trace-service.md), [AUD-08](../source/aud-08.md), [AUD-07](../source/aud-07b.md), CA-13/14/23/26/27/33/34/39; main C-CAP-01-04B и L1-OPTICAL-01C. Доказательства — [07-diagnostics](07-diagnostics.md); общий контекст — [06-workbench](06-workbench.md); геометрия — [06-projection](06-projection.md); адреса/A/B — [05-pair-editor](05-pair-editor.md).
+**DECIDED TARGET · часть блока 07, принята пользователем 2026-12-02.** Источники [UXV2-06](../source/06-trace-service.md), [AUD-08](../source/aud-08.md), [AUD-07](../source/aud-07b.md), CA-13/14/23/26/27/33/34/39; main C-CAP-01-04B и L1-OPTICAL-01C. Доказательства — [07-diagnostics](07-diagnostics.md); общий контекст — [06-workbench](06-workbench.md); геометрия — [06-projection](06-projection.md); адреса/A/B — [05-pair-editor](05-pair-editor.md).
 
 ## 1. Единый контекстный запуск
 
