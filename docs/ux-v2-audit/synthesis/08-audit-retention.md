@@ -1,6 +1,6 @@
 # AUD-12.08 — независимые сроки хранения и аудит
 
-**DECIDED TARGET · часть блока 08, подготовлена к рассмотрению.** Продолжение [08-transactions](08-transactions.md), разделы 6–7. Источники: [CA-05](../decisions/plans.md), [CA-21](../decisions/transactions.md), [CA-36](../decisions/history-layouts.md), [CA-20/42](../decisions/audit.md), [AUD-10.6/7](../source/aud-10b.md). Эксплуатационные механизмы в 11, не дублировать нормы.
+**DECIDED TARGET · часть блока 08, принята пользователем 2026-12-02.** Продолжение [08-transactions](08-transactions.md), разделы 6–7. Источники: [CA-05](../decisions/plans.md), [CA-21](../decisions/transactions.md), [CA-36](../decisions/history-layouts.md), [CA-20/42](../decisions/audit.md), [AUD-10.6/7](../source/aud-10b.md). Эксплуатационные механизмы в 11, не дублировать нормы.
 
 ## 6. Независимые сроки хранения
 

@@ -1,6 +1,6 @@
 # AUD-12.08 — транзакции и история
 
-**DECIDED TARGET · синтез подготовлен к рассмотрению.** Источники: [AUD-09.6–8](../source/aud-09d.md), [AUD-10.1–4](../source/aud-10a.md), [AUD-10.5–7](../source/aud-10b.md), [UXV2-07.4/5](../source/07-history-settings.md), [CA-21/34](../decisions/transactions.md), [CA-05/37/38](../decisions/plans.md), [CA-36/39/09](../decisions/history-layouts.md), [CA-20/42](../decisions/audit.md). Main 848a21f3: ARCHITECTURE L77–136, L1_CONNECTIVITY L67–77, UX_IA_CONTRACT L270–283, OPEN_DECISIONS C, BACKLOG §6. Предметные эффекты команд — 02–07/09–11. Состояние, API, механизмы хранения и UI ниже — семантический контракт, не утверждённые имена типов или реализация.
+**DECIDED TARGET · синтез принят пользователем 2026-12-02.** Источники: [AUD-09.6–8](../source/aud-09d.md), [AUD-10.1–4](../source/aud-10a.md), [AUD-10.5–7](../source/aud-10b.md), [UXV2-07.4/5](../source/07-history-settings.md), [CA-21/34](../decisions/transactions.md), [CA-05/37/38](../decisions/plans.md), [CA-36/39/09](../decisions/history-layouts.md), [CA-20/42](../decisions/audit.md). Main 848a21f3: ARCHITECTURE L77–136, L1_CONNECTIVITY L67–77, UX_IA_CONTRACT L270–283, OPEN_DECISIONS C, BACKLOG §6. Предметные эффекты команд — 02–07/09–11. Состояние, API, механизмы хранения и UI ниже — семантический контракт, не утверждённые имена типов или реализация.
 
 ## 1. Граница инженерной записи
 
