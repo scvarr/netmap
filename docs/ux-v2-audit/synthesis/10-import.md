@@ -1,6 +1,6 @@
 # AUD-12.10 — импорт, управляемое сопоставление и атомарность
 
-**DECIDED TARGET · часть блока 10, подготовлена к рассмотрению.** [10-portability](10-portability.md) — состав и определения; [10-boundary](10-boundary.md) — граница и выдача. [CA-07/40](../decisions/import.md), [CA-17/32](../decisions/libraries.md), [CA-35](../decisions/templates.md), CA-18/31/34/39/41, [AUD-11.4/8](../source/aud-11b.md), [AUD-11.8](../source/aud-11c.md). Общая запись и Undo/Redo — 08.
+**DECIDED TARGET · часть блока 10, принята пользователем 2026-12-02.** [10-portability](10-portability.md) — состав и определения; [10-boundary](10-boundary.md) — граница и выдача. [CA-07/40](../decisions/import.md), [CA-17/32](../decisions/libraries.md), [CA-35](../decisions/templates.md), CA-18/31/34/39/41, [AUD-11.4/8](../source/aud-11b.md), [AUD-11.8](../source/aud-11c.md). Общая запись и Undo/Redo — 08.
 
 ## 1. Режимы импорта и identity
 

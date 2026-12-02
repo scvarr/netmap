@@ -1,6 +1,6 @@
 # AUD-12.10 — граничный контекст и безопасная выдача
 
-**DECIDED TARGET · часть блока 10, подготовлена к рассмотрению.** [CA-18/33](../decisions/boundary.md), [CA-07/40](../decisions/import.md), [CA-41/28](../decisions/operations.md), CA-20/21/34/42. [10-portability](10-portability.md) — состав; [10-import](10-import.md) — сопоставление и запись; [07-diagnostics](07-diagnostics.md) §3–4 — единственный предметный контракт смысла составного trace/evidence; [08-audit-retention](08-audit-retention.md) — аудит и сроки; 11 — полный backup/restore.
+**DECIDED TARGET · часть блока 10, принята пользователем 2026-12-02.** [CA-18/33](../decisions/boundary.md), [CA-07/40](../decisions/import.md), [CA-41/28](../decisions/operations.md), CA-20/21/34/42. [10-portability](10-portability.md) — состав; [10-import](10-import.md) — сопоставление и запись; [07-diagnostics](07-diagnostics.md) §3–4 — единственный предметный контракт смысла составного trace/evidence; [08-audit-retention](08-audit-retention.md) — аудит и сроки; 11 — полный backup/restore.
 
 ## 1. Три режима внешней границы
 

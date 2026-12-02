@@ -1,6 +1,6 @@
 # AUD-12.10 — переносимость: пакет, выборка и определения
 
-**DECIDED TARGET · синтез подготовлен к рассмотрению.** Источники: [AUD-11.1–3](../source/aud-11a.md), [AUD-11.4](../source/aud-11b.md), [AUD-11.8](../source/aud-11c.md), [PORT-01–10](../source/aud-11d.md), [CA-07/40](../decisions/import.md), [CA-17/32](../decisions/libraries.md), [CA-18/33](../decisions/boundary.md), [CA-35](../decisions/templates.md), CA-09/13/14/15/16/23/24/28/31/39/41/42. Main 848a21f3: L1_REFERENCE_NETWORK L7–31/129–174, ARCHITECTURE L77–136/137–162, L1_CONNECTIVITY L45–79/620–634, OPEN_DECISIONS C/E. См. [10-import](10-import.md) — сопоставление/запись; [10-boundary](10-boundary.md) — граничная проекция/выдача; 02–08 — предметные нормы, 09 — планы, 11 — backup/restore.
+**DECIDED TARGET · синтез принят пользователем 2026-12-02.** Источники: [AUD-11.1–3](../source/aud-11a.md), [AUD-11.4](../source/aud-11b.md), [AUD-11.8](../source/aud-11c.md), [PORT-01–10](../source/aud-11d.md), [CA-07/40](../decisions/import.md), [CA-17/32](../decisions/libraries.md), [CA-18/33](../decisions/boundary.md), [CA-35](../decisions/templates.md), CA-09/13/14/15/16/23/24/28/31/39/41/42. Main 848a21f3: L1_REFERENCE_NETWORK L7–31/129–174, ARCHITECTURE L77–136/137–162, L1_CONNECTIVITY L45–79/620–634, OPEN_DECISIONS C/E. См. [10-import](10-import.md) — сопоставление/запись; [10-boundary](10-boundary.md) — граничная проекция/выдача; 02–08 — предметные нормы, 09 — планы, 11 — backup/restore.
 
 ## 1. Назначение и виды переносимых данных
 
