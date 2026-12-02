@@ -1,6 +1,6 @@
 # AUD-12.01 — основания и границы целевой архитектуры
 
-**DECIDED TARGET · синтез подготовлен к рассмотрению.** Не описание реализованного приложения. База main [848a21f3](https://github.com/scvarr/netmap/tree/848a21f3753ea0974f3d6f9706213f52da5aebad), проектные источники на [6ff4f27e](https://github.com/scvarr/netmap/tree/6ff4f27e5cdd62c0d6c5382ac45d81ac9d8c3654). G1 CLOSED/ACCEPTED; G2 OPEN. Новых продуктовых решений не вводится.
+**DECIDED TARGET · синтез принят пользователем 2026-12-02.** Не описание реализованного приложения. База main [848a21f3](https://github.com/scvarr/netmap/tree/848a21f3753ea0974f3d6f9706213f52da5aebad), проектные источники на [6ff4f27e](https://github.com/scvarr/netmap/tree/6ff4f27e5cdd62c0d6c5382ac45d81ac9d8c3654). G1 CLOSED/ACCEPTED; G2 OPEN. Новых продуктовых решений не вводится.
 
 ## 1. Назначение и предметные границы
 
