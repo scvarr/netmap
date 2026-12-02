@@ -1,6 +1,6 @@
 # AUD-12.06 — Workbench, навигация и общие UX-контракты
 
-**DECIDED TARGET · синтез подготовлен к рассмотрению.** Источники: [UXV2-01/02](../source/01-start.md), [UXV2-03.1](../source/02-map-location.md), [AUD-02](../source/aud-02.md), [AUD-07.5–7](../source/aud-07b.md), [UXV2-04.8–11/05](../source/05-map.md), [UXV2-06.4](../source/06-trace-service.md), [UXV2-08.2](../source/07-history-settings.md), [CA-09/39](../decisions/history-layouts.md), [CA-23/24](../decisions/l1-l2-l3.md), CA-26/27/31/34/36, TECH-01. Main 848a21f3: UX_IA_CONTRACT L8–145, ARCHITECTURE L137–338. Состав — [06-layouts](06-layouts.md); геометрия — [06-projection](06-projection.md); предметные операции — 03–05, 07–11. Макеты, стек и конкретные контролы OPEN.
+**DECIDED TARGET · синтез принят пользователем 2026-12-02.** Источники: [UXV2-01/02](../source/01-start.md), [UXV2-03.1](../source/02-map-location.md), [AUD-02](../source/aud-02.md), [AUD-07.5–7](../source/aud-07b.md), [UXV2-04.8–11/05](../source/05-map.md), [UXV2-06.4](../source/06-trace-service.md), [UXV2-08.2](../source/07-history-settings.md), [CA-09/39](../decisions/history-layouts.md), [CA-23/24](../decisions/l1-l2-l3.md), CA-26/27/31/34/36, TECH-01. Main 848a21f3: UX_IA_CONTRACT L8–145, ARCHITECTURE L137–338. Состав — [06-layouts](06-layouts.md); геометрия — [06-projection](06-projection.md); предметные операции — 03–05, 07–11. Макеты, стек и конкретные контролы OPEN.
 
 ## 1. Стартовый центр и каркас
 

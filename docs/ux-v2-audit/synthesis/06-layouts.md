@@ -1,6 +1,6 @@
 # AUD-12.06 — именованные компоновки и правила состава
 
-**DECIDED TARGET · часть блока 06, подготовлена к рассмотрению.** Источники: [AUD-02.1–3/5](../source/aud-02.md), [AUD-07.1](../source/aud-07a.md), [CA-09/39](../decisions/history-layouts.md), CA-02/31/34/36/10/26. Main 848a21f3 ARCHITECTURE L137–242 — CURRENT прежнего ownership/SavedMap. [Workbench](06-workbench.md), [проекция](06-projection.md), [Workspace](02-workspace-access.md), [структура](04-infrastructure.md).
+**DECIDED TARGET · часть блока 06, принята пользователем 2026-12-02.** Источники: [AUD-02.1–3/5](../source/aud-02.md), [AUD-07.1](../source/aud-07a.md), [CA-09/39](../decisions/history-layouts.md), CA-02/31/34/36/10/26. Main 848a21f3 ARCHITECTURE L137–242 — CURRENT прежнего ownership/SavedMap. [Workbench](06-workbench.md), [проекция](06-projection.md), [Workspace](02-workspace-access.md), [структура](04-infrastructure.md).
 
 ## 1. Владелец и lifecycle
 

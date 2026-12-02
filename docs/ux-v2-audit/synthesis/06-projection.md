@@ -1,6 +1,6 @@
 # AUD-12.06 — автоматическая проекция, геометрия и видимость
 
-**DECIDED TARGET · часть блока 06, подготовлена к рассмотрению.** Источники: [UXV2-03.2–4](../source/02-map-location.md), [UXV2-04.8/9/05](../source/05-map.md), [AUD-07.2–4](../source/aud-07a.md), [AUD-07.5–7](../source/aud-07b.md), CA-09/10/14/23/26/27/39, TECH-01. Main 848a21f3 ARCHITECTURE L189–338, L1_CONNECTIVITY L124–163, UX_IA_CONTRACT. [Состав](06-layouts.md) — вход проекции; [Workbench](06-workbench.md), [04](04-infrastructure.md), [05](05-connectivity.md), диагностика 07.
+**DECIDED TARGET · часть блока 06, принята пользователем 2026-12-02.** Источники: [UXV2-03.2–4](../source/02-map-location.md), [UXV2-04.8/9/05](../source/05-map.md), [AUD-07.2–4](../source/aud-07a.md), [AUD-07.5–7](../source/aud-07b.md), CA-09/10/14/23/26/27/39, TECH-01. Main 848a21f3 ARCHITECTURE L189–338, L1_CONNECTIVITY L124–163, UX_IA_CONTRACT. [Состав](06-layouts.md) — вход проекции; [Workbench](06-workbench.md), [04](04-infrastructure.md), [05](05-connectivity.md), диагностика 07.
 
 ## 1. Автоматическая геометрия
 
