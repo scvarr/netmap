@@ -36,3 +36,8 @@
 
 - L1_CONNECTIVITY L45–79, L100–123, L212–270, L305–368, L620–634, L768–853, L889–914: scoped маркировка, конечная occupancy массового reconnect, CA-13/14/23 и instance-owned пары/fiber_type. Не переписывать принятый CURRENT как реализованный target; сохранить L1-O1–5/O8/O10 и адресную регрессию MOD/OPTICAL/core.
 - ARCHITECTURE L77–136, L339–406: прямые атомарные операции, точные адреса, исключение внешнего DIRECT_CONNECTION, раздельные derived evidence/логические факты; UX_IA_CONTRACT L39–73, L98–127, L154–202/L236–282: общий A/B, инвентарь, адреса и отдельный авторинг конструкции, сохранение принятых действий из маршрута. L1_REFERENCE_NETWORK — 48×48, перестановка, точные пары, SM/MM/NO_FIBER, scoped маркировка и полнота. BACKLOG/OPEN_DECISIONS — T-20–24, адресные FN, не отмечать реализацию.
+
+## Уточнение блока 06
+
+- ARCHITECTURE L137–338: заменить map-owned topology и manual layout в target на Workspace-owned, общую карту/named membership CA-09/39, отдельный личный контекст, automatic geometry, стабильный FACE footprint, LOD/collapse и derived portals. Сохранить точные anchors, C-UX-10, FN-010-MAP-01, исторический CURRENT, forward revisions.
+- UX_IA_CONTRACT L8–145, L203–308: адаптировать IA к Workbench, формам и точным переходам, сохранить IA-01–06 и применимые 25/50/100, context restore, retry read, Cable inventory; удалить из target ручное позиционирование/свободные аннотации, не авторинг конструкций. L1_REFERENCE_NETWORK — nested membership/move, многопозиционность и off-map, FACE/LOD/collapse, крупная сцена, routing 2/3 стойки, точные refs. BACKLOG/OPEN_DECISIONS — T-25–30 и обязательные PERF-002/004/005; L1A-01/04 не считать исправленными без проверки. TECH-01 последовательность не менять.

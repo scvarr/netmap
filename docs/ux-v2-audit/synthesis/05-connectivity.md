@@ -1,6 +1,6 @@
 # AUD-12.05 — каноническая коммутация и lifecycle связей
 
-**DECIDED TARGET · синтез подготовлен к рассмотрению.** Источники: [AUD-05](../source/aud-05.md), [AUD-06.6/7](../source/aud-06b.md), [UXV2-04.3–7](../source/04-assembly.md), [UXV2-04.8–11/05](../source/05-map.md), [UXV2-07.2](../source/06-trace-service.md), [CA-13/14/15](../decisions/diagnostics-cables.md), [CA-23/24](../decisions/l1-l2-l3.md), CA-01/35/43/34/36/39. Main 848a21f3: L1_CONNECTIVITY L45–79, L100–123, L212–270, L305–368, L465–534, L620–634, L768–853, L889–914; ARCHITECTURE L339–406. UX — [05-pair-editor](05-pair-editor.md); сборка — [04-equipment](04-equipment.md); справочники — [03](03-catalogs.md); диагностика — 07.
+**DECIDED TARGET · синтез принят пользователем 2026-12-02.** Источники: [AUD-05](../source/aud-05.md), [AUD-06.6/7](../source/aud-06b.md), [UXV2-04.3–7](../source/04-assembly.md), [UXV2-04.8–11/05](../source/05-map.md), [UXV2-07.2](../source/06-trace-service.md), [CA-13/14/15](../decisions/diagnostics-cables.md), [CA-23/24](../decisions/l1-l2-l3.md), CA-01/35/43/34/36/39. Main 848a21f3: L1_CONNECTIVITY L45–79, L100–123, L212–270, L305–368, L465–534, L620–634, L768–853, L889–914; ARCHITECTURE L339–406. UX — [05-pair-editor](05-pair-editor.md); сборка — [04-equipment](04-equipment.md); справочники — [03](03-catalogs.md); диагностика — 07.
 
 ## 1. Источник истины и границы
 
