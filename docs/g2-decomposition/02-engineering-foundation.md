@@ -1,6 +1,6 @@
 # DEC-02 — инженерное основание G2
 
-**PROPOSED · 2026-12-02.** DEC-01 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Предварительные семейства, не границы milestone-веток и не выбор стека. Источники: [02, 08, 11 и foundation](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), COMMANDS-01/08/11, SCENARIOS-01/08, TECHNICAL_OPEN-01/08/11, G1_REGRESSIONS. CURRENT имеет implicit workspace, что не доказывает строго однопользовательскую эксплуатацию.
+**ACCEPTED · 2026-12-02.** Инженерное основание согласовано пользователем. DEC-01 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Предварительные семейства, не границы milestone-веток и не выбор стека. Источники: [02, 08, 11 и foundation](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), COMMANDS-01/08/11, SCENARIOS-01/08, TECHNICAL_OPEN-01/08/11, G1_REGRESSIONS. CURRENT имеет implicit workspace, что не доказывает строго однопользовательскую эксплуатацию.
 
 ## 1. Семейства
 
