@@ -1,6 +1,6 @@
 # DEC-01 — логические границы и стыки
 
-**PROPOSED · 2026-12-02.** База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. DEC-00 согласован пользователем. Это декомпозиция принятой нормы, не новые продуктовые CA, API, схема или выбор стека. Источник: [01-foundation §2–4](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/contracts/01-foundation.md), предметные блоки по [индексу main](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md).
+**ACCEPTED · 2026-12-02.** Границы и стыки согласованы пользователем. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. DEC-00 согласован пользователем. Это декомпозиция принятой нормы, не новые продуктовые CA, API, схема или выбор стека. Источник: [01-foundation §2–4](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/contracts/01-foundation.md), предметные блоки по [индексу main](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md).
 
 ## 1. Ответственность и направленные зависимости
 
