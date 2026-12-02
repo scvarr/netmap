@@ -1,6 +1,6 @@
 # AUD-12.04 — создание, сборка и обслуживание оборудования
 
-**DECIDED TARGET · часть блока 04, подготовлена к рассмотрению.** Источники: [UXV2-03.12/13](../source/03-location-create.md), [UXV2-04.1/2/6](../source/04-assembly.md), [UXV2-07.1/3](../source/06-trace-service.md), [AUD-05.4/6](../source/aud-05.md), [AUD-06.1–4](../source/aud-06a.md), [AUD-06.5–7](../source/aud-06b.md), [CA-43/16](../decisions/equipment-location.md), [CA-01/35](../decisions/templates.md), [CA-13](../decisions/diagnostics-cables.md), [CA-23/24](../decisions/l1-l2-l3.md), CA-21/34/36/37/38/39. Main 848a21f3: L1_CONNECTIVITY L124–163, L369–534, L558–634; ARCHITECTURE L38–136. Размещение и создание — [04-infrastructure](04-infrastructure.md). Коммутация — 05; Workbench — 06; обратимость — 08; план — 09.
+**DECIDED TARGET · часть блока 04, принята пользователем 2026-12-02.** Источники: [UXV2-03.12/13](../source/03-location-create.md), [UXV2-04.1/2/6](../source/04-assembly.md), [UXV2-07.1/3](../source/06-trace-service.md), [AUD-05.4/6](../source/aud-05.md), [AUD-06.1–4](../source/aud-06a.md), [AUD-06.5–7](../source/aud-06b.md), [CA-43/16](../decisions/equipment-location.md), [CA-01/35](../decisions/templates.md), [CA-13](../decisions/diagnostics-cables.md), [CA-23/24](../decisions/l1-l2-l3.md), CA-21/34/36/37/38/39. Main 848a21f3: L1_CONNECTIVITY L124–163, L369–534, L558–634; ARCHITECTURE L38–136. Размещение и создание — [04-infrastructure](04-infrastructure.md). Коммутация — 05; Workbench — 06; обратимость — 08; план — 09.
 
 ## 1. Каноническая сборка
 

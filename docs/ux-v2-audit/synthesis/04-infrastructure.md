@@ -1,6 +1,6 @@
 # AUD-12.04 — физическая иерархия, вместимость и размещение
 
-**DECIDED TARGET · синтез подготовлен к рассмотрению.** Не описание реализации. Источники: [AUD-04.1–5](../source/aud-04a.md), [AUD-04.6–8](../source/aud-04b.md), [UXV2-03.1–6](../source/02-map-location.md), [UXV2-03.7–15](../source/03-location-create.md), [UXV2-07.1/3](../source/06-trace-service.md), [CA-10/16/43](../decisions/equipment-location.md), [CA-02/31](../decisions/access.md), [CA-01/35](../decisions/templates.md), CA-09/34/39. Main 848a21f3: ARCHITECTURE L137–242, L245–288; UX_IA_CONTRACT L74–97; L1_CONNECTIVITY L620–634. Обслуживание и identity — [04-equipment](04-equipment.md); справочники — [03](03-catalogs.md); компоновки — 06.
+**DECIDED TARGET · синтез принят пользователем 2026-12-02.** Не описание реализации. Источники: [AUD-04.1–5](../source/aud-04a.md), [AUD-04.6–8](../source/aud-04b.md), [UXV2-03.1–6](../source/02-map-location.md), [UXV2-03.7–15](../source/03-location-create.md), [UXV2-07.1/3](../source/06-trace-service.md), [CA-10/16/43](../decisions/equipment-location.md), [CA-02/31](../decisions/access.md), [CA-01/35](../decisions/templates.md), CA-09/34/39. Main 848a21f3: ARCHITECTURE L137–242, L245–288; UX_IA_CONTRACT L74–97; L1_CONNECTIVITY L620–634. Обслуживание и identity — [04-equipment](04-equipment.md); справочники — [03](03-catalogs.md); компоновки — 06.
 
 ## 1. Каноническая структура
 
