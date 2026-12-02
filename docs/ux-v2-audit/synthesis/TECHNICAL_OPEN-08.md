@@ -1,6 +1,6 @@
 # Технические OPEN G2 — транзакции и история (08)
 
-**IN PROGRESS.** Индекс — [TECHNICAL_OPEN](TECHNICAL_OPEN.md), нормы — [08-transactions](08-transactions.md). T-02/09 остаются общими вопросами конкурентной координации и lifecycle; T-22/25/26 — предметные стыки.
+**IN PROGRESS.** Индекс — [TECHNICAL_OPEN](TECHNICAL_OPEN.md), нормы — [08-transactions](08-transactions.md), [08-audit-retention](08-audit-retention.md). T-02/09 остаются общими вопросами конкурентной координации и lifecycle; T-22/25/26 — предметные стыки.
 
 | ID | Что требуется определить | Основание и срок | Критерий разрешения |
 |---|---|---|---|
