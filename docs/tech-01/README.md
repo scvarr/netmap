@@ -1,10 +1,10 @@
 # TECH-01 — актуальная точка входа
 
-**2026-12-04. G1 CLOSED/ACCEPTED; G2 OPEN; T-04/T-05 OPEN.** Main: `1c4f275844b8e1fc00889b4065aed6f4168a6993`; принятый lab: `ebb4b2d4c2690c6c8d766c0d3c0b320c8d8e4293`. HEAD всегда проверить заново. Ветка lab/tech-01 сохраняется, не merge в main.
+**2026-12-04. G1 CLOSED/ACCEPTED; G2 OPEN; T-04/T-05 OPEN.** Main: `1c4f275844b8e1fc00889b4065aed6f4168a6993`; принятый lab: `7090b5711d4704145a036e92eed39d1cd07d6cd3`. HEAD всегда проверить заново. Ветка lab/tech-01 сохраняется, не merge в main.
 
 ## Текущая работа
 
-LAB-03: контракт принят пользователем. LAB-03A CLOSED/ACCEPTED (REV-01), актуальный SVG baseline — [приёмка LAB-03A](03a-accepted.md). LAB-03B CLOSED/ACCEPTED, [итоги и актуальная парная база R1/R2](03b-accepted.md). Текущий срез — [LAB-03C.1 PixiJS](03c1-pixi.md): контракт ACCEPTED, реализация NOT STARTED; [C.2](03c2-final.md): границы ACCEPTED, матрицу и запуск согласовать после приёмки C.1. Общий [контракт LAB-03](03-renderers.md). Разбиение C.1/C.2 согласовано. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
+LAB-03: контракт принят пользователем. LAB-03A CLOSED/ACCEPTED (REV-01), актуальный SVG baseline — [приёмка LAB-03A](03a-accepted.md). LAB-03B CLOSED/ACCEPTED, [итоги и актуальная парная база R1/R2](03b-accepted.md). LAB-03C.1 CLOSED/ACCEPTED, [результаты R3/R4](03c1-accepted.md). [C.2](03c2-final.md): границы ACCEPTED; [уточнённая матрица](03c2-matrix.md) PROPOSED, согласовать перед запуском. Общий [контракт LAB-03](03-renderers.md). Разбиение C.1/C.2 согласовано. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
 
 ## Принятые результаты (история по ссылкам, не обязательный reading list)
 
@@ -17,6 +17,7 @@ LAB-03: контракт принят пользователем. LAB-03A CLOSED
 | [LAB-02C](02c-client.md) | ACCEPTED | SMALL OVERVIEW warm structural p95 711,4 мс; 0 лишних L2 и inventory при открытии; MEDIUM AREA 12126 DOM/7421 SVG; pan/zoom p95 rAF 83,4/100 мс SMALL/MEDIUM, 0 повторных layout; CONTROL 100/100. малый контроль финального SHA подтверждён в A, 0 L2 |
 | [LAB-03A](03a-accepted.md) | ACCEPTED, R1 LAB-03A-REV-01 | CONTROL 300/300 + focus input 500/500; DEV 59,95 rAF/с p95 16,8 мс; MEDIUM STANDARD focus wall59,1 мс, applied DOM8,9 мс, max long task101 мс; независимые действия >25% |
 | [LAB-03B](03b-accepted.md) | ACCEPTED, R1/R2 paired | MEDIUM STANDARD B wall156,9→100,42 мс, focus71,73→18,07; синхронная работа камеры80,4→2922,6 мс/30с; оба >25% filter rebuild; R2 software LIMITED подтверждён |
+| [LAB-03C.1](03c1-accepted.md) | ACCEPTED, WebGL2/WebGPU аппаратно DEV/STANDARD | 2000/2000, MEDIUM STANDARD focus wall17,52/19,78 мс, camera859/1071,1 мс/30с, max long task341/322 мс; LIMITED N/A; все R1–R4 до C.2 |
 
 Raw evidence: [LAB-02C REPORT](https://github.com/scvarr/netmap/blob/132f28d6fc429e0203fbdda70f9e7966ff967be6/lab/tech-01/results/LAB-02C/REPORT.md), остальные отчёты адресно из lab. Не считать rAF presented frames, structural ready интерактивной готовностью; GPU attribution, 20 cycles, полный BACKGROUND-10 открыты. [FN-061/062](../FIELD_NOTES.md) OPEN, не чинить в LAB-03. Исходные падения не объявлять исправленными.
 
