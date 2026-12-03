@@ -1,6 +1,6 @@
 # LAB-03C.1 — PixiJS: GPU renderer
 
-**PROPOSED · 2026-12-04.** База `ebb4b2d4c2690c6c8d766c0d3c0b320c8d8e4293`. [Общий контракт](03-renderers.md) · [Принятый парный baseline](03b-accepted.md). Предложенное разбиение C на C.1 (renderer/primary matrix) и C.2 (финальная проверка масштабирования, устойчивости и сравнение) не изменяет общий scope. Обе границы в lab/tech-01, каждый commit/push/review, C.2 только после принятия C.1. T-04/T-05 OPEN.
+**Контракт ACCEPTED пользователем · 2026-12-04. Реализация NOT STARTED.** База `ebb4b2d4c2690c6c8d766c0d3c0b320c8d8e4293`. [Общий контракт](03-renderers.md) · [Принятый парный baseline](03b-accepted.md). Согласованное разбиение C на C.1 (renderer/primary matrix) и C.2 (финальная проверка масштабирования, устойчивости и сравнение) не изменяет общий scope. Обе границы в lab/tech-01, каждый commit/push/review, C.2 только после принятия C.1. T-04/T-05 OPEN.
 
 ## Цель и реализация
 
