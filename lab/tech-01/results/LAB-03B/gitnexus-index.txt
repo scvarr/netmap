@@ -1,0 +1,10 @@
+  GitNexus Analyzer (1.6.13-rc.255)
+  GitNexus Analyzer (1.6.13-rc.255)
+  Process-detection budget: maxProcesses=4000, maxProcessBranching=8, maxProcessTraceDepth=10, maxEntryPointCandidates=2000
+Rebuilt the graph and FTS while reusing cached parser output for 547 file(s) (parser sha256:415ec1429d66). Parser compatibility is derived automatically from the installed artifacts.
+{"level":30,"time":1796335473681,"name":"gitnexus","event":"graph_reference_integrity","repoPath":"E:\\Projects\\netmap","version":1,"checkedSites":22060,"unverifiedEdges":7632,"duplicatesSuppressed":1,"status":"unverified","unverifiedByReason":{"opaqueIdentity":0,"collapsedIdentity":7507,"pointOnly":125,"extractedCoordinates":0,"partialMapping":0,"sourceChanged":0,"sourceUnavailable":0,"missingSourceSnapshot":0},"msg":"Source-reference ingestion checks completed (not a database publication receipt)"}
+  GitNexus Analyzer (1.6.13-rc.255)
+  Process-detection budget: maxProcesses=4000, maxProcessBranching=8, maxProcessTraceDepth=10, maxEntryPointCandidates=2000
+  Repository indexed successfully (45.3s)
+  19 236 nodes | 66 310 edges | 537 clusters | 2397 flows
+  E:\Projects\netmap

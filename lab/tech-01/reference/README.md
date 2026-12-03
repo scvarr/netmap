@@ -1,4 +1,21 @@
-# Воспроизведение SVG reference · LAB-03A-REV-01
+# Воспроизведение reference · TECH-01
+
+## Парные серии LAB-03B
+
+Из корня репозитория запустите в PowerShell 7 с активным сеансом Windows и установленным по frontend lockfile Playwright Chromium.
+
+```powershell
+$out = 'lab/tech-01/results/LAB-03B-replay'
+./lab/tech-01/reference/run-canvas.ps1 -Results $out
+node lab/tech-01/reference/compare-canvas.mjs $out | Set-Content -Encoding utf8 "$out/equivalence.json"
+node lab/tech-01/reference/summarize.mjs $out | Set-Content -Encoding utf8 "$out/summary.json"
+```
+
+Скрипт использует выделенный Compose-проект с подготовленным volume LAB-00, публикует production build стенда, выполняет парные серии последовательно и останавливает свой проект. Для ручного осмотра работающего стенда откройте `/lab-reference/?renderer=R2` для Canvas или `/lab-reference/?renderer=R1` для SVG. [Отчёт LAB-03B](../results/LAB-03B/REPORT.md)
+
+## Историческое воспроизведение LAB-03A-REV-01
+
+Команды ниже предназначены для принятого среза `75fe3d93825179a3b8b887d2b27070a6bcb49df0` в отдельном checkout. Его harness и метрики закреплены исходными артефактами.
 
 Команды выполняются из корня NetMap в PowerShell 7. Используются установленные из frontend lockfile Vite и Playwright Chromium. Запускайте headed-браузер в активном сеансе Windows с одной серией на хосте. Первоначальный R0 и захват ответов API описаны в [историческом отчёте](../results/LAB-03A/REPORT.md). Для REV-01 используются сохранённые там ответы L1 и тот же проект Docker.
 

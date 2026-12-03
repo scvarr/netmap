@@ -1,0 +1,764 @@
+{
+  "acceptedPassportsAndOracle": true,
+  "scenes": {
+    "MEDIUM-DEV": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "68942b9c20f952e7464f3a890559966d929c1c4d6dd0d8b720f17aac105196d9"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "31891b7273b6ceb18f316872d2ec4df7243ae8eb1c0733f2807d1477e8ad2c35"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "103db13ff72c234d7ec3029b94ef00c267803bb97a70cf428fef3bd1f59d0dd4"
+      }
+    ],
+    "MEDIUM-STANDARD-EMU": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "68942b9c20f952e7464f3a890559966d929c1c4d6dd0d8b720f17aac105196d9"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "31891b7273b6ceb18f316872d2ec4df7243ae8eb1c0733f2807d1477e8ad2c35"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "103db13ff72c234d7ec3029b94ef00c267803bb97a70cf428fef3bd1f59d0dd4"
+      }
+    ],
+    "PORT_HEAVY-DEV": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "cb053234eed0bf8d36415352bc04a4b58ec984046338504dd68ce786dcaeddac"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 96
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "0683109359d71cd50bdf8148d079b59fae36b03787d3ae0bc40b186a6a081e5e"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 98,
+          "panel": 2,
+          "anchor": 96
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "73a6745d1c7e6e71c57dda9011413f1da8f663f79fda00e33bb2fd41434ee158"
+      }
+    ],
+    "PORT_HEAVY-LIMITED-EMU": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "cb053234eed0bf8d36415352bc04a4b58ec984046338504dd68ce786dcaeddac"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 96
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "0683109359d71cd50bdf8148d079b59fae36b03787d3ae0bc40b186a6a081e5e"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 98,
+          "panel": 2,
+          "anchor": 96
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "73a6745d1c7e6e71c57dda9011413f1da8f663f79fda00e33bb2fd41434ee158"
+      }
+    ],
+    "SMALL-DEV": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1
+        },
+        "visibleSha256": "b3e246ebf7ff1840cce0dcd2817cb9ffc5b3a52d3e8568503af14e3f625e1aef"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 768
+        },
+        "bounds": {
+          "x": 16.5,
+          "y": 16.899999618530273,
+          "scale": 0.38822614107883824,
+          "zoom": 1.5
+        },
+        "visibleSha256": "ae2ff4dba9efd5c72508a041fcd5c864afd82faa8e767de1ba7d970b3fb956e7"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 832,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 24.200000000000003,
+          "y": 25.15999908447266,
+          "scale": 0.5693983402489627,
+          "zoom": 2.2
+        },
+        "visibleSha256": "b22e129048f42224c792862926044085a92fd989ac15fa9a0555da510b1aeaca"
+      }
+    ]
+  },
+  "raster": {
+    "AB-DEV-1920x1080-cable.png": {
+      "width": 1920,
+      "rows": 980,
+      "firstRow": 100,
+      "mismatches": 6172,
+      "withAntialias": 18087,
+      "mismatchPercent": 0.3280187074829932
+    },
+    "AB-DEV-1920x1080-selected-channel.png": {
+      "width": 1920,
+      "rows": 980,
+      "firstRow": 100,
+      "mismatches": 21617,
+      "withAntialias": 30703,
+      "mismatchPercent": 1.1488626700680271
+    },
+    "AB-DEV-1920x1080-selected-hidden-overview.png": {
+      "width": 1920,
+      "rows": 980,
+      "firstRow": 100,
+      "mismatches": 806,
+      "withAntialias": 975,
+      "mismatchPercent": 0.0428358843537415
+    },
+    "AB-DEV-1920x1080-selected-port.png": {
+      "width": 1920,
+      "rows": 980,
+      "firstRow": 100,
+      "mismatches": 9520,
+      "withAntialias": 14700,
+      "mismatchPercent": 0.5059523809523809
+    },
+    "AB-STANDARD-EMU-1024x768-cable.png": {
+      "width": 1024,
+      "rows": 668,
+      "firstRow": 100,
+      "mismatches": 4131,
+      "withAntialias": 6724,
+      "mismatchPercent": 0.6039191148952096
+    },
+    "AB-STANDARD-EMU-1024x768-selected-channel.png": {
+      "width": 1024,
+      "rows": 668,
+      "firstRow": 100,
+      "mismatches": 5731,
+      "withAntialias": 7643,
+      "mismatchPercent": 0.8378263005239521
+    },
+    "AB-STANDARD-EMU-1024x768-selected-hidden-overview.png": {
+      "width": 1024,
+      "rows": 668,
+      "firstRow": 100,
+      "mismatches": 533,
+      "withAntialias": 582,
+      "mismatchPercent": 0.07792033121257486
+    },
+    "AB-STANDARD-EMU-1024x768-selected-port.png": {
+      "width": 1024,
+      "rows": 668,
+      "firstRow": 100,
+      "mismatches": 3182,
+      "withAntialias": 3676,
+      "mismatchPercent": 0.4651829154191617
+    },
+    "MEDIUM-DEV-1920x1080-lod-0.png": {
+      "width": 1648,
+      "rows": 1021,
+      "firstRow": 0,
+      "mismatches": 14861,
+      "withAntialias": 18155,
+      "mismatchPercent": 0.8832122514572616
+    },
+    "MEDIUM-DEV-1920x1080-lod-1.png": {
+      "width": 1648,
+      "rows": 1021,
+      "firstRow": 0,
+      "mismatches": 15474,
+      "withAntialias": 19884,
+      "mismatchPercent": 0.9196437910672004
+    },
+    "MEDIUM-DEV-1920x1080-lod-2.png": {
+      "width": 1648,
+      "rows": 1021,
+      "firstRow": 0,
+      "mismatches": 19669,
+      "withAntialias": 29604,
+      "mismatchPercent": 1.1689591396213497
+    },
+    "PORT_HEAVY-DEV-1920x1080-lod-0.png": {
+      "width": 1648,
+      "rows": 1021,
+      "firstRow": 0,
+      "mismatches": 5662,
+      "withAntialias": 7612,
+      "mismatchPercent": 0.3365014311117028
+    },
+    "PORT_HEAVY-DEV-1920x1080-lod-1.png": {
+      "width": 1648,
+      "rows": 1021,
+      "firstRow": 0,
+      "mismatches": 7418,
+      "withAntialias": 10474,
+      "mismatchPercent": 0.44086323136464345
+    },
+    "PORT_HEAVY-DEV-1920x1080-lod-2.png": {
+      "width": 1648,
+      "rows": 1021,
+      "firstRow": 0,
+      "mismatches": 11497,
+      "withAntialias": 23329,
+      "mismatchPercent": 0.6832845202209903
+    },
+    "SMALL-DEV-1920x1080-lod-0.png": {
+      "width": 1648,
+      "rows": 1021,
+      "firstRow": 0,
+      "mismatches": 17216,
+      "withAntialias": 24804,
+      "mismatchPercent": 1.0231735496324752
+    },
+    "SMALL-DEV-1920x1080-lod-1.png": {
+      "width": 1648,
+      "rows": 1021,
+      "firstRow": 0,
+      "mismatches": 12894,
+      "withAntialias": 20426,
+      "mismatchPercent": 0.7663103943402148
+    },
+    "SMALL-DEV-1920x1080-lod-2.png": {
+      "width": 1648,
+      "rows": 1021,
+      "firstRow": 0,
+      "mismatches": 15729,
+      "withAntialias": 23845,
+      "mismatchPercent": 0.9347988360925421
+    }
+  },
+  "counts": {
+    "R1-SMALL-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R1-SMALL-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R1-MEDIUM-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R1-MEDIUM-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R1-PORT_HEAVY-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R1-PORT_HEAVY-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R1-MEDIUM-STANDARD-EMU-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R1-MEDIUM-STANDARD-EMU-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R1-PORT_HEAVY-LIMITED-EMU-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R1-PORT_HEAVY-LIMITED-EMU-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R1-AB-DEV-control.jsonl": {
+      "control-exact": {
+        "warmup": 5,
+        "measured": 100
+      },
+      "membership-portal": {
+        "warmup": 0,
+        "probe": 3
+      },
+      "face-reveal-miss-stale": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "shared-route-cable": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "channel-two": {
+        "warmup": 0,
+        "probe": 1
+      }
+    },
+    "R1-AB-STANDARD-EMU-control.jsonl": {
+      "control-exact": {
+        "warmup": 5,
+        "measured": 100
+      },
+      "membership-portal": {
+        "warmup": 0,
+        "probe": 3
+      },
+      "face-reveal-miss-stale": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "shared-route-cable": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "channel-two": {
+        "warmup": 0,
+        "probe": 1
+      }
+    },
+    "R1-SMALL-DEV-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R1-MEDIUM-DEV-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R1-MEDIUM-STANDARD-EMU-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R1-MEDIUM-LIMITED-EMU-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R1-MEDIUM-DEV-controls.jsonl": {
+      "independent-idle": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "independent-motion": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "independent-rebuild": {
+        "warmup": 5,
+        "measured": 50
+      }
+    },
+    "R2-SMALL-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R2-SMALL-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R2-MEDIUM-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R2-MEDIUM-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R2-PORT_HEAVY-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R2-PORT_HEAVY-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R2-MEDIUM-STANDARD-EMU-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R2-MEDIUM-STANDARD-EMU-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R2-PORT_HEAVY-LIMITED-EMU-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R2-PORT_HEAVY-LIMITED-EMU-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R2-AB-DEV-control.jsonl": {
+      "control-exact": {
+        "warmup": 5,
+        "measured": 100
+      },
+      "membership-portal": {
+        "warmup": 0,
+        "probe": 3
+      },
+      "face-reveal-miss-stale": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "shared-route-cable": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "channel-two": {
+        "warmup": 0,
+        "probe": 1
+      }
+    },
+    "R2-AB-STANDARD-EMU-control.jsonl": {
+      "control-exact": {
+        "warmup": 5,
+        "measured": 100
+      },
+      "membership-portal": {
+        "warmup": 0,
+        "probe": 3
+      },
+      "face-reveal-miss-stale": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "shared-route-cable": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "channel-two": {
+        "warmup": 0,
+        "probe": 1
+      }
+    },
+    "R2-SMALL-DEV-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R2-MEDIUM-DEV-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R2-MEDIUM-STANDARD-EMU-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R2-MEDIUM-LIMITED-EMU-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R2-MEDIUM-DEV-controls.jsonl": {
+      "independent-idle": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "independent-motion": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "independent-rebuild": {
+        "warmup": 5,
+        "measured": 50
+      }
+    }
+  }
+}

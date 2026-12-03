@@ -1,0 +1,11 @@
+"Name","Status"
+"netmap","running(3)"
+"netmap-tech-01","exited(3)"
+netmap-tech-01-perf-frontend-1 Exited (0) 1 second ago netmap-tech-01
+netmap-tech-01-perf-backend-1 Exited (0) Less than a second ago netmap-tech-01
+netmap-tech-01-perf-db-1 Exited (0) Less than a second ago netmap-tech-01
+netmap-frontend-1 Up 6 days (healthy) netmap
+netmap-backend-1 Up 6 days (healthy) netmap
+netmap-db-1 Up 6 days (healthy) netmap
+netmap-tech-01_lab_pgdata {"com.docker.compose.config-hash":"7da6993f74c280d87aeb9e6d3dc04c0643abddb859e573b6058e79a9006818ad","com.docker.compose.project":"netmap-tech-01","com.docker.compose.version":"2.39.4","com.docker.compose.volume":"lab_pgdata"}
+netmap-tech-01_default netmap-tech-01

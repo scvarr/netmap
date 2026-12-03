@@ -18,7 +18,7 @@ const distribution = (values, min = 50) => {
 };
 const delta = stamps => stamps.slice(1).map((value, i) => value - stamps[i]);
 const summaries = {};
-for (const file of files.filter(name => /^(R[01]-|control-browser).*\.jsonl$/.test(name))) {
+for (const file of files.filter(name => /^(R[012]-|control-browser).*\.jsonl$/.test(name))) {
   const records = rows(file);
   const items = Object.groupBy(records.filter(row => row.action), row => row.action);
   const requests = records.flatMap(row => row.requests ?? []);
@@ -38,6 +38,9 @@ for (const file of files.filter(name => /^(R[01]-|control-browser).*\.jsonl$/.te
         .map(key => [key, stat(row => row.phases[key])]));
       result.structureMs = stat(row => row.phases.structureAt - row.phases.start);
       result.firstRafCallbackMs = stat(row => row.phases.firstRafAt - row.phases.start);
+      if (valid[0].phases.rendererStage !== undefined) {
+        result.graphicsWorkMs = stat(row => row.phases.rendererInit + row.phases.rendererStage + row.phases.renderSubmission);
+      }
     }
     const raf = valid.map(row => row.frames ?? row.motion?.frames).filter(Boolean);
     if (raf.length) result.motion = valid.map((row, i) => ({
@@ -45,17 +48,31 @@ for (const file of files.filter(name => /^(R[01]-|control-browser).*\.jsonl$/.te
       elapsedSampleMs: Number((raf[i].at(-1) - raf[i][0]).toFixed(2)),
       rafCallbackHz: Number(((raf[i].length - 1) * 1000 / (raf[i].at(-1) - raf[i][0])).toFixed(2)),
       cameraChanges: row.cameraChanges,
+      cycles: row.cycles,
+      scheduledCycles: row.scheduledCycles,
+      dispatchLagMs: distribution(row.dispatchLagMs ?? []),
+      motionSubmission: row.motionSubmission,
       layoutRecalculations: row.layoutRecalculations,
       routingRecalculations: row.routingRecalculations ?? null,
       longTasksMs: distribution((row.longTasks ?? []).map(task => task.duration)),
       longTaskCount: row.longTasks?.length ?? null,
       metricsDelta: row.metricsAfter ? Object.fromEntries(['LayoutDuration', 'RecalcStyleDuration',
         'ScriptDuration', 'TaskDuration'].map(key => [key, row.metricsAfter[key] - row.metricsBefore[key]])) : null,
+      processCpuSeconds: row.processesAfter ? Object.fromEntries(Object.entries(Object.groupBy(
+        row.processesAfter.filter(after => row.processesBefore.some(before => before.id === after.id && before.type === after.type)),
+        process => process.type)).map(([type, group]) => [type, group.reduce((sum, after) =>
+        sum + after.cpuTime - row.processesBefore.find(before => before.id === after.id).cpuTime, 0)])) : null,
     }));
     const pointer = row => row.pointer ?? row.interaction?.pointer ?? row.exact?.pointer;
     if (valid[0] && pointer(valid[0])) {
       result.pointerUpEventToCaptureMs = stat(row => pointer(row)?.eventToCaptureMs);
-      result.pointerUpEventToAppliedDomMs = stat(row => pointer(row)?.eventToAppliedMs);
+      if (pointer(valid[0]).eventToSubmissionMs !== undefined) {
+        result.pointerUpEventToApplicationStateMs = stat(row => pointer(row)?.eventToAppliedMs);
+        result.pointerUpEventToSubmissionMs = stat(row => pointer(row)?.eventToSubmissionMs);
+        result.wallBeforePixelVerificationMs = stat(row => row.appliedWallMs ?? row.wallMs ?? row.exact?.wallMs);
+      } else {
+        result.pointerUpEventToAppliedDomMs = stat(row => pointer(row)?.eventToAppliedMs);
+      }
     }
     if (valid[0]?.filterMs !== undefined) {
       result.filterMs = stat(row => row.filterMs);
@@ -86,6 +103,6 @@ for (const file of files.filter(name => name.startsWith('trace-') && name.endsWi
     durationMs: distribution(group.map(event => event.dur / 1000)),
   }]));
 }
-const sceneVersions = [...new Set(files.filter(file => /^R1-.*\.jsonl$/.test(file))
+const sceneVersions = [...new Set(files.filter(file => /^R[12]-.*\.jsonl$/.test(file))
   .flatMap(file => rows(file).map(row => row.sceneVersion)).filter(Boolean))];
 console.log(JSON.stringify({sceneVersions, series: summaries, traces, presentedFrames: null, gpuUtilization: null}, null, 2));

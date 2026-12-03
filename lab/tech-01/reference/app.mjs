@@ -1,9 +1,20 @@
 import { prepare, visible, selectionOverlay, lod, zoomFor } from './scene.mjs';
 import { index } from './hit.mjs';
-import { renderer } from './svg.mjs';
+import { renderer as svgRenderer } from './svg.mjs';
+import { renderer as canvasRenderer } from './canvas.mjs';
 
 const $ = id => document.getElementById(id);
-const svg = $('map');
+const params = new URLSearchParams(location.search);
+const canvasMode = params.get('renderer') === 'R2';
+const renderer = canvasMode ? canvasRenderer : svgRenderer;
+let map = $('map');
+if (canvasMode) {
+  const canvas = document.createElement('canvas');
+  for (const {name, value} of map.attributes) canvas.setAttribute(name, value);
+  map.replaceWith(canvas);
+  map = canvas;
+  document.title = document.querySelector('h1').textContent = 'TECH-01 · Canvas 2D reference';
+}
 const areas = {SMALL: 0, MEDIUM: 1, PORT_HEAVY: 2, AB: 2, ABC: 2, ABCD: 2};
 /** @satisfies {Record<'ru' | 'en', Record<'area' | 'reveal' | 'reset' | 'filter' | 'table' | 'note' | 'save' | 'ready' | 'hidden', string>>} */ const messages = {
   ru: {area: 'Область', reveal: 'Временно раскрыть', reset: 'Сброс камеры', filter: 'Фильтр', table: 'Контрольные строки', note: 'Заметка', save: 'Сохранить', ready: 'Готово', hidden: 'Выбранный элемент скрыт на этой стороне или при этом масштабе'},
@@ -17,7 +28,7 @@ function translate() {
     'filter-label': 'filter', 'table-caption': 'table', 'note-label': 'note', save: 'save'})) $(id).textContent = t[key];
 }
 translate();
-$('language').onchange = e => { language = e.target.value; translate(); drawSelection(); };
+$('language').onchange = e => { language = e.target.value; translate(); drawSelection(); submit(); };
 for (const name of Object.keys(areas)) $('area').append(new Option(name));
 const rows = Array.from({length: 100}, (_, i) => String(i + 1).padStart(3, '0'));
 function filter() {
@@ -32,12 +43,13 @@ filter();
 $('filter').oninput = filter;
 $('form').onsubmit = e => { e.preventDefault(); $('saved').value = $('note').value; };
 
-let scene, draw, hit, area, selected, routeChoices, cable, drag, pointerApplied;
+let scene, draw, hit, area, selected, overlay, appliedAt, routeChoices, cable, drag, pointerApplied;
 let primitives = [];
 let face = 'FRONT', temporary = false, revision = 0, committed = 0, layoutCount = 0, routingCount = 0, cameraChanges = 0;
 let camera = {x: 0, y: 0, zoom: 1, scale: 1};
 let baseScale = 1;
 let timing = {};
+const motionSubmission = {count: 0, ms: 0};
 const tasks = [];
 new PerformanceObserver(list => tasks.push(...list.getEntries().map(e => e.toJSON())))
   .observe({type: 'longtask', buffered: true});
@@ -52,15 +64,33 @@ function phase(name, fn) {
 function view() {
   const options = {face, temporary, level: lod(camera.zoom), cable};
   primitives = phase('visibility', () => visible(scene, options));
-  phase('rendererBuild', () => draw.render(primitives));
-  timing.structureAt = performance.now();
+  phase('rendererStage', () => draw.render(primitives));
   hit = phase('index', () => index(primitives));
-  draw.camera(camera);
-  drawSelection();
+  phase('renderSubmission', () => {
+    draw.camera(camera);
+    drawSelection();
+    submit();
+  });
+  timing.structureAt = performance.now();
+}
+
+function submit() {
+  draw?.submit?.();
+}
+
+function moveCamera(update) {
+  const start = performance.now();
+  if (update) view();
+  else {
+    draw.camera(camera);
+    submit();
+  }
+  motionSubmission.count++;
+  motionSubmission.ms += performance.now() - start;
 }
 
 function reset() {
-  const {width, height} = svg.getBoundingClientRect();
+  const {width, height} = map.getBoundingClientRect();
   const zoom = zoomFor[areas[area]];
   baseScale = Math.min((width - 22) / scene.bounds[0], (height - 22) / scene.bounds[1]) / zoom;
   camera = {x: 11, y: 11, zoom, scale: baseScale * zoom};
@@ -73,24 +103,24 @@ function cameraTo(zoom, x, y) {
   const ratio = zoom / camera.zoom;
   camera = {x: x + (camera.x - x) * ratio, y: y + (camera.y - y) * ratio, scale: baseScale * zoom, zoom};
   cameraChanges++;
-  if (previous !== lod(zoom)) view();
-  else draw.camera(camera);
+  moveCamera(previous !== lod(zoom));
 }
 
 function showSelection(selection) {
   selected = selection;
   $('selected').value = selection ? JSON.stringify(selection) : '';
+  appliedAt = performance.now();
   drawSelection();
 }
 
 function drawSelection() {
-  const overlay = selectionOverlay(primitives, selected);
+  overlay = selectionOverlay(primitives, selected);
   draw?.selection(overlay);
   const hidden = !overlay && ['object', 'point', 'module'].includes(selected?.type);
   $('selection-context').value = hidden ? messages[language].hidden : '';
 }
 
-function select(selection) {
+function select(selection, render = true) {
   if (cable) { cable = undefined; view(); }
   showSelection(selection);
   $('choices').replaceChildren();
@@ -109,6 +139,7 @@ function select(selection) {
     };
     $('choices').append(button);
   }
+  if (render) submit();
 }
 
 async function load(name, mode = 'B', source) {
@@ -130,9 +161,10 @@ async function load(name, mode = 'B', source) {
   updateFaceControls();
   cable = undefined;
   pointerApplied = undefined;
-  select(null);
+  select(null, false);
   phase('cameraSetup', reset);
-  draw = phase('rendererInit', () => renderer(svg));
+  draw?.dispose?.();
+  draw = phase('rendererInit', () => renderer(map));
   view();
   $('status').value = messages[language].ready;
   committed++;
@@ -142,16 +174,16 @@ async function load(name, mode = 'B', source) {
 }
 
 function local(e) {
-  const rect = svg.getBoundingClientRect();
+  const rect = map.getBoundingClientRect();
   return {x: e.clientX - rect.x, y: e.clientY - rect.y};
 }
-svg.onpointerdown = e => {
+map.onpointerdown = e => {
   if (!scene || e.button !== 0) return;
   const {x, y} = local(e);
   drag = {x, y, startX: x, startY: y, moved: false};
-  svg.setPointerCapture(e.pointerId);
+  map.setPointerCapture(e.pointerId);
 };
-svg.onpointermove = e => {
+map.onpointermove = e => {
   if (!drag) return;
   const {x, y} = local(e);
   camera.x += x - drag.x;
@@ -160,33 +192,33 @@ svg.onpointermove = e => {
   drag.x = x;
   drag.y = y;
   cameraChanges++;
-  draw.camera(camera);
+  moveCamera(false);
 };
-svg.onpointerup = e => {
+map.onpointerup = e => {
   if (!drag) return;
   const {x, y} = local(e);
   if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) < 3) {
     const selection = hit((x - camera.x) / camera.scale, (y - camera.y) / camera.scale);
     if (selection?.type !== 'cable' || selection.ref.entity_id !== cable) {
       select(selection);
-      pointerApplied = {eventAt: e.timeStamp, appliedAt: performance.now()};
+      pointerApplied = {eventAt: e.timeStamp, appliedAt, submittedAt: performance.now()};
     }
   }
   drag = undefined;
 };
-svg.onpointercancel = () => { drag = undefined; };
-svg.addEventListener('wheel', e => {
+map.onpointercancel = () => { drag = undefined; };
+map.addEventListener('wheel', e => {
   e.preventDefault();
   const {x, y} = local(e);
   cameraTo(camera.zoom * Math.exp(-e.deltaY * .002), x, y);
 }, {passive: false});
 function centerZoom(factor) {
-  const {width, height} = svg.getBoundingClientRect();
+  const {width, height} = map.getBoundingClientRect();
   cameraTo(camera.zoom * factor, width / 2, height / 2);
 }
 $('zoom-in').onclick = () => centerZoom(1.25);
 $('zoom-out').onclick = () => centerZoom(.8);
-svg.onkeydown = e => {
+map.onkeydown = e => {
   if (e.key === '+' || e.key === '=') centerZoom(1.25);
   if (e.key === '-') centerZoom(.8);
   if (e.key === 'Escape') select(null);
@@ -203,8 +235,9 @@ $('reveal').onclick = () => { if (scene) { temporary = !temporary; updateFaceCon
 $('area').onchange = e => load(e.target.value).catch(error => { $('status').value = error.message; });
 
 window.lab = {
+  graphics: () => ({primitives, overlay}),
+  contextAttributes: () => draw?.contextAttributes?.() ?? null,
   load, timing: () => timing, state: () => ({area, selected, face, temporary, committed, pointerApplied, version: scene?.version, membership: scene?.members,
-    camera, level: lod(camera.zoom), layoutCount, routingCount, cameraChanges, tasks}),
+    camera, level: lod(camera.zoom), layoutCount, routingCount, cameraChanges, motionSubmission, tasks}),
 };
-const params = new URLSearchParams(location.search);
 if (!params.has('manual')) load(params.get('area') ?? 'AB').catch(error => { $('status').value = error.message; });

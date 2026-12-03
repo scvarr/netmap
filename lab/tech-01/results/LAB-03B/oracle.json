@@ -1,0 +1,640 @@
+{
+  "sceneVersion": "LAB-03A-REV-01",
+  "dense": "656e3c0b-f7b7-5e54-9f93-6f077436856d",
+  "p01": [
+    "c636692b-6218-52b7-b58c-7a23e532563b",
+    "0591324d-eac9-5776-9828-959322174dc1"
+  ],
+  "board": "1ecc81f8-cc91-5c16-85ed-b4f240d37d52",
+  "optic": "0f1d262a-8557-5365-83de-477817b5f39a",
+  "channel": "196cb5d9-773c-5a8e-b8e8-bf0cf2411010",
+  "readiness": {
+    "SMALL": {
+      "focus": [
+        {
+          "id": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        },
+        {
+          "id": "c5fc1a74-117d-584a-8ff5-3b00d85247ff",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "c5fc1a74-117d-584a-8ff5-3b00d85247ff",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        },
+        {
+          "id": "45764d69-1072-5c24-ae4f-4dcb80001cfc",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "45764d69-1072-5c24-ae4f-4dcb80001cfc",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        },
+        {
+          "id": "15419608-a31c-546d-a1a2-a99ec31bbe98",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "15419608-a31c-546d-a1a2-a99ec31bbe98",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        }
+      ],
+      "arrival": {
+        "id": "l1-physical-object:0234ee98-dba5-5e29-8535-519a5ed8f993",
+        "pick": {
+          "type": "object",
+          "ref": {
+            "entity_id": "0234ee98-dba5-5e29-8535-519a5ed8f993",
+            "entity_type": "PhysicalObject",
+            "ref_type": "CANONICAL_FACT"
+          }
+        }
+      }
+    },
+    "MEDIUM": {
+      "focus": [
+        {
+          "id": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        },
+        {
+          "id": "c5fc1a74-117d-584a-8ff5-3b00d85247ff",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "c5fc1a74-117d-584a-8ff5-3b00d85247ff",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        },
+        {
+          "id": "45764d69-1072-5c24-ae4f-4dcb80001cfc",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "45764d69-1072-5c24-ae4f-4dcb80001cfc",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        },
+        {
+          "id": "15419608-a31c-546d-a1a2-a99ec31bbe98",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "15419608-a31c-546d-a1a2-a99ec31bbe98",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        }
+      ],
+      "arrival": {
+        "id": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+        "pick": {
+          "type": "point",
+          "ref": {
+            "entity_id": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+            "entity_type": "ConnectionPoint",
+            "ref_type": "CANONICAL_FACT"
+          },
+          "member": 1
+        }
+      }
+    },
+    "PORT_HEAVY": {
+      "focus": [
+        {
+          "id": "b3f4d94e-aaeb-58c7-8cb9-83878fa1a3b6",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "b3f4d94e-aaeb-58c7-8cb9-83878fa1a3b6",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        },
+        {
+          "id": "57165d6f-346c-551c-8a18-5ab63647db95",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "57165d6f-346c-551c-8a18-5ab63647db95",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        },
+        {
+          "id": "20b416c1-d47d-5096-a5ab-181a0c4613b1",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "20b416c1-d47d-5096-a5ab-181a0c4613b1",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        },
+        {
+          "id": "9c7b522a-8bb0-5f35-b0d2-243126035460",
+          "pick": {
+            "type": "point",
+            "ref": {
+              "entity_id": "9c7b522a-8bb0-5f35-b0d2-243126035460",
+              "entity_type": "ConnectionPoint",
+              "ref_type": "CANONICAL_FACT"
+            },
+            "member": 1
+          }
+        }
+      ],
+      "arrival": {
+        "id": "b3f4d94e-aaeb-58c7-8cb9-83878fa1a3b6",
+        "pick": {
+          "type": "point",
+          "ref": {
+            "entity_id": "b3f4d94e-aaeb-58c7-8cb9-83878fa1a3b6",
+            "entity_type": "ConnectionPoint",
+            "ref_type": "CANONICAL_FACT"
+          },
+          "member": 1
+        }
+      }
+    }
+  },
+  "bundle": {
+    "id": "l1-physical-link:0b3072b2-1626-5b87-bff9-ea5230b03882:93bd7654-fdbd-51f9-9a9a-b7099eac7328",
+    "candidates": [
+      {
+        "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "d6474834-567f-5f09-9ef2-d0be8d97d6df",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "0aed89c8-e2e7-50e2-96de-24162e6c13f1",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "5500e737-7b6e-5d48-b8fc-0874db9a79ec",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "f91cbd7a-9a43-5347-a6b5-d6fe2e529796",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "da5ed7b3-70c8-5796-89b1-eab2cc54c235",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "aa3984db-d936-5b96-9880-62e8401f7cae",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "d6d9559e-5553-5368-8398-951c92d1ed70",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "29b8bcf1-7654-5304-849e-9e05a1ec45d2",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "3d79a8c8-be25-570c-9073-274be963b2e9",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "bab008db-3101-5a6d-b9f1-4236457dc8c0",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "cc190407-1651-52c9-987a-0bef4208b8e8",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "4a9a7cd9-f785-5fd9-b45b-30b4d21cb105",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "bccbe3b1-6fda-56f9-a6b1-91f85068c7a6",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "d3909a3c-6786-5a38-a0d4-60d56a3ce74b",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "8a3f28f3-e18b-5e38-87fa-40d8668699fe",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "f44ff149-369f-55a1-a388-b362ad2dfd6d",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "428dab98-66ed-5321-8519-52544382b741",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "68b45ee9-296e-5141-8125-98d3a3776969",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "7846bb86-f500-55ef-aab4-8ce1ffeee42a",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "0ddcc0e6-5438-5415-a084-7752385b9f3b",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "5251d299-5142-5172-ac8f-2ef629bb2ef8",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "f3c9a1bf-ee0d-5c22-bf3e-1af9dfacbc41",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "a348e882-b32e-5847-aa46-f0e1ba77b8f8",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "8cf989cb-135c-5153-8f1c-b5e9f5a20e11",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "063a4950-e12d-5b61-90e3-698a92805791",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "cd4dbddf-ccc5-5d3a-8cfb-65914c2a5631",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "772bceab-ceb5-5060-b2dc-1de17461c2d1",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "3c16a609-ca20-50d6-b6ec-c0a2addc0c51",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "39148e74-ba88-5f73-96ab-542b17704510",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "f0d42224-ef74-530d-8111-39529fcf2505",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "41e63ea6-b994-5c86-814d-2611db128295",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "ed3eb6f9-c7c1-5b59-b204-b7cb020224d0",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "c9c3c55b-906b-5d0f-95ef-87bd4ebfb6b3",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "52395c6e-9e2e-5fa1-a0ff-2b1252d03f28",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "5f3c90b3-8c15-5047-b2da-8b82e4029059",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "4c8fabd4-e984-5af4-b435-59bb8436f69a",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "6437bd07-0ad0-569f-adb0-469ebd6f4990",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "5e256a13-8967-50ed-b9b5-f52de295be81",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "1bb329e9-7420-53d3-8570-4b288466023b",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "24d89101-fccb-5d0c-88f1-7b134a6f59fc",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "3c1e97ac-bef7-5995-960f-fb41df92d546",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "261b6d8e-f0e5-5852-a1e4-bf81e5f94321",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "a5d0cc71-b5ea-5c7d-a73b-9d1f9a374e08",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "1e12f360-5c2c-5515-9fa5-62961741f919",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "aa778ef7-ae0a-59c0-950e-c37663e4a8f6",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "2aa99d0b-d4fc-546a-8148-a61a2edb4127",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "9ddbf952-5152-55a1-b514-6c2d4811ff66",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "16229830-53d2-5ebf-bcf0-75cfa1d2d1e1",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "790c7df0-e70a-5161-98cb-8470660c33f9",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "c0317be0-1555-5270-bb91-9e453b9d3a77",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "e93cb047-766e-5ecf-aa9c-9101b35428d5",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "a8fcadaa-71ad-56a7-a872-ce155b207bea",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "f55f45be-7879-5548-ac0f-9044e1537eba",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "d699d92a-58d9-5029-8cd3-e88c524cf944",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "d959bfa7-0dff-5fa6-91ed-1ff4813059b0",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "fe63a962-e113-5893-a881-7bd8009ebb1f",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "787a2bbf-54ed-54e5-8953-5962e035dd42",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "0af43801-8fe1-5be2-aa93-e77868a8a677",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "2d0a8634-40e2-5ec0-a08b-037d9da0cae5",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "1fc7e5cd-2827-5957-914b-aa1cb2962c2c",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "ee3ed282-e544-531c-8e41-4dbaa1da6b58",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "881eb56a-1e59-5bdb-a28c-19d35024b4a2",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "3307305c-d6b8-5f47-b65f-05353d2d3abb",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "e68bf050-66f0-53ca-832e-34f37b7c3071",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "36f43a6b-12f8-5d0b-934d-c7cc9bc90765",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "408363d0-47da-54d8-aae5-46747a69ef1e",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "c780b5ee-7bc8-5c33-a742-603eb517412a",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      },
+      {
+        "entity_id": "2c3be41e-d28a-51fe-9415-6b1a85f44dea",
+        "entity_type": "Cable",
+        "ref_type": "CANONICAL_FACT"
+      }
+    ],
+    "exact": {
+      "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+      "entity_type": "Cable",
+      "ref_type": "CANONICAL_FACT"
+    }
+  },
+  "maps": {
+    "AB": {
+      "members": [
+        "fd0f2157-b109-55d9-9eed-a2cfc48331db",
+        "f388cfa2-5445-5ae6-b5fc-444ba095738f"
+      ],
+      "portal": "l1-off-map:f388cfa2-5445-5ae6-b5fc-444ba095738f:fb271608-8f12-55f5-8e7a-39337f63855d:8647525f-89f0-5883-8e95-d7cd8ca6d7e0:ce213d40-2daa-5eaa-ba82-fc38f33cfa95",
+      "local": "cee7a1a1-facf-50bd-b163-06e4dbcd8321",
+      "remote": "cbaf0ab3-cdb4-5a64-8282-cc0b5e425d87",
+      "remoteObject": "8647525f-89f0-5883-8e95-d7cd8ca6d7e0",
+      "cable": {
+        "ref_type": "CANONICAL_FACT",
+        "entity_type": "Cable",
+        "entity_id": "fb271608-8f12-55f5-8e7a-39337f63855d"
+      },
+      "connection": {
+        "ref_type": "CANONICAL_FACT",
+        "entity_type": "Connection",
+        "entity_id": "f5709b42-050c-5e5b-b1b0-8bc7eb5beed8"
+      },
+      "connectionMember": {
+        "ref_type": "CANONICAL_FACT",
+        "entity_type": "ConnectionMember",
+        "entity_id": "ce213d40-2daa-5eaa-ba82-fc38f33cfa95"
+      }
+    },
+    "ABC": {
+      "members": [
+        "fd0f2157-b109-55d9-9eed-a2cfc48331db",
+        "f388cfa2-5445-5ae6-b5fc-444ba095738f",
+        "8647525f-89f0-5883-8e95-d7cd8ca6d7e0"
+      ],
+      "portal": "l1-off-map:8647525f-89f0-5883-8e95-d7cd8ca6d7e0:5224e963-cef2-5bb6-ab78-cf81c1aaa414:82a7da8a-de43-5603-8072-6388891fe14e:132cfc9e-9762-526b-9b82-73a77109b719",
+      "local": "19cb641c-0080-5cc9-8bd6-2e360267d73b",
+      "remote": "0178cb2c-d25b-5af8-ab91-ec5c5d0a59bd",
+      "remoteObject": "82a7da8a-de43-5603-8072-6388891fe14e",
+      "cable": {
+        "ref_type": "CANONICAL_FACT",
+        "entity_type": "Cable",
+        "entity_id": "5224e963-cef2-5bb6-ab78-cf81c1aaa414"
+      },
+      "connection": {
+        "ref_type": "CANONICAL_FACT",
+        "entity_type": "Connection",
+        "entity_id": "5d431f33-35f3-571e-95ff-d52ea9b707c9"
+      },
+      "connectionMember": {
+        "ref_type": "CANONICAL_FACT",
+        "entity_type": "ConnectionMember",
+        "entity_id": "132cfc9e-9762-526b-9b82-73a77109b719"
+      }
+    },
+    "ABCD": {
+      "members": [
+        "fd0f2157-b109-55d9-9eed-a2cfc48331db",
+        "f388cfa2-5445-5ae6-b5fc-444ba095738f",
+        "8647525f-89f0-5883-8e95-d7cd8ca6d7e0",
+        "669b8561-69eb-5bb2-ad89-f70fe0bd8d68"
+      ],
+      "portal": "l1-off-map:8647525f-89f0-5883-8e95-d7cd8ca6d7e0:5224e963-cef2-5bb6-ab78-cf81c1aaa414:82a7da8a-de43-5603-8072-6388891fe14e:132cfc9e-9762-526b-9b82-73a77109b719",
+      "local": "19cb641c-0080-5cc9-8bd6-2e360267d73b",
+      "remote": "0178cb2c-d25b-5af8-ab91-ec5c5d0a59bd",
+      "remoteObject": "82a7da8a-de43-5603-8072-6388891fe14e",
+      "cable": {
+        "ref_type": "CANONICAL_FACT",
+        "entity_type": "Cable",
+        "entity_id": "5224e963-cef2-5bb6-ab78-cf81c1aaa414"
+      },
+      "connection": {
+        "ref_type": "CANONICAL_FACT",
+        "entity_type": "Connection",
+        "entity_id": "5d431f33-35f3-571e-95ff-d52ea9b707c9"
+      },
+      "connectionMember": {
+        "ref_type": "CANONICAL_FACT",
+        "entity_type": "ConnectionMember",
+        "entity_id": "132cfc9e-9762-526b-9b82-73a77109b719"
+      }
+    }
+  },
+  "exactTraceSteps": 32
+}

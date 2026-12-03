@@ -4,14 +4,19 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { setTimeout as pause } from 'node:timers/promises';
+import { decode, matchingPixels } from './pixels.mjs';
 const require = createRequire(new URL('../../../frontend/package.json', import.meta.url));
 const { chromium } = require('@playwright/test');
 
-const [name, profile = 'DEV', kind = 'series', results = 'lab/tech-01/results/LAB-03A/REV-01'] = process.argv.slice(2);
+const [name, profile = 'DEV', kind = 'series', results, renderer = 'R1'] = process.argv.slice(2);
+assert.ok(results && ['R1', 'R2'].includes(renderer));
 const url = 'http://127.0.0.1:15101/lab-reference/';
 const oracle = JSON.parse(readFileSync(join(results, 'oracle.json'), 'utf8'));
 const passports = JSON.parse(readFileSync(join(results, 'passports.json'), 'utf8'));
-const output = join(results, `R1-${name}-${profile}-${kind}.jsonl`);
+const output = join(results, `${renderer}-${name}-${profile}-${kind}.jsonl`);
+const location = url + '?manual&renderer=' + renderer;
 writeFileSync(output, '', {flag: 'wx'});
 const width = Number(process.env.LAB_VIEWPORT_WIDTH ?? 1920), height = Number(process.env.LAB_VIEWPORT_HEIGHT ?? 1080);
 const args = profile === 'LIMITED-EMU' ? ['--disable-gpu'] : [];
@@ -39,27 +44,41 @@ const canonical = (entity_type, entity_id) => ({ref_type: 'CANONICAL_FACT', enti
 const point = (id, member = 1) => ({type: 'point', ref: canonical('ConnectionPoint', id), member});
 const outlined = expected => ['point', 'object', 'module'].includes(expected?.type);
 
-function observeSelection(page) {
+function selectionState(page) {
   return page.evaluate(() => {
-    const svg = document.querySelector('#map');
-    const {selected, pointerApplied} = window.lab.state();
-    const mark = svg.querySelector('[data-selection-for]');
-    let graphic = null;
-    if (mark) {
-      const target = mark.dataset.selectionFor;
-      const primitive = svg.querySelector(`[data-shape="${CSS.escape(target)}"]`);
-      const bounds = mark.getBoundingClientRect(), viewport = svg.getBoundingClientRect();
-      const style = getComputedStyle(mark);
-      graphic = {target, aligned: Boolean(primitive) && ['x', 'y', 'width', 'height']
-        .every(key => primitive.getAttribute(key) === mark.getAttribute(key)),
-      visible: style.visibility === 'visible' && style.display !== 'none' && style.stroke !== 'none' &&
-        parseFloat(style.strokeWidth) > 0 && bounds.width > 0 && bounds.height > 0 &&
-        bounds.right > viewport.left && bounds.left < viewport.right &&
-        bounds.bottom > viewport.top && bounds.top < viewport.bottom};
-    }
-    return {selected, pointerApplied, entry: window.labPointerEntry, graphic,
+    const {selected, pointerApplied, camera} = window.lab.state();
+    const {overlay, primitives} = window.lab.graphics();
+    const pane = document.querySelector('#map').getBoundingClientRect().toJSON();
+    const shape = overlay && primitives.find(shape => shape.id === overlay.target);
+    return {selected, pointerApplied, entry: window.labPointerEntry, overlay, shape, camera, pane,
       hiddenContext: document.querySelector('#selection-context').value};
   });
+}
+
+async function observeSelection(page, observed) {
+  observed ??= await selectionState(page);
+  const {overlay, shape, camera, pane} = observed;
+  const orange = [177, 55, 0];
+  if (!overlay) {
+    const png = decode(await page.locator('#map').screenshot());
+    assert.equal(matchingPixels(png, orange), 0);
+    return {...observed, graphic: null};
+  }
+  const left = pane.x + camera.x + overlay.x * camera.scale;
+  const top = pane.y + camera.y + overlay.y * camera.scale;
+  const right = left + overlay.w * camera.scale;
+  const bottom = top + overlay.h * camera.scale;
+  const x = Math.max(0, Math.ceil(pane.left), Math.floor(left - 3));
+  const y = Math.max(0, Math.ceil(pane.top), Math.floor(top - 3));
+  const width = Math.min(page.viewportSize().width, Math.floor(pane.right), Math.ceil(right + 3)) - x;
+  const height = Math.min(page.viewportSize().height, Math.floor(pane.bottom), Math.ceil(bottom + 3)) - y;
+  const image = decode(await page.screenshot({clip: {x, y, width, height}}));
+  const midX = (left + right) / 2, midY = (top + bottom) / 2;
+  const edgePixels = [[midX, top], [midX, bottom], [left, midY], [right, midY]].map(([px, py]) =>
+    matchingPixels(image, orange, Math.max(0, Math.floor(px - x - 2)), Math.max(0, Math.floor(py - y - 2)), 5, 5));
+  const graphic = {target: overlay.target, aligned: Boolean(shape) && ['x', 'y', 'w', 'h'].every(key => shape[key] === overlay[key]),
+    visible: edgePixels.filter(count => count > 0).length >= 2};
+  return {...observed, graphic, edgePixels};
 }
 
 function assertGraphic(graphic, target) {
@@ -68,13 +87,25 @@ function assertGraphic(graphic, target) {
 
 async function coordinates(page, id, type = 'box') {
   return page.evaluate(({id, type}) => {
-    const node = document.querySelector(`[data-shape="${CSS.escape(id)}"]`);
-    if (!node) throw Error('Shape not found: ' + id);
-    const box = node.getBBox();
-    const world = type !== 'line' ? new DOMPoint(box.x + box.width * (type === 'body' ? .85 : .5), box.y + box.height * (type === 'board' || type === 'body' ? .25 : .5)) :
-      node.getPointAtLength(node.getTotalLength() * .57);
-    const {x, y} = world.matrixTransform(node.getScreenCTM());
+    const shape = window.lab.graphics().primitives.find(shape => shape.id === id);
+    if (!shape) throw Error('Shape not found: ' + id);
+    let wx = shape.x + shape.w * (type === 'body' ? .85 : .5);
+    let wy = shape.y + shape.h * (type === 'board' || type === 'body' ? .25 : .5);
+    if (type === 'line') {
+      const lengths = shape.points.slice(1).map(([x, y], i) => Math.hypot(x - shape.points[i][0], y - shape.points[i][1]));
+      let remaining = lengths.reduce((sum, length) => sum + length, 0) * .57;
+      const i = lengths.findIndex(length => {
+        if (remaining <= length && length > 0) return true;
+        remaining -= length;
+        return false;
+      });
+      const [ax, ay] = shape.points[i], [bx, by] = shape.points[i + 1];
+      wx = ax + (bx - ax) * remaining / lengths[i];
+      wy = ay + (by - ay) * remaining / lengths[i];
+    }
     const rect = document.querySelector('#map').getBoundingClientRect();
+    const camera = window.lab.state().camera;
+    const x = rect.x + camera.x + wx * camera.scale, y = rect.y + camera.y + wy * camera.scale;
     if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) throw Error('Shape outside viewport: ' + id);
     return {x, y};
   }, {id, type});
@@ -84,15 +115,18 @@ async function pick(page, id, expected, type = 'box') {
   const {x, y} = await coordinates(page, id, type);
   const started = performance.now();
   await page.mouse.click(x, y);
-  const {selected: actual, graphic, entry, pointerApplied} = await observeSelection(page);
+  const observed = await selectionState(page);
   const wallMs = performance.now() - started;
+  const {selected: actual, graphic, entry, pointerApplied, edgePixels} = await observeSelection(page, observed);
+  const verifiedMs = performance.now() - started;
   assert.deepEqual(actual, expected);
   assertGraphic(graphic, outlined(expected) ? id : null);
   assert.equal(pointerApplied?.eventAt, entry?.eventAt);
   assert.ok(pointerApplied?.appliedAt >= entry?.entryAt);
-  return {expected, actual, graphic, wallMs, pointer: {
+  return {expected, actual, graphic, edgePixels, wallMs, verifiedMs, pointer: {
     eventToCaptureMs: entry.entryAt - entry.eventAt,
     eventToAppliedMs: pointerApplied.appliedAt - entry.eventAt,
+    eventToSubmissionMs: pointerApplied.submittedAt - entry.eventAt,
   }};
 }
 
@@ -108,14 +142,14 @@ async function zoomTo(page, zoom) {
 async function lodSnapshot(page, level) {
   await zoomTo(page, [1, 1.5, 2.2][level]);
   return page.evaluate(() => {
-    const svg = document.querySelector('#map');
+    const {primitives} = window.lab.graphics();
     const counts = {};
-    for (const shape of svg.querySelectorAll('[data-shape]')) {
-      const kind = shape.getAttribute('class');
+    for (const {kind} of primitives) {
       counts[kind] = (counts[kind] ?? 0) + 1;
     }
     const state = window.lab.state();
-    return {level: state.level, membership: state.membership, bounds: state.camera, counts, markup: svg.innerHTML};
+    return {level: state.level, membership: state.membership, bounds: state.camera, counts,
+      visibleJson: JSON.stringify(primitives)};
   });
 }
 async function trial(action, index, phase, fn, expected) {
@@ -226,7 +260,7 @@ async function trace(page, cdp) {
     const complete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve));
     await cdp.send('Tracing.end');
     await complete;
-    writeFileSync(join(results, 'trace-' + name + '-' + profile + '.json.gz'), gzipSync(JSON.stringify(events)));
+    writeFileSync(join(results, `trace-${renderer}-${name}-${profile}.json.gz`), gzipSync(JSON.stringify(events)));
     emit({action: 'trace', events: events.length, names: [...new Set(events.map(e => e.name))]});
   }
 }
@@ -240,7 +274,10 @@ async function memory(browser) {
     const command = `Get-Process -Id ${ids.join(',')} -ErrorAction SilentlyContinue | Select-Object Id,WorkingSet64,PrivateMemorySize64 | ConvertTo-Json -Compress`;
     const memory = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-Command', command],
       {encoding: 'utf8', windowsHide: true, timeout: 5000}));
-    return [memory].flat().map(process => ({...process, type: processInfo.find(p => p.id === process.Id)?.type}));
+    return [memory].flat().map(process => {
+      const {type, cpuTime} = processInfo.find(p => p.id === process.Id);
+      return {...process, type, cpuTime};
+    });
   } catch (error) {
     emit({action: 'memory-error', error: String(error)});
     return null;
@@ -248,10 +285,11 @@ async function memory(browser) {
     await cdp.detach();
   }
 }
-async function runMotion(page, cdp) {
+async function runMotion(page, cdp, sys) {
   const pane = await page.locator('#map').boundingBox();
   for (let i = 0; i < 3; i++) {
-    await trial('pan-zoom-30s', i, 'measured', async () => {
+    assert.ok(await trial('pan-zoom-30s', i, 'measured', async () => {
+      const {processInfo: processesBefore} = await sys.send('SystemInfo.getProcessInfo');
       const before = await state(page), cpuBefore = await metrics(cdp);
       await page.evaluate(() => {
         window.motion = {frames: [], start: performance.now()};
@@ -264,7 +302,16 @@ async function runMotion(page, cdp) {
       const start = performance.now();
       const x = pane.x + 45, y = pane.y + pane.height * .36;
       let cycles = 0;
-      while (performance.now() - start < 30000) {
+      const cadenceMs = 500;
+      const scheduledCycles = 30000 / cadenceMs;
+      const dispatchLagMs = [];
+      for (let slot = 0; slot < scheduledCycles; slot++) {
+        const scheduled = start + slot * cadenceMs;
+        const delay = scheduled - performance.now();
+        if (delay > 0) await pause(delay);
+        const lag = performance.now() - scheduled;
+        if (lag >= cadenceMs) continue;
+        dispatchLagMs.push(lag);
         await page.mouse.move(x, y);
         await page.mouse.down();
         await page.mouse.move(x + 35, y + 20, {steps: 8});
@@ -274,22 +321,29 @@ async function runMotion(page, cdp) {
         await page.mouse.wheel(0, -35);
         cycles++;
       }
+      await pause(Math.max(0, start + 30000 - performance.now()));
       const after = await state(page), cpuAfter = await metrics(cdp);
+      const {processInfo: processesAfter} = await sys.send('SystemInfo.getProcessInfo');
       assert.ok(after.cameraChanges > before.cameraChanges);
       assert.equal(after.layoutCount, before.layoutCount);
       assert.equal(after.routingCount, before.routingCount);
       assert.deepEqual(after.selected, before.selected);
-      return {cycles, cameraChanges: after.cameraChanges - before.cameraChanges, camera: after.camera,
+      return {cycles, scheduledCycles, cadenceMs, dispatchLagMs, elapsedMs: performance.now() - start,
+        cameraChanges: after.cameraChanges - before.cameraChanges, camera: after.camera,
+        motionSubmission: {count: after.motionSubmission.count - before.motionSubmission.count,
+          ms: after.motionSubmission.ms - before.motionSubmission.ms},
         layoutRecalculations: after.layoutCount - before.layoutCount, routingRecalculations: after.routingCount - before.routingCount,
         motion: await page.evaluate(() => window.motion), longTasks: after.tasks.slice(before.tasks.length),
-        metricsBefore: cpuBefore, metricsAfter: cpuAfter};
-    });
+        metricsBefore: cpuBefore, metricsAfter: cpuAfter, processesBefore, processesAfter};
+    }));
   }
 }
 async function screenshot(page, suffix) {
-  const folder = join(results, 'svg-screens');
+  const folder = join(results, renderer === 'R1' ? 'svg-screens' : 'canvas-screens');
   mkdirSync(folder, {recursive: true});
-  await page.screenshot({path: join(folder, `${name}-${profile}-${width}x${height}-${suffix}.png`)});
+  const path = join(folder, `${name}-${profile}-${width}x${height}-${suffix}.png`);
+  if (suffix.startsWith('lod-')) await page.locator('#map').screenshot({path});
+  else await page.screenshot({path});
 }
 async function control(page) {
   const expectedFor = id => id === oracle.board ? {type: 'module', ref: canonical('ModuleInstallation', id)} : point(id);
@@ -322,7 +376,7 @@ async function control(page) {
     assert.deepEqual(hiddenFace.selected, point(oracle.dense));
     assertGraphic(hiddenFace.graphic, null);
     assert.ok(hiddenFace.hiddenContext);
-    assert.equal(await page.locator(`[data-shape="${oracle.dense}"]`).count(), 0);
+    assert.ok(await page.evaluate(id => !window.lab.graphics().primitives.some(shape => shape.id === id), oracle.dense));
     await page.click('#reveal');
     assertGraphic((await observeSelection(page)).graphic, oracle.dense);
     await page.click('#rear');
@@ -373,8 +427,11 @@ async function control(page) {
     assert.equal(await page.locator('#choices button').count(), candidates.length);
     await page.locator(`[data-cable="${exact.entity_id}"]`).click();
     assert.deepEqual(await selection(page), {type: 'cable', ref: exact});
-    const lines = await page.locator('#map .cable').count();
-    assert.ok(lines > 0);
+    const lines = await page.evaluate(() => window.lab.graphics().primitives.filter(shape => shape.kind === 'cable').map(shape => shape.id));
+    assert.ok(lines.length > 0);
+    const {x, y} = await coordinates(page, lines[0], 'line');
+    const image = decode(await page.screenshot({clip: {x: Math.floor(x) - 2, y: Math.floor(y) - 2, width: 5, height: 5}}));
+    assert.ok(matchingPixels(image, [164, 43, 32]) > 0);
     await screenshot(page, 'cable');
     return {expected: exact, actual: await selection(page), lines};
   }), true);
@@ -405,30 +462,34 @@ try {
       const start = performance.now();
       browser = await launch();
       const {page} = await pageFor(browser);
-      await trial('cold', i, 'cold', async () => {
-        await page.goto(url + '?manual');
+      assert.ok(await trial('cold', i, 'cold', async () => {
+        await page.goto(location);
         const phases = await load(page, name);
         const exact = await pick(page, ...arrivalTarget());
         return {phases, exact, coldVerifiedMs: performance.now() - start};
-      });
+      }));
       await browser.close();
     }
   } else {
     browser = await launch();
     const sys = await browser.newBrowserCDPSession();
     const {gpu} = await sys.send('SystemInfo.getInfo');
+    const {arguments: browserArgs} = await sys.send('Browser.getBrowserCommandLine');
     const {page, cdp} = await pageFor(browser);
     emit({environment: {chromium: browser.version(), width, height, dpr: 1, gpu,
-      cpuThrottle: profile === 'DEV' ? 1 : 4, disableGpu: args.length > 0}});
-    await page.goto(url + '?manual');
+      cpuThrottle: profile === 'DEV' ? 1 : 4, disableGpu: browserArgs.includes('--disable-gpu'),
+      graphicsFlags: browserArgs.filter(arg => /gpu|gl=|angle|raster/i.test(arg))}});
+    await page.goto(location);
+    assert.equal(await page.locator('#map').evaluate(node => node.localName), renderer === 'R1' ? 'svg' : 'canvas');
     if (kind === 'control' || kind === 'control-1440') await control(page);
     else {
       const blank = await metrics(cdp);
       const blankMemory = kind === 'series' ? await memory(browser) : null;
       await load(page, name);
+      emit({action: 'graphics-context', attributes: await page.evaluate(() => window.lab.contextAttributes())});
       if (kind === 'motion') {
         await pick(page, ...arrivalTarget());
-        await runMotion(page, cdp);
+        await runMotion(page, cdp, sys);
         await screenshot(page, 'motion');
       } else if (kind === 'controls') {
         await controls(page);
@@ -455,19 +516,21 @@ try {
             assert.deepEqual(snapshot.counts, passports[name].visible.FRONT[level]);
             assert.deepEqual(snapshot.membership, passports[name].members);
             snapshots[mode].push(snapshot);
+            if (mode === 'B' && profile === 'DEV') await screenshot(page, 'lod-' + level);
           }
           await repeat(`readiness-${mode}`, 50, async () => {
             const start = performance.now();
             const phases = await load(page, name, mode);
             assert.deepEqual(phases.membership, passports[name].members);
             const interaction = await pick(page, ...arrivalTarget());
-            return {phases, interaction, verifiedMs: performance.now() - start};
+            const verifiedMs = performance.now() - start;
+            return {phases, interaction, verifiedMs, appliedWallMs: verifiedMs - (interaction.verifiedMs - interaction.wallMs)};
           });
         }
         assert.deepEqual(snapshots.A, snapshots.B);
         assert.equal(new Set(snapshots.B.map(s => JSON.stringify(s.counts))).size, 3);
-        emit({action: 'scene-equivalence', ok: true, levels: snapshots.B.map(({level, counts, markup}) =>
-          ({level, counts, markupBytes: Buffer.byteLength(markup)}))});
+        emit({action: 'scene-equivalence', ok: true, levels: snapshots.B.map(({level, counts, visibleJson, bounds}) =>
+          ({level, counts, bounds, visibleSha256: createHash('sha256').update(visibleJson).digest('hex')}))});
         await zoomTo(page, 2.2);
         await page.locator('#map').press('Escape');
         await repeat('exact-input', 100, async i => {
