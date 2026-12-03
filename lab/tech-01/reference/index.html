@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TECH-01 · SVG reference</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <h1>TECH-01 · SVG reference</h1>
+    <label><span id="area-label"></span> <select id="area"></select></label>
+    <button id="front">FRONT</button>
+    <button id="rear">REAR</button>
+    <button id="reveal"></button>
+    <button id="zoom-out" aria-label="−">−</button>
+    <button id="zoom-in" aria-label="+">+</button>
+    <button id="reset"></button>
+    <label>Language <select id="language"><option>ru</option><option>en</option></select></label>
+  </header>
+  <main>
+    <svg id="map" aria-labelledby="area-label" tabindex="0"></svg>
+    <aside>
+      <label><span id="filter-label"></span> <input id="filter"></label>
+      <table><caption id="table-caption"></caption><tbody id="rows"></tbody></table>
+      <form id="form"><label><span id="note-label"></span> <input id="note" required></label>
+        <button id="save"></button><output id="saved"></output></form>
+      <section id="choices" aria-label="Cable"></section>
+      <output id="selected" aria-live="polite"></output>
+      <output id="status" aria-live="polite"></output>
+    </aside>
+  </main>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

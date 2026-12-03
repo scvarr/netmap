@@ -1,0 +1,10 @@
+✔ an empty socket masks the body without fabricating a canonical selection (5.9309ms)
+✔ neighboring members never inherit a label or hit from the gap (0.132ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 64.1945

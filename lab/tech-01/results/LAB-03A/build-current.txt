@@ -1,0 +1,132 @@
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.00kB 0.0s done
+#1 DONE 0.0s
+
+#2 [perf-frontend internal] load build definition from Dockerfile
+#2 transferring dockerfile: 409B done
+#2 DONE 0.0s
+
+#3 [perf-backend internal] load build definition from Dockerfile
+#3 transferring dockerfile: 500B done
+#3 DONE 0.0s
+
+#4 [perf-backend internal] load metadata for docker.io/library/python:3.13.7-slim-bookworm
+#4 ...
+
+#5 [perf-frontend internal] load metadata for docker.io/library/node:22.22.2-bookworm-slim
+#5 DONE 1.3s
+
+#4 [perf-backend internal] load metadata for docker.io/library/python:3.13.7-slim-bookworm
+#4 DONE 1.3s
+
+#6 [perf-frontend internal] load metadata for docker.io/library/nginx:1.27.4-alpine
+#6 DONE 1.3s
+
+#7 [perf-backend internal] load .dockerignore
+#7 transferring context: 89B done
+#7 DONE 0.1s
+
+#8 [perf-frontend internal] load .dockerignore
+#8 transferring context: 79B done
+#8 DONE 0.1s
+
+#9 [perf-frontend internal] load build context
+#9 DONE 0.0s
+
+#10 [perf-backend  1/10] FROM docker.io/library/python:3.13.7-slim-bookworm@sha256:adafcc17694d715c905b4c7bebd96907a1fd5cf183395f0ebc4d3428bd22d92d
+#10 resolve docker.io/library/python:3.13.7-slim-bookworm@sha256:adafcc17694d715c905b4c7bebd96907a1fd5cf183395f0ebc4d3428bd22d92d 0.0s done
+#10 DONE 0.1s
+
+#11 [perf-frontend stage-1 1/3] FROM docker.io/library/nginx:1.27.4-alpine@sha256:4ff102c5d78d254a6f0da062b3cf39eaf07f01eec0927fd21e219d0af8bc0591
+#11 resolve docker.io/library/nginx:1.27.4-alpine@sha256:4ff102c5d78d254a6f0da062b3cf39eaf07f01eec0927fd21e219d0af8bc0591 0.0s done
+#11 DONE 0.1s
+
+#12 [perf-frontend build 1/6] FROM docker.io/library/node:22.22.2-bookworm-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e
+#12 resolve docker.io/library/node:22.22.2-bookworm-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e 0.1s done
+#12 DONE 0.1s
+
+#13 [perf-backend internal] load build context
+#13 transferring context: 26.67kB done
+#13 DONE 0.3s
+
+#9 [perf-frontend internal] load build context
+#9 transferring context: 18.82kB done
+#9 DONE 0.0s
+
+#14 [perf-backend  4/10] RUN pip install --no-cache-dir -r requirements.txt
+#14 CACHED
+
+#15 [perf-backend  8/10] COPY tests ./tests
+#15 CACHED
+
+#16 [perf-backend  3/10] COPY requirements.txt .
+#16 CACHED
+
+#17 [perf-backend  6/10] COPY alembic ./alembic
+#17 CACHED
+
+#18 [perf-backend  7/10] COPY app ./app
+#18 CACHED
+
+#19 [perf-backend  2/10] WORKDIR /app
+#19 CACHED
+
+#20 [perf-backend  5/10] COPY alembic.ini .
+#20 CACHED
+
+#21 [perf-backend  9/10] COPY perf ./perf
+#21 CACHED
+
+#22 [perf-backend 10/10] COPY pytest.ini .
+#22 CACHED
+
+#23 [perf-frontend build 4/6] RUN npm ci
+#23 CACHED
+
+#24 [perf-frontend build 5/6] COPY . .
+#24 CACHED
+
+#25 [perf-frontend stage-1 2/3] COPY nginx.conf /etc/nginx/conf.d/default.conf
+#25 CACHED
+
+#26 [perf-frontend build 6/6] RUN npm run build
+#26 CACHED
+
+#27 [perf-frontend build 2/6] WORKDIR /app
+#27 CACHED
+
+#28 [perf-frontend build 3/6] COPY package.json package-lock.json ./
+#28 CACHED
+
+#29 [perf-frontend stage-1 3/3] COPY --from=build /app/dist /usr/share/nginx/html
+#29 CACHED
+
+#30 [perf-backend] exporting to image
+#30 exporting layers done
+#30 exporting manifest sha256:ad8581b5982e67acd2323e2587409aafac3219c8b2a8fb975719ce7f00aaf9dc 0.0s done
+#30 exporting config sha256:a40de6b7f2ee6c77540914ce89f34a4da693c22a88e1a2aa8a68a20206a57c87 0.0s done
+#30 exporting attestation manifest sha256:01bb8f1344354cbffdfc35a542428eea00fe37c00b34d304b07c8ff2ffbb4174
+#30 exporting attestation manifest sha256:01bb8f1344354cbffdfc35a542428eea00fe37c00b34d304b07c8ff2ffbb4174 0.1s done
+#30 exporting manifest list sha256:81f92e15771a51d3de9ee50163cdd0f451dc2759260682b33c57033198ecfb50 0.0s done
+#30 naming to docker.io/library/netmap-tech-01-perf-backend:latest
+#30 naming to docker.io/library/netmap-tech-01-perf-backend:latest done
+#30 unpacking to docker.io/library/netmap-tech-01-perf-backend:latest 0.0s done
+#30 DONE 0.2s
+
+#31 [perf-frontend] exporting to image
+#31 exporting layers done
+#31 exporting manifest sha256:9da089d7b388fe70eedeeb2d96d7f648aa2a190e4913d28bcd4926fbcfda5919 0.0s done
+#31 exporting config sha256:48dcfad9c73de6654862342fe81930f000d2c7e85fc98f120f621edbdfce4d7a 0.0s done
+#31 exporting attestation manifest sha256:4816ee58d4d84586dc0812aeb9e9fe94307c640dab284162dc1d4a090c378319 0.1s done
+#31 exporting manifest list sha256:4a81723b987845d869b4c5c006c16c4ee7afacc7d455fac9086650b31df87c15 0.0s done
+#31 naming to docker.io/library/netmap-tech-01-perf-frontend:latest done
+#31 unpacking to docker.io/library/netmap-tech-01-perf-frontend:latest done
+#31 DONE 0.2s
+
+#32 [perf-backend] resolving provenance for metadata file
+#32 DONE 0.0s
+
+#33 [perf-frontend] resolving provenance for metadata file
+#33 DONE 0.0s
+ netmap-tech-01-perf-frontend  Built
+ netmap-tech-01-perf-backend  Built

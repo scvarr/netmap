@@ -1,0 +1,44 @@
+
+  GitNexus Analyzer (1.6.13-rc.255)
+
+  GitNexus Analyzer (1.6.13-rc.255)
+  Process-detection budget: maxProcesses=4000, maxProcessBranching=8, maxProcessTraceDepth=10, maxEntryPointCandidates=2000
+
+[2K
+--force on a repo with 17863 existing embeddings: regenerating embeddings for new/changed nodes. Pass --drop-embeddings to wipe them instead.
+[2K
+Full rebuild required: a full rebuild was requested (--force).
+[2K
+  Skipped 18 large files (>512KB, likely generated/vendored)
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL-42-controls-DEV-FOCUS.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL-42-cpu-DEV-OVERVIEW.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL-42-reload-DEV-OVERVIEW.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL_WARM-42-reload-DEV-OVERVIEW.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/historical-l1-evidence.json
+[2K
+  ...and 13 more (set GITNEXUS_VERBOSE=1 to list them all)
+[2K
+  Set GITNEXUS_MAX_FILE_SIZE=<KB> to include files above the default cap.
+{"level":40,"time":1796308252984,"name":"gitnexus","msg":"[scope-resolution] 509 property read/write site(s) name a field that IS defined in this workspace, but only in another language, so per-language inference declined to link them. Queries for these fields return an empty result that does NOT mean \"unused\" — it means the definition anchor is in a different language. Affected: node (typescript), remove (typescript), server (typescript), action (python), blockers (python), changes (python), classification (python), detail (python), from_endpoint_key (python), internal_link_id (python), …"}
+{"level":40,"time":1796308253951,"name":"gitnexus","truncation":{"truncated":true,"entryPointCandidatesDropped":0,"entryPointsUnexplored":619,"walksCutByBudget":170,"tracesDepthCapped":0,"calleesDropped":3709,"processesDropped":0},"effectiveLimits":{"maxProcesses":4000,"maxProcessBranching":8,"maxProcessTraceDepth":10,"maxEntryPointCandidates":2000,"maxProcessTraces":8000},"msg":"[processes] 2391 flows reported, but whole flows are MISSING: 0 of 1644 candidate entry point(s) never ranked in, 619 ranked entry point(s) never traced, 0 deduplicated flow(s) dropped at maxProcesses, 0 trace(s) cut at maxTraceDepth, 3709 callee(s) skipped at maxBranching, 170 walk(s) cut by the per-entry trace budget. Raise --max-processes (this run used 4000; next entry is skipped once collected traces reach 8000). An absent flow does NOT mean the code path does not exist."}
+[2K
+Rebuilt the graph and FTS while reusing cached parser output for 539 file(s) (parser sha256:415ec1429d66). Parser compatibility is derived automatically from the installed artifacts.
+{"level":30,"time":1796308254012,"name":"gitnexus","event":"graph_reference_integrity","repoPath":"E:\\Projects\\netmap","version":1,"checkedSites":21792,"unverifiedEdges":7597,"duplicatesSuppressed":1,"status":"unverified","unverifiedByReason":{"opaqueIdentity":0,"collapsedIdentity":7472,"pointOnly":125,"extractedCoordinates":0,"partialMapping":0,"sourceChanged":0,"sourceUnavailable":0,"missingSourceSnapshot":0},"msg":"Source-reference ingestion checks completed (not a database publication receipt)"}
+
+  GitNexus Analyzer (1.6.13-rc.255)
+  Process-detection budget: maxProcesses=4000, maxProcessBranching=8, maxProcessTraceDepth=10, maxEntryPointCandidates=2000
+
+[2K
+Legacy embedding provider/model/dimensions provenance is unknown; source retained.
+  Repository indexed successfully (39.3s)
+
+  18 973 nodes | 65 646 edges | 534 clusters | 2391 flows
+  E:\Projects\netmap
+
+(node:59980) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)

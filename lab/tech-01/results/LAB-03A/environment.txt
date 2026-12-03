@@ -1,0 +1,16 @@
+{
+  "os": "Windows 10 Pro",
+  "release": "10.0.19045",
+  "cpu": "Intel(R) Core(TM) i7-14700KF",
+  "logicalCpu": 28,
+  "ram": 34177908736,
+  "node": "v24.19.0"
+}
+28.4.0
+2.39.4-desktop.1
+/netmap-tech-01-perf-db-1 sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 2000000000 4718592000
+/netmap-tech-01-perf-backend-1 sha256:81f92e15771a51d3de9ee50163cdd0f451dc2759260682b33c57033198ecfb50 1750000000 3040870400
+/netmap-tech-01-perf-frontend-1 sha256:4a81723b987845d869b4c5c006c16c4ee7afacc7d455fac9086650b31df87c15 250000000 209715200
+postgres (PostgreSQL) 17.6 (Debian 17.6-2.pgdg12+1)
+Python 3.13.7
+nginx version: nginx/1.27.4
