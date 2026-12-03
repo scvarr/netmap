@@ -1,6 +1,6 @@
 # DEC-06 — сводная линейная дорожная карта
 
-**PROPOSED · 2026-12-03.** DEC-05 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Предварительный порядок, не утверждённые bounded milestones. [Матрица единственной адресации](06-coverage.md). Источники: принятые DEC-01–05, [нормативный комплект main](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), TECH-01, AGENTS.md и рабочий контракт координатора. G1 CLOSED/ACCEPTED исторически, G2 OPEN, TECH-01 не начат.
+**ACCEPTED · 2026-12-03.** Сводный порядок и адресация согласованы пользователем. DEC-05 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Предварительный порядок, не утверждённые bounded milestones. [Матрица единственной адресации](06-coverage.md). Источники: принятые DEC-01–05, [нормативный комплект main](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), TECH-01, AGENTS.md и рабочий контракт координатора. G1 CLOSED/ACCEPTED исторически, G2 OPEN, TECH-01 не начат.
 
 ## 1. Общий порядок
 
