@@ -1,6 +1,6 @@
 # LAB-03A — единый стенд и SVG reference
 
-**Контракт согласован как часть LAB-03; следующий срез.** База `132f28d6fc429e0203fbdda70f9e7966ff967be6` в lab/tech-01, main неизменен. [Общий контракт](03-renderers.md), [LAB-00](00-launch.md), [индекс](README.md). Не начинать B/C.
+**Контракт согласован как часть LAB-03; CLOSED/ACCEPTED после REV-01.** [Итоговая приёмка](03a-accepted.md). База `132f28d6fc429e0203fbdda70f9e7966ff967be6` в lab/tech-01, main неизменен. [Общий контракт](03-renderers.md), [LAB-00](00-launch.md), [индекс](README.md). Не начинать B/C.
 
 ## Обязательный результат
 

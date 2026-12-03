@@ -1,10 +1,10 @@
 # TECH-01 — актуальная точка входа
 
-**2026-12-03. G1 CLOSED/ACCEPTED; G2 OPEN; T-04/T-05 OPEN.** Main: `1c4f275844b8e1fc00889b4065aed6f4168a6993`; принятый lab: `132f28d6fc429e0203fbdda70f9e7966ff967be6`. HEAD всегда проверить заново. Ветка lab/tech-01 сохраняется, не merge в main.
+**2026-12-03. G1 CLOSED/ACCEPTED; G2 OPEN; T-04/T-05 OPEN.** Main: `1c4f275844b8e1fc00889b4065aed6f4168a6993`; принятый lab: `75fe3d93825179a3b8b887d2b27070a6bcb49df0`. HEAD всегда проверить заново. Ветка lab/tech-01 сохраняется, не merge в main.
 
 ## Текущая работа
 
-LAB-03: контракт принят пользователем. LAB-03A IMPLEMENTED, внешний review **CHANGES REQUESTED** на SHA `2b0be965f7f1d2faf7014281e6157c2181068c5c`: [REV-01](03a-review.md). Следующий шаг — ограниченный corrective LAB-03A; B/C не начинать. Общий [контракт LAB-03](03-renderers.md). После A — отдельное согласование запуска B, затем C, последовательно с external review каждого diff. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
+LAB-03: контракт принят пользователем. LAB-03A CLOSED/ACCEPTED (REV-01), актуальный SVG baseline — [приёмка LAB-03A](03a-accepted.md). Следующий срез — [LAB-03B Canvas 2D](03b-canvas.md) PROPOSED, не начинать без отдельного согласования. Общий [контракт LAB-03](03-renderers.md). После A — отдельное согласование запуска B, затем C, последовательно с external review каждого diff. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
 
 ## Принятые результаты (история по ссылкам, не обязательный reading list)
 
@@ -14,7 +14,8 @@ LAB-03: контракт принят пользователем. LAB-03A IMPLEM
 | [LAB-01](01-current.md) | ACCEPTED | исходные hotspots, 65535 bind params в глобальном LARGE |
 | [LAB-02A](02a-scoped-reads.md) | ACCEPTED, CONFIRMED для локальных чтений | SMALL details p95 469,8→20,6 мс; PORT_HEAVY FOCUS 5036,8→63,3 мс; scoped LARGE работает, полный L1 нет |
 | [LAB-02B](02b-inventory.md) | ACCEPTED, B.1 CONFIRMED/B.2 PARTIAL | LARGE полный каталог 88,2 МБ/10,11 с медиана, ограниченная страница 142,2/23 мс equipment/Cable; PORT_HEAVY equipment/поиск >200 мс; occupancy SCOPED ×10 +29,4% |
-| [LAB-02C](02c-client.md) | ACCEPTED | SMALL OVERVIEW warm structural p95 711,4 мс; 0 лишних L2 и inventory при открытии; MEDIUM AREA 12126 DOM/7421 SVG; pan/zoom p95 rAF 83,4/100 мс SMALL/MEDIUM, 0 повторных layout; CONTROL 100/100. Perf до последнего уточнения отмены, малый повтор на финальном SHA нужен в A |
+| [LAB-02C](02c-client.md) | ACCEPTED | SMALL OVERVIEW warm structural p95 711,4 мс; 0 лишних L2 и inventory при открытии; MEDIUM AREA 12126 DOM/7421 SVG; pan/zoom p95 rAF 83,4/100 мс SMALL/MEDIUM, 0 повторных layout; CONTROL 100/100. малый контроль финального SHA подтверждён в A, 0 L2 |
+| [LAB-03A](03a-accepted.md) | ACCEPTED, R1 LAB-03A-REV-01 | CONTROL 300/300 + focus input 500/500; DEV 59,95 rAF/с p95 16,8 мс; MEDIUM STANDARD focus wall59,1 мс, applied DOM8,9 мс, max long task101 мс; независимые действия >25% |
 
 Raw evidence: [LAB-02C REPORT](https://github.com/scvarr/netmap/blob/132f28d6fc429e0203fbdda70f9e7966ff967be6/lab/tech-01/results/LAB-02C/REPORT.md), остальные отчёты адресно из lab. Не считать rAF presented frames, structural ready интерактивной готовностью; GPU attribution, 20 cycles, полный BACKGROUND-10 открыты. [FN-061/062](../FIELD_NOTES.md) OPEN, не чинить в LAB-03. Исходные падения не объявлять исправленными.
 

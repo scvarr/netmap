@@ -1,6 +1,6 @@
 # TECH-01 · LAB-03 — сравнительное исследование графических технологий
 
-**Контракт ACCEPTED пользователем 2026-12-03; эксперимент NOT STARTED.** База lab `132f28d6fc429e0203fbdda70f9e7966ff967be6`, main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. [Индекс](README.md) · [LAB-00](00-launch.md) · [LAB-03A](03a-reference.md). T-04/T-05 OPEN. Исследование, не production approval и не выбор стека.
+**Контракт ACCEPTED пользователем 2026-12-03; LAB-03A ACCEPTED, LAB-03B PROPOSED. Актуальный статус — [индекс](README.md).** База lab `132f28d6fc429e0203fbdda70f9e7966ff967be6`, main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. [Индекс](README.md) · [LAB-00](00-launch.md) · [LAB-03A](03a-reference.md). T-04/T-05 OPEN. Исследование, не production approval и не выбор стека.
 
 ## Кандидаты
 
