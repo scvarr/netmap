@@ -4,7 +4,7 @@
 
 ## Текущая работа
 
-LAB-03: контракт принят пользователем. LAB-03A CLOSED/ACCEPTED (REV-01), актуальный SVG baseline — [приёмка LAB-03A](03a-accepted.md). Следующий срез — [LAB-03B Canvas 2D](03b-canvas.md) PROPOSED, не начинать без отдельного согласования. Общий [контракт LAB-03](03-renderers.md). После A — отдельное согласование запуска B, затем C, последовательно с external review каждого diff. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
+LAB-03: контракт принят пользователем. LAB-03A CLOSED/ACCEPTED (REV-01), актуальный SVG baseline — [приёмка LAB-03A](03a-accepted.md). Текущий срез — [LAB-03B Canvas 2D](03b-canvas.md): контракт ACCEPTED пользователем, реализация NOT STARTED. Общий [контракт LAB-03](03-renderers.md). B согласован; C — только после приёмки B и отдельного согласования. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
 
 ## Принятые результаты (история по ссылкам, не обязательный reading list)
 
