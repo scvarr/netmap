@@ -1,0 +1,2206 @@
+{
+  "summary": {
+    "changed_count": 144,
+    "affected_count": 63,
+    "changed_files": 187,
+    "risk_level": "critical",
+    "documentation_sections": 13,
+    "incompatible_calls_checked": true
+  },
+  "changed_symbols": [
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:requestedMode",
+      "name": "requestedMode",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:gpuMode",
+      "name": "gpuMode",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:canvasMode",
+      "name": "canvasMode",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:svgTemplate",
+      "name": "svgTemplate",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:areas",
+      "name": "areas",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:areas.AB",
+      "name": "AB",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:areas.ABC",
+      "name": "ABC",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:areas.ABCD",
+      "name": "ABCD",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:areas.MEDIUM",
+      "name": "MEDIUM",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:areas.PORT_HEAVY",
+      "name": "PORT_HEAVY",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:areas.SMALL",
+      "name": "SMALL",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:c2",
+      "name": "c2",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:fallbackOption",
+      "name": "fallbackOption",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:fallback",
+      "name": "fallback",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:activeMode",
+      "name": "activeMode",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:backendEvents",
+      "name": "backendEvents",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:lodTiming",
+      "name": "lodTiming",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:moveCamera",
+      "name": "moveCamera",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:load",
+      "name": "load",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:load.stale@185:39",
+      "name": "stale",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:bindSurface",
+      "name": "bindSurface",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:bindSurface.centerZoom@258:2",
+      "name": "centerZoom",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:switchBackend",
+      "name": "switchBackend",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:releaseDraw",
+      "name": "releaseDraw",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:unmount",
+      "name": "unmount",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:unmount.fn@301:67",
+      "name": "fn_301_67",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:resources",
+      "name": "resources",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:lose",
+      "name": "lose",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:state",
+      "name": "state",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:timing",
+      "name": "timing",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/artifacts.mjs:file",
+      "name": "file",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/artifacts.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/artifacts.mjs:level",
+      "name": "level",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/artifacts.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/artifacts.mjs:points",
+      "name": "points",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/artifacts.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/artifacts.mjs:targets",
+      "name": "targets",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/artifacts.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/artifacts.mjs:fn@43:46",
+      "name": "fn_43_46",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/artifacts.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/artifacts.mjs:focus",
+      "name": "focus",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/artifacts.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/artifacts.mjs:channel",
+      "name": "channel",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/artifacts.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:c2",
+      "name": "c2",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:fallback",
+      "name": "fallback",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:location",
+      "name": "location",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:load",
+      "name": "load",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:load.opening@43:2",
+      "name": "opening",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:repeat",
+      "name": "repeat",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:runMotion",
+      "name": "runMotion",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:runMotion.fn@333:57.lodUpdates@384:8",
+      "name": "lodUpdates",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:runMotion.fn@333:57.lodTiming@385:8",
+      "name": "lodTiming",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:runMotion.fn@333:57.metricsAfter@386:57",
+      "name": "metricsAfter",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:runMotion.fn@333:57.metricsBefore@386:31",
+      "name": "metricsBefore",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:runMotion.fn@333:57.presentedFrames@386:8",
+      "name": "presentedFrames",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:runMotion.fn@333:57.processesAfter@386:98",
+      "name": "processesAfter",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:runMotion.fn@333:57.processesBefore@386:81",
+      "name": "processesBefore",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:screenshot",
+      "name": "screenshot",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:control",
+      "name": "control",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:lifecycle",
+      "name": "lifecycle",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:lifecycle.sample@511:2",
+      "name": "sample",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:lifecycle.use@517:2",
+      "name": "use",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:lifecycle.release@522:2",
+      "name": "release",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:recovery",
+      "name": "recovery",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:recovery.inject@547:2",
+      "name": "inject",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:recovery.inject@547:2.invariant@549:4",
+      "name": "invariant",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:recovery.inject@547:2.graphicHash@551:4",
+      "name": "graphicHash",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:recovery.fn@597:5.height@600:72",
+      "name": "height",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:recovery.fn@597:5.width@600:62",
+      "name": "width",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:recovery.fn@597:5.x@600:18",
+      "name": "x",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:recovery.fn@597:5.y@600:40",
+      "name": "y",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:projectionRequests",
+      "name": "projectionRequests",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:fn@646:31",
+      "name": "fn_646_31",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:initialMode",
+      "name": "initialMode",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:attempt",
+      "name": "attempt",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:ok",
+      "name": "ok",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:fn@692:71.phases@694:20",
+      "name": "phases",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:fn@692:71.verifiedMs@694:28",
+      "name": "verifiedMs",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:preparedInput",
+      "name": "preparedInput",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:modes",
+      "name": "modes",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:overBudget",
+      "name": "overBudget",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:levels",
+      "name": "levels",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:root",
+      "name": "root",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:fixture",
+      "name": "fixture",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:map_id",
+      "name": "map_id",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/c2-input.py:ref",
+      "name": "ref",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/c2-input.py:digest",
+      "name": "digest",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:members",
+      "name": "members",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:points",
+      "name": "points",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:rows",
+      "name": "rows",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:groups",
+      "name": "groups",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:merged",
+      "name": "merged",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:batches",
+      "name": "batches",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/c2-input.py:query",
+      "name": "query",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:scoped",
+      "name": "scoped",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:samples",
+      "name": "samples",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:start",
+      "name": "start",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:arrays",
+      "name": "arrays",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:envelope",
+      "name": "envelope",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:body",
+      "name": "body",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:nodes",
+      "name": "nodes",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:observed_points",
+      "name": "observed_points",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:internal",
+      "name": "internal",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:pairs",
+      "name": "pairs",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Variable:lab/tech-01/reference/c2-input.py:boundary",
+      "name": "boundary",
+      "type": "Variable",
+      "filePath": "lab/tech-01/reference/c2-input.py",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/canvas.mjs:renderer",
+      "name": "renderer",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/canvas.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Method:lab/tech-01/reference/canvas.mjs:renderer.dispose@80:4#0",
+      "name": "dispose",
+      "type": "Method",
+      "filePath": "lab/tech-01/reference/canvas.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer",
+      "name": "pixiRenderer",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:pixiRenderer.attributes@100:2",
+      "name": "attributes",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:pixiRenderer.device@100:2",
+      "name": "device",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:pixiRenderer.gl@100:2",
+      "name": "gl",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer.reportLoss@158:2",
+      "name": "reportLoss",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer.lost@159:2",
+      "name": "lost",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer.fn@164:31",
+      "name": "fn_164_31",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer.resources@166:4",
+      "name": "resources",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Method:lab/tech-01/reference/pixi.mjs:pixiRenderer.lose@167:4#0",
+      "name": "lose",
+      "type": "Method",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Method:lab/tech-01/reference/pixi.mjs:pixiRenderer.dispose@173:4#0",
+      "name": "dispose",
+      "type": "Method",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize-c2.mjs:result",
+      "name": "result",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/summarize-c2.mjs:total",
+      "name": "total",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/summarize-c2.mjs:maximum",
+      "name": "maximum",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/summarize-c2.mjs:percentage",
+      "name": "percentage",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize-c2.mjs:rows",
+      "name": "rows",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize-c2.mjs:lifecycle",
+      "name": "lifecycle",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize-c2.mjs:baseline",
+      "name": "baseline",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize-c2.mjs:retained",
+      "name": "retained",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize-c2.mjs:failed",
+      "name": "failed",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize-c2.mjs:series",
+      "name": "series",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/summarize-c2.mjs:workingSet",
+      "name": "workingSet",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/summarize-c2.mjs:dedicated",
+      "name": "dedicated",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/summarize-c2.mjs:shared",
+      "name": "shared",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/summarize-c2.mjs:memory",
+      "name": "memory",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize-c2.mjs:scene",
+      "name": "scene",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/summarize-c2.mjs:jsHeapBytes",
+      "name": "jsHeapBytes",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/summarize-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/svg.mjs:renderer",
+      "name": "renderer",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/svg.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Method:lab/tech-01/reference/svg.mjs:renderer.dispose@14:4#0",
+      "name": "dispose",
+      "type": "Method",
+      "filePath": "lab/tech-01/reference/svg.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:groups",
+      "name": "groups",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:verified",
+      "name": "verified",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:rows",
+      "name": "rows",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:scene",
+      "name": "scene",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:key",
+      "name": "key",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:exact",
+      "name": "exact",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:outline",
+      "name": "outline",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:pick",
+      "name": "pick",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:raster",
+      "name": "raster",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:reference",
+      "name": "reference",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:baseline",
+      "name": "baseline",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/verify-c2.mjs:crop",
+      "name": "crop",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:source",
+      "name": "source",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:candidate",
+      "name": "candidate",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/verify-c2.mjs:differences",
+      "name": "differences",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/verify-c2.mjs",
+      "change_type": "touched"
+    }
+  ],
+  "affected_processes": [
+    {
+      "id": "proc_7a0c1865c33e_lifecycle",
+      "name": "Lifecycle → DrawShape",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 4
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 5
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_9ac0777a1d5d_lifecycle",
+      "name": "Lifecycle → Reset",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 4
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 5
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_95650ee699a3_lifecycle",
+      "name": "Lifecycle → Key",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 4
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 5
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_2eb862341ad8_lifecycle",
+      "name": "Lifecycle → $",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 4
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_4e3c8afb48b1_lifecycle",
+      "name": "Lifecycle → SelectionOverlay",
+      "process_type": "cross_community",
+      "step_count": 8,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 4
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_bfb35e282ca9_load",
+      "name": "Load → Lod",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 3
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 5
+        }
+      ]
+    },
+    {
+      "id": "proc_1938eec93020_lifecycle",
+      "name": "Lifecycle → Submit",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 4
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 5
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_ae0cd66659d4_lifecycle",
+      "name": "Lifecycle → Visible",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 4
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 5
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_80d3dd9473da_lifecycle",
+      "name": "Lifecycle → Local",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 4
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_52f049b10c79_lifecycle",
+      "name": "Lifecycle → SelectionState",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "use",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_d965fd67e59f_lifecycle",
+      "name": "Lifecycle → Decode",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "use",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_ba5a2b9a4a5a_lifecycle",
+      "name": "Lifecycle → MatchingPixels",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "use",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_6a067bd734aa_recovery",
+      "name": "Recovery → Emit",
+      "process_type": "intra_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "recovery",
+          "step": 1
+        },
+        {
+          "symbol": "control",
+          "step": 2
+        },
+        {
+          "symbol": "repeat",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_aefeebc73f8c_load",
+      "name": "Load → Timed",
+      "process_type": "cross_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 1
+        },
+        {
+          "symbol": "pixiRenderer",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_142fcf0a6be0_lifecycle",
+      "name": "Lifecycle → ReleaseDraw",
+      "process_type": "intra_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "releaseDraw",
+          "step": 4
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_f871ba90e7cd_lifecycle",
+      "name": "Lifecycle → AssertGraphic",
+      "process_type": "cross_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "use",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_29f3b4b4f6c8_lifecycle",
+      "name": "Lifecycle → Coordinates",
+      "process_type": "cross_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "use",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_5d68a3ce04f6_lifecycle",
+      "name": "Lifecycle → Outlined",
+      "process_type": "cross_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "use",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_43c72c0d1c89_lifecycle",
+      "name": "Lifecycle → ArrivalTarget",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "use",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_d4a79388b7a0_lifecycle",
+      "name": "Lifecycle → Load",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "use",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        },
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_f29b31985e75_recovery",
+      "name": "Recovery → GraphicHash",
+      "process_type": "cross_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "graphicHash",
+          "step": 3
+        },
+        {
+          "symbol": "inject",
+          "step": 2
+        },
+        {
+          "symbol": "recovery",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_0a04719aaa64_recovery",
+      "name": "Recovery → Invariant",
+      "process_type": "cross_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "invariant",
+          "step": 3
+        },
+        {
+          "symbol": "inject",
+          "step": 2
+        },
+        {
+          "symbol": "recovery",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_837cf92f51de_recovery",
+      "name": "Recovery → Screenshot",
+      "process_type": "cross_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "inject",
+          "step": 2
+        },
+        {
+          "symbol": "recovery",
+          "step": 1
+        },
+        {
+          "symbol": "screenshot",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_2036beb2c57a_memory",
+      "name": "Memory → Total",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "memory",
+          "step": 1
+        },
+        {
+          "symbol": "dedicated",
+          "step": 2
+        },
+        {
+          "symbol": "total",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_d4a58562784a_load",
+      "name": "Load → DrawShape",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 3
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_eb13c651dc94_load",
+      "name": "Load → Reset",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 3
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_7a3f887345bb_load",
+      "name": "Load → Key",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 3
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_06d501cb6da1_load",
+      "name": "Load → $",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 3
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_0e1a61492cde_load",
+      "name": "Load → SelectionOverlay",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 3
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_f7d1b9d2d849_lifecycle",
+      "name": "Lifecycle → Lod",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 3
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 4
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 5
+        },
+        {
+          "symbol": "release",
+          "step": 2
+        },
+        {
+          "symbol": "lifecycle",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_7fb4048d4103_load",
+      "name": "Load → Submit",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 3
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_74193d4c4d95_load",
+      "name": "Load → Visible",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 3
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_51f4ddd6d1cb_load",
+      "name": "Load → Local",
+      "process_type": "cross_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 3
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_bf90072e3b06_recovery",
+      "name": "Recovery → SelectionState",
+      "process_type": "intra_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "recovery",
+          "step": 1
+        },
+        {
+          "symbol": "control",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_2efda963c32e_recovery",
+      "name": "Recovery → Decode",
+      "process_type": "intra_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "recovery",
+          "step": 1
+        },
+        {
+          "symbol": "control",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_0fb877fa5224_recovery",
+      "name": "Recovery → MatchingPixels",
+      "process_type": "intra_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "recovery",
+          "step": 1
+        },
+        {
+          "symbol": "control",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_a952f7a7b465_controls",
+      "name": "Controls → Emit",
+      "process_type": "intra_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "repeat",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_b6a9a9632a37_load",
+      "name": "Load → ReleaseDraw",
+      "process_type": "cross_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "releaseDraw",
+          "step": 3
+        },
+        {
+          "symbol": "switchBackend",
+          "step": 2
+        },
+        {
+          "symbol": "load",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_c37dab3c69a1_control",
+      "name": "Control → AssertGraphic",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "control",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_62127fa79fb6_recovery",
+      "name": "Recovery → Coordinates",
+      "process_type": "intra_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "recovery",
+          "step": 1
+        },
+        {
+          "symbol": "control",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_550813a8d739_control",
+      "name": "Control → Outlined",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "control",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_40887e1b30c3_recovery",
+      "name": "Recovery → State",
+      "process_type": "cross_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "inject",
+          "step": 2
+        },
+        {
+          "symbol": "recovery",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_efb96d13b466_recovery",
+      "name": "Recovery → Load",
+      "process_type": "cross_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "recovery",
+          "step": 1
+        },
+        {
+          "symbol": "control",
+          "step": 2
+        },
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_588f25c9a8e0_unmount",
+      "name": "Unmount → DrawShape",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_ed9af58a8355_switchbackend",
+      "name": "SwitchBackend → Reset",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_50d210059fd7_switchbackend",
+      "name": "SwitchBackend → Key",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_7cdf28452e32_unmount",
+      "name": "Unmount → $",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_fbd066c3511e_unmount",
+      "name": "Unmount → Lod",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_d53409680900_unmount",
+      "name": "Unmount → Submit",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_204012329afc_switchbackend",
+      "name": "SwitchBackend → Visible",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "switchBackend",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_2c2f447b464d_control",
+      "name": "Control → Emit",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "control",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_cf1167495881_recovery",
+      "name": "Recovery → AssertGraphic",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "recovery",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_ca9995a01499_recovery",
+      "name": "Recovery → Outlined",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "recovery",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_79f3308f554e_unmount",
+      "name": "Unmount → Reset",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_cc5575423172_unmount",
+      "name": "Unmount → Key",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_586b3981f43d_bindsurface",
+      "name": "BindSurface → Lod",
+      "process_type": "intra_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "bindSurface",
+          "step": 1
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_3ad3fdbe926e_unmount",
+      "name": "Unmount → Visible",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "unmount",
+          "step": 1
+        },
+        {
+          "symbol": "bindSurface",
+          "step": 2
+        },
+        {
+          "symbol": "moveCamera",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_d30133652afc_control",
+      "name": "Control → SelectionState",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "control",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_ded585eab4b3_control",
+      "name": "Control → Decode",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "control",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_1be24e05f196_control",
+      "name": "Control → MatchingPixels",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "control",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_b35a756eb3aa_sample",
+      "name": "Sample → Emit",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "sample",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_dd1b273a04ed_renderer",
+      "name": "Renderer → DrawShape",
+      "process_type": "cross_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "renderer",
+          "step": 1
+        }
+      ]
+    },
+    {
+      "id": "proc_74736d8a56f1_runmotion",
+      "name": "RunMotion → Emit",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "runMotion",
+          "step": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { prepare, visible, zoomFor, sceneVersion } from './scene.mjs';
 
-const [results, data, inputs = results] = process.argv.slice(2);
+const [results, data, inputs = results, c2] = process.argv.slice(2);
 mkdirSync(data, {recursive: true});
 mkdirSync(results, {recursive: true});
 const read = file => JSON.parse(readFileSync(join(inputs, file), 'utf8'));
@@ -16,33 +17,52 @@ const write = (file, value) => {
 const fixture = read('control-fixture.json'), control = read('control-api.json');
 assert.equal(fixture.fixture_rows_sha256, control.fixture_rows_sha256);
 const payloads = Object.fromEntries(['SMALL', 'MEDIUM', 'PORT_HEAVY'].map(name => [name, read(name + '-payload.json')]));
+if (c2) {
+  payloads.MEDIUM_BASE = payloads.MEDIUM;
+  for (const name of ['MEDIUM', 'LARGE_FOCUS', 'LARGE_OVERVIEW']) {
+    const file = join(c2, name + '-payload.json');
+    if (existsSync(file)) payloads[name] = JSON.parse(readFileSync(file, 'utf8'));
+    else if (name === 'LARGE_OVERVIEW' && existsSync(file + '.gz')) {
+      payloads[name] = JSON.parse(gunzipSync(readFileSync(file + '.gz')));
+    } else if (name !== 'LARGE_OVERVIEW') throw Error('Missing capture ' + file);
+  }
+}
 for (const [scope, {query, response}] of Object.entries(control.maps)) {
   payloads[scope] = {seed: 42, fixture: fixture.fixture_rows_sha256, scope, map: fixture.maps[scope].id, query, response};
 }
 const passport = {}, readiness = {};
 for (const [name, payload] of Object.entries(payloads)) {
   const scene = prepare(payload);
-  if (['SMALL', 'MEDIUM', 'PORT_HEAVY'].includes(name)) {
+  if (['SMALL', 'MEDIUM', 'MEDIUM_BASE', 'PORT_HEAVY', 'LARGE_FOCUS', 'LARGE_OVERVIEW'].includes(name)) {
     const node = payload.response.nodes.find(n => n.source_refs.some(r => r.entity_id === scene.members[0]));
     const object = node.source_refs.find(ref => ref.entity_type === 'PhysicalObject');
     const bp = node.attributes.blueprint_presentation;
-    const level = {SMALL: 0, MEDIUM: 1, PORT_HEAVY: 2}[name];
+    const level = {SMALL: 0, MEDIUM: 1, MEDIUM_BASE: 1, PORT_HEAVY: 2, LARGE_FOCUS: 2, LARGE_OVERVIEW: 0}[name];
     const front = bp.slots.filter(s => s.connection_point_id && bp.panels.some(p => p.panel_key === s.panel_key && p.face === 'FRONT'));
-    const focus = front.slice(0, 4).map(slot => {
-      const port = node.attributes.connection_points.find(p => p.connection_point_id === slot.connection_point_id);
+    const points = new Map(node.attributes.connection_points.map(port => [port.connection_point_id, port]));
+    const targets = front.map(slot => points.get(slot.connection_point_id));
+    if (c2 && name === 'MEDIUM') targets.sort((a, b) => a.cardinality - b.cardinality);
+    const focus = targets.slice(0, 4).map(port => {
       const member = port.members[0].index;
       return {id: port.cardinality > 1 ? port.connection_point_id + ':' + member : port.connection_point_id,
         pick: {type: 'point', ref: node.source_refs.find(ref => ref.entity_id === port.connection_point_id), member}};
     });
     assert.equal(new Set(focus.map(item => item.id)).size, 4);
     const singleton = focus.find(target => !target.id.includes(':'));
-    readiness[name] = {focus, arrival: level === 0
+    const channel = payload.response.nodes.flatMap(n => {
+      const bp = n.attributes.blueprint_presentation;
+      return n.attributes.connection_points.filter(p => p.cardinality > 1 &&
+        bp.slots.some(s => s.connection_point_id === p.connection_point_id && s.panel_key === 'FRONT'));
+    })[0]?.connection_point_id;
+    readiness[name] = {focus, ...(c2 ? {channel} : {}), arrival: level === 0
       ? {id: node.id, pick: {type: 'object', ref: object}}
       : level === 1 ? singleton : focus[0]};
     assert.ok(readiness[name].arrival);
   }
   const sceneHash = write(name + '-A.json', scene);
-  assert.deepEqual(sceneHash, write(name + '-A.json', prepare(JSON.parse(JSON.stringify(payload)))));
+  if (name !== 'LARGE_OVERVIEW') {
+    assert.deepEqual(sceneHash, write(name + '-A.json', prepare(JSON.parse(JSON.stringify(payload)))));
+  }
   const counts = (face, temporary, level) => {
     const shapes = visible(scene, {face, temporary, level});
     const tally = {};
@@ -55,7 +75,7 @@ for (const [name, payload] of Object.entries(payloads)) {
     payload: write(name + '-B.json', payload), scene: sceneHash,
     visible: Object.fromEntries(['FRONT', 'REAR', 'BOTH'].map(face => [face,
       [0, 1, 2].map(level => counts(face, face === 'BOTH', level))])),
-    camera: {origin: [11, 11], fitMargin: 22, zoom: zoomFor[{SMALL: 0, MEDIUM: 1}[name] ?? 2],
+    camera: {origin: [11, 11], fitMargin: 22, zoom: zoomFor[{SMALL: 0, MEDIUM: 1, MEDIUM_BASE: 1, LARGE_OVERVIEW: 0}[name] ?? 2],
       viewport: [1920, 1080], deviceScaleFactor: 1, lodThresholds: [1.3, 2]}};
   for (const levels of Object.values(passport[name].visible).filter(levels => levels[1].panel)) {
     assert.equal(new Set(levels.map(counts => JSON.stringify(counts))).size, 3, `Indistinct LOD in ${name}`);

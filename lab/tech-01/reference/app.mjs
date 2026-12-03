@@ -5,19 +5,26 @@ import { renderer as canvasRenderer } from './canvas.mjs';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const mode = params.get('renderer');
-const gpuMode = ['R3', 'R4'].includes(mode);
-const canvasMode = mode === 'R2' || gpuMode;
+const requestedMode = params.get('renderer');
+const gpuMode = ['R3', 'R4'].includes(requestedMode);
+const canvasMode = requestedMode === 'R2' || gpuMode;
 const renderer = canvasMode ? canvasRenderer : svgRenderer;
+const svgTemplate = $('map').cloneNode(false);
 let map = $('map');
 if (canvasMode) {
   const canvas = document.createElement('canvas');
   for (const {name, value} of map.attributes) canvas.setAttribute(name, value);
   map.replaceWith(canvas);
   map = canvas;
-  document.title = document.querySelector('h1').textContent = gpuMode ? `TECH-01 · PixiJS ${mode} reference` : 'TECH-01 · Canvas 2D reference';
+  document.title = document.querySelector('h1').textContent = gpuMode ? `TECH-01 · PixiJS ${requestedMode} reference` : 'TECH-01 · Canvas 2D reference';
 }
-const areas = {SMALL: 0, MEDIUM: 1, PORT_HEAVY: 2, AB: 2, ABC: 2, ABCD: 2};
+const areas = {SMALL: 0, MEDIUM: 1, PORT_HEAVY: 2, AB: 2, ABC: 2, ABCD: 2,
+  ...(params.has('c2') ? {MEDIUM_BASE: 1, LARGE_FOCUS: 2, LARGE_OVERVIEW: 0} : {})};
+const c2 = params.has('c2');
+const fallbackOption = params.get('fallback');
+const fallback = ['R1', 'R2'].includes(fallbackOption) ? fallbackOption : null;
+let activeMode = gpuMode ? requestedMode : canvasMode ? 'R2' : 'R1';
+const backendEvents = [];
 /** @satisfies {Record<'ru' | 'en', Record<'area' | 'reveal' | 'reset' | 'filter' | 'table' | 'note' | 'save' | 'ready' | 'hidden', string>>} */ const messages = {
   ru: {area: 'Область', reveal: 'Временно раскрыть', reset: 'Сброс камеры', filter: 'Фильтр', table: 'Контрольные строки', note: 'Заметка', save: 'Сохранить', ready: 'Готово', hidden: 'Выбранный элемент скрыт на этой стороне или при этом масштабе'},
   en: {area: 'Area', reveal: 'Temporary reveal', reset: 'Reset camera', filter: 'Filter', table: 'Control rows', note: 'Note', save: 'Save', ready: 'Ready', hidden: 'Selection is hidden on this face or at this zoom'},
@@ -54,6 +61,7 @@ let timing = {};
 let gpuInit;
 const motionSubmission = {count: 0, ms: 0};
 const tasks = [];
+const lodTiming = [];
 new PerformanceObserver(list => tasks.push(...list.getEntries().map(e => e.toJSON())))
   .observe({type: 'longtask', buffered: true});
 
@@ -83,8 +91,14 @@ function submit() {
 
 function moveCamera(update) {
   const start = performance.now();
-  if (update) view();
-  else {
+  if (update) {
+    const before = {...timing};
+    view();
+    if (c2) lodTiming.push({level: lod(camera.zoom), count: primitives.length,
+      indexMs: timing.index - (before.index ?? 0),
+      stageMs: timing.rendererStage - (before.rendererStage ?? 0),
+      submitMs: timing.renderSubmission - (before.renderSubmission ?? 0)});
+  } else {
     draw.camera(camera);
     submit();
   }
@@ -154,18 +168,25 @@ async function load(name, mode = 'B', source) {
   if (ticket !== revision) return {stale: true};
   let gpuDraw;
   let gpuPhases;
-  if (!gpuMode || draw) timing = {start, receive: performance.now() - start};
+  if (!gpuMode || draw || activeMode !== requestedMode) timing = {start, receive: performance.now() - start};
   else {
     const receive = performance.now() - start;
     gpuInit ??= (async () => {
       const beforeImport = performance.now();
       const {pixiRenderer} = await import('./pixi.mjs');
       const phases = {gpuModule: performance.now() - beforeImport};
-      const adapter = await pixiRenderer(map, params.get('renderer'), phases,
-        (key, ms) => { timing[key] = (timing[key] ?? 0) + ms; });
+      const adapter = await pixiRenderer(map, requestedMode, phases,
+        (key, ms) => { timing[key] = (timing[key] ?? 0) + ms; },
+        reason => { if (draw === adapter) switchBackend(reason); });
       return {adapter, phases};
     })();
-    ({adapter: gpuDraw, phases: gpuPhases} = await gpuInit);
+    try {
+      ({adapter: gpuDraw, phases: gpuPhases} = await gpuInit);
+    } catch (error) {
+      if (ticket !== revision) return {stale: true};
+      if (!fallback) throw error;
+      switchBackend(String(error));
+    }
     if (ticket !== revision) return {stale: true};
     timing = {start, receive, ...gpuPhases};
   }
@@ -188,7 +209,7 @@ async function load(name, mode = 'B', source) {
     draw = phase('rendererInit', () => renderer(map));
   }
   view();
-  $('status').value = messages[language].ready;
+  $('status').value = backendEvents.at(-1)?.reason ?? messages[language].ready;
   committed++;
   const result = {...timing, membership: scene.members};
   result.firstRafAt = await new Promise(resolve => requestAnimationFrame(() => resolve(performance.now())));
@@ -199,52 +220,103 @@ function local(e) {
   const rect = map.getBoundingClientRect();
   return {x: e.clientX - rect.x, y: e.clientY - rect.y};
 }
-map.onpointerdown = e => {
-  if (!scene || e.button !== 0) return;
-  const {x, y} = local(e);
-  drag = {x, y, startX: x, startY: y, moved: false};
-  map.setPointerCapture(e.pointerId);
-};
-map.onpointermove = e => {
-  if (!drag) return;
-  const {x, y} = local(e);
-  camera.x += x - drag.x;
-  camera.y += y - drag.y;
-  drag.moved ||= Math.hypot(x - drag.startX, y - drag.startY) >= 3;
-  drag.x = x;
-  drag.y = y;
-  cameraChanges++;
-  moveCamera(false);
-};
-map.onpointerup = e => {
-  if (!drag) return;
-  const {x, y} = local(e);
-  if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) < 3) {
-    const selection = hit((x - camera.x) / camera.scale, (y - camera.y) / camera.scale);
-    if (selection?.type !== 'cable' || selection.ref.entity_id !== cable) {
-      select(selection);
-      pointerApplied = {eventAt: e.timeStamp, appliedAt, submittedAt: performance.now()};
+function bindSurface() {
+  map.onpointerdown = e => {
+    if (!scene || !draw || e.button !== 0) return;
+    const {x, y} = local(e);
+    drag = {x, y, startX: x, startY: y, moved: false};
+    map.setPointerCapture(e.pointerId);
+  };
+  map.onpointermove = e => {
+    if (!drag) return;
+    const {x, y} = local(e);
+    camera.x += x - drag.x;
+    camera.y += y - drag.y;
+    drag.moved ||= Math.hypot(x - drag.startX, y - drag.startY) >= 3;
+    drag.x = x;
+    drag.y = y;
+    cameraChanges++;
+    moveCamera(false);
+  };
+  map.onpointerup = e => {
+    if (!drag) return;
+    const {x, y} = local(e);
+    if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) < 3) {
+      const selection = hit((x - camera.x) / camera.scale, (y - camera.y) / camera.scale);
+      if (selection?.type !== 'cable' || selection.ref.entity_id !== cable) {
+        select(selection);
+        pointerApplied = {eventAt: e.timeStamp, appliedAt, submittedAt: performance.now()};
+      }
     }
+    drag = undefined;
+  };
+  map.onpointercancel = () => { drag = undefined; };
+  map.onwheel = e => {
+    e.preventDefault();
+    const {x, y} = local(e);
+    cameraTo(camera.zoom * Math.exp(-e.deltaY * .002), x, y);
+  };
+  function centerZoom(factor) {
+    const {width, height} = map.getBoundingClientRect();
+    cameraTo(camera.zoom * factor, width / 2, height / 2);
   }
-  drag = undefined;
-};
-map.onpointercancel = () => { drag = undefined; };
-map.addEventListener('wheel', e => {
-  e.preventDefault();
-  const {x, y} = local(e);
-  cameraTo(camera.zoom * Math.exp(-e.deltaY * .002), x, y);
-}, {passive: false});
-function centerZoom(factor) {
-  const {width, height} = map.getBoundingClientRect();
-  cameraTo(camera.zoom * factor, width / 2, height / 2);
+  $('zoom-in').onclick = () => centerZoom(1.25);
+  $('zoom-out').onclick = () => centerZoom(.8);
+  map.onkeydown = e => {
+    if (e.key === '+' || e.key === '=') centerZoom(1.25);
+    if (e.key === '-') centerZoom(.8);
+    if (e.key === 'Escape') select(null);
+  };
 }
-$('zoom-in').onclick = () => centerZoom(1.25);
-$('zoom-out').onclick = () => centerZoom(.8);
-map.onkeydown = e => {
-  if (e.key === '+' || e.key === '=') centerZoom(1.25);
-  if (e.key === '-') centerZoom(.8);
-  if (e.key === 'Escape') select(null);
-};
+bindSurface();
+
+function switchBackend(reason) {
+  if (!fallback) {
+    $('status').value = reason;
+    return;
+  }
+  const from = activeMode;
+  releaseDraw();
+  activeMode = fallback;
+  if (fallback === 'R1') map.replaceWith(svgTemplate.cloneNode(false));
+  else map.replaceWith(map.cloneNode(false));
+  map = $('map');
+  bindSurface();
+  draw = fallback === 'R1' ? svgRenderer(map) : canvasRenderer(map);
+  if (scene) view();
+  backendEvents.push({from, to: activeMode, reason});
+  document.title = document.querySelector('h1').textContent =
+    `TECH-01 · ${activeMode === 'R1' ? 'SVG' : 'Canvas 2D'} (${from} → ${activeMode})`;
+  $('status').value = reason;
+}
+
+function releaseDraw() {
+  draw?.dispose?.();
+  draw = undefined;
+  gpuInit = undefined;
+}
+
+function unmount() {
+  revision++;
+  // A stale initialization can finish after the scene has been released.
+  if (!draw) gpuInit?.then(({adapter}) => adapter.dispose()).catch(() => {});
+  releaseDraw();
+  if (gpuMode && activeMode === requestedMode) {
+    map.replaceWith(map.cloneNode(false));
+    map = $('map');
+    map.width = map.height = 0;
+    bindSurface();
+  }
+  scene = hit = area = selected = overlay = routeChoices = cable = drag = pointerApplied = undefined;
+  primitives = [];
+  lodTiming.length = 0;
+  timing = {};
+  $('choices').replaceChildren();
+  $('selected').value = '';
+  $('selection-context').value = '';
+  $('area').value = '';
+}
+
 function updateFaceControls() {
   $('front').setAttribute('aria-pressed', face === 'FRONT');
   $('rear').setAttribute('aria-pressed', face === 'REAR');
@@ -259,7 +331,10 @@ $('area').onchange = e => load(e.target.value).catch(error => { $('status').valu
 window.lab = {
   graphics: () => ({primitives, overlay}),
   contextAttributes: () => draw?.contextAttributes?.() ?? null,
-  load, timing: () => timing, state: () => ({area, selected, face, temporary, committed, pointerApplied, version: scene?.version, membership: scene?.members,
-    camera, level: lod(camera.zoom), layoutCount, routingCount, cameraChanges, motionSubmission, tasks}),
+  ...(c2 ? {unmount, resources: () => ({primitives: primitives.length, dom: map.querySelectorAll('*').length,
+    canvasBytes: map.localName === 'canvas' ? map.width * map.height * 4 : 0,
+    ...draw?.resources?.()}), lose: () => draw?.lose?.()} : {}),
+  load, timing: () => timing, state: () => ({area, selected, activeMode, backendEvents, cable, face, temporary, committed, pointerApplied, version: scene?.version, membership: scene?.members,
+    camera, level: lod(camera.zoom), lodUpdates: lodTiming.length, lodTiming, layoutCount, routingCount, cameraChanges, motionSubmission, tasks}),
 };
 if (!params.has('manual')) load(params.get('area') ?? 'AB').catch(error => { $('status').value = error.message; });

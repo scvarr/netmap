@@ -1,0 +1,24 @@
+
+Id                  : 10480
+CPU                 : 0,03125
+WorkingSet64        : 29691904
+PrivateMemorySize64 : 15708160
+Seconds             : 75,8282483
+
+Id                  : 25024
+CPU                 : 97,5625
+WorkingSet64        : 1461809152
+PrivateMemorySize64 : 1420226560
+Seconds             : 75,8402764
+
+Id                  : 46560
+CPU                 : 1,109375
+WorkingSet64        : 125882368
+PrivateMemorySize64 : 46768128
+Seconds             : 76,79976
+
+Id                  : 56756
+CPU                 : 0,546875
+WorkingSet64        : 102957056
+PrivateMemorySize64 : 109539328
+Seconds             : 77,2546918

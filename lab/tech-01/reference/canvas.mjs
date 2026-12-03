@@ -78,7 +78,11 @@ export function renderer(canvas) {
     selection(next) { overlay = next; },
     camera(next) { camera = next; },
     submit,
-    dispose() { observer.disconnect(); },
+    dispose() {
+      observer.disconnect();
+      canvas.width = canvas.height = 0;
+      shapes = overlay = camera = undefined;
+    },
     contextAttributes: () => ctx.getContextAttributes(),
   };
 }

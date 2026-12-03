@@ -1,0 +1,4032 @@
+{
+  "R1-AB-LIMITED-EMU-control.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R1-LARGE_FOCUS-LIMITED-EMU-series.jsonl": {
+    "series": {
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "475917c90fd84ac54db0a897cc7b202270b188189fc036a2ca286c4dffdfbd89"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "5a81a6852a26f336ef16c3f5668efccda52394a7ad7da4572711752d5822fcdc"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 34,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "869ea6f19699a8f6029eef40fe65f7969c9f9318e9b22a7d5442bb7af024f56b"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-BdnJEObD.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BTlwCdX8TZ4uL6LvTxAPPQ_l92NbFZVuBH5kAJvAmrbVUI9O9XJGyeE5Mu5vgbxwCsaTPifI7kf4qM8GkrDQr-A/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/5081278C-2F0C-4051-AE26-313D91414C53/to/wsm.sessionActivated",
+      "/lab-reference/data/LARGE_FOCUS-B.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/5081278C-2F0C-4051-AE26-313D91414C53/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R1-LARGE_FOCUS-STANDARD-EMU-lifecycle.jsonl": {
+    "series": {},
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": {
+      "cycles": 20,
+      "workingSetBytes": {
+        "baseline": 364482560,
+        "sampledPeak": 404299776,
+        "retained": 399769600,
+        "residualPct": 9.68,
+        "cap": 1500000000
+      },
+      "jsHeapBytes": {
+        "baseline": 2386908,
+        "sampledPeak": 2979040,
+        "retained": 2559572,
+        "residualPct": 7.23,
+        "cap": null
+      },
+      "gpuDedicatedBytes": {
+        "baseline": 110620672,
+        "sampledPeak": 121384960,
+        "retained": 118497280,
+        "residualPct": 7.12,
+        "cap": null
+      },
+      "gpuSharedBytes": {
+        "baseline": 3764224,
+        "sampledPeak": 5836800,
+        "retained": 4177920,
+        "residualPct": 10.99,
+        "cap": null
+      },
+      "swapBytes": null,
+      "resources": [
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        }
+      ]
+    }
+  },
+  "R1-LARGE_FOCUS-STANDARD-EMU-series.jsonl": {
+    "series": {
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "475917c90fd84ac54db0a897cc7b202270b188189fc036a2ca286c4dffdfbd89"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "5a81a6852a26f336ef16c3f5668efccda52394a7ad7da4572711752d5822fcdc"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 34,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "869ea6f19699a8f6029eef40fe65f7969c9f9318e9b22a7d5442bb7af024f56b"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-DN5zT8g4.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BFOF9rNmkixiNSW7PBYBgYPhSgiLmGPK2vqaYz4mxarzkZ2aRmGW_6AF84nPTJmlWGYHuqn2IQyoI1cZGa5CKmg/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/20CE8E0D-B32A-4C71-9370-75DD7A051CF5/to/wsm.sessionActivated",
+      "/lab-reference/data/LARGE_FOCUS-B.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/20CE8E0D-B32A-4C71-9370-75DD7A051CF5/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R1-LARGE_OVERVIEW-LIMITED-EMU-series.jsonl": {
+    "series": {},
+    "failures": [
+      {
+        "action": "overview-opening",
+        "index": 0,
+        "error": "Error: LARGE OVERVIEW did not finish opening within 30 s"
+      },
+      {
+        "action": "overview-opening",
+        "index": 1,
+        "error": "Error: LARGE OVERVIEW did not finish opening within 30 s"
+      },
+      {
+        "action": "series-error",
+        "error": "Error: Repeated LARGE OVERVIEW opening failure"
+      }
+    ],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R1-LARGE_OVERVIEW-STANDARD-EMU-series.jsonl": {
+    "series": {},
+    "failures": [
+      {
+        "action": "operator-cutoff",
+        "error": "Run stopped manually with no structural result after about 77 s"
+      }
+    ],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R1-MEDIUM-STANDARD-EMU-lifecycle.jsonl": {
+    "series": {},
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": {
+      "cycles": 20,
+      "workingSetBytes": {
+        "baseline": 382492672,
+        "sampledPeak": 501420032,
+        "retained": 480116736,
+        "residualPct": 25.52,
+        "cap": 1000000000
+      },
+      "jsHeapBytes": {
+        "baseline": 2429060,
+        "sampledPeak": 6642520,
+        "retained": 2534988,
+        "residualPct": 4.36,
+        "cap": null
+      },
+      "gpuDedicatedBytes": {
+        "baseline": 191778816,
+        "sampledPeak": 262443008,
+        "retained": 209395712,
+        "residualPct": 9.19,
+        "cap": null
+      },
+      "gpuSharedBytes": {
+        "baseline": 5337088,
+        "sampledPeak": 7208960,
+        "retained": 6823936,
+        "residualPct": 27.86,
+        "cap": null
+      },
+      "swapBytes": null,
+      "resources": [
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        }
+      ]
+    }
+  },
+  "R1-MEDIUM-STANDARD-EMU-motion.jsonl": {
+    "series": {
+      "pan-zoom-30s": {
+        "attempts": 3,
+        "correct": 3
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      }
+    ],
+    "lifecycle": null
+  },
+  "R1-MEDIUM-STANDARD-EMU-seed-control.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R1-MEDIUM-STANDARD-EMU-series.jsonl": {
+    "series": {
+      "readiness-A": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "0c27038d815d26098b824249e288c08d8894a721494641694044075a66ffb500"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "e54b86ea2df5c3683a3b7c2ebf39da64fffce2fc90879c5a09121fe3807bac5d"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "7a46310f7bc670e2caf698bf8cb6ba1ab0e7111e39b6e55b8094d679cb14c6d6"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-DN5zT8g4.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BBSBIa4A6Wsl8gpreAiu9RA_-9qjb4ht-UrY5WyDUQonawM-ygkspjvSocOxE4KUmQJEWKiLHqBnhAlXnOteb4A/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/0A5C0D05-25AD-4620-A549-DAA9A936D70E/to/wsm.sessionActivated",
+      "/lab-reference/data/MEDIUM-B.json",
+      "/lab-reference/data/MEDIUM-A.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/0A5C0D05-25AD-4620-A549-DAA9A936D70E/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R1-MEDIUM_BASE-LIMITED-EMU-series.jsonl": {
+    "series": {
+      "readiness-A": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "68942b9c20f952e7464f3a890559966d929c1c4d6dd0d8b720f17aac105196d9"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "31891b7273b6ceb18f316872d2ec4df7243ae8eb1c0733f2807d1477e8ad2c35"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "103db13ff72c234d7ec3029b94ef00c267803bb97a70cf428fef3bd1f59d0dd4"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-DN5zT8g4.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06Bf2kVcM3z1TWcsKzT8VxXXnBcbKTHnLLGYebiTIkxJIuW-0w7IKJtc4NUBH6UzzTmdaEazfCSbmrZ8_ndbWq64w/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/FC29C72D-855C-4863-8A30-E7D6D5592FB6/to/wsm.sessionActivated",
+      "/lab-reference/data/MEDIUM_BASE-B.json",
+      "/lab-reference/data/MEDIUM_BASE-A.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/FC29C72D-855C-4863-8A30-E7D6D5592FB6/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R1-MEDIUM_BASE-STANDARD-EMU-lod-motion.jsonl": {
+    "series": {
+      "pan-zoom-30s": {
+        "attempts": 3,
+        "correct": 3
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [
+      {
+        "cycles": 76,
+        "scheduled": 200,
+        "cameraUpdates": 1292,
+        "lodUpdates": 29,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": 91,
+        "indexMs": 289.40000009536743,
+        "stageMs": 467.3000000715256,
+        "submitMs": 6.000000238418579,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 81,
+        "scheduled": 200,
+        "cameraUpdates": 1377,
+        "lodUpdates": 21,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": 99,
+        "indexMs": 175.49999952316284,
+        "stageMs": 363.00000047683716,
+        "submitMs": 2.700000047683716,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 77,
+        "scheduled": 200,
+        "cameraUpdates": 1309,
+        "lodUpdates": 26,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": 93,
+        "indexMs": 239.10000026226044,
+        "stageMs": 422.80000019073486,
+        "submitMs": 5.499999523162842,
+        "presentedFrames": null
+      }
+    ],
+    "lifecycle": null
+  },
+  "R2-AB-LIMITED-EMU-control.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R2-LARGE_FOCUS-LIMITED-EMU-series.jsonl": {
+    "series": {
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "475917c90fd84ac54db0a897cc7b202270b188189fc036a2ca286c4dffdfbd89"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "5a81a6852a26f336ef16c3f5668efccda52394a7ad7da4572711752d5822fcdc"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 34,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "869ea6f19699a8f6029eef40fe65f7969c9f9318e9b22a7d5442bb7af024f56b"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-BdnJEObD.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BjfpVjzVbzU2KIXxgm07w-s6tP-IXfWD0wmBbyCTWbK8PCKcZSPki1BnWD0tiFe5-xMLa36n1izuc4hEdX5NgAA/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/4C2D3866-56AD-4567-93AC-DEFC6F43D257/to/wsm.sessionActivated",
+      "/lab-reference/data/LARGE_FOCUS-B.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/4C2D3866-56AD-4567-93AC-DEFC6F43D257/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R2-LARGE_FOCUS-STANDARD-EMU-lifecycle.jsonl": {
+    "series": {},
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": {
+      "cycles": 20,
+      "workingSetBytes": {
+        "baseline": 359350272,
+        "sampledPeak": 393084928,
+        "retained": 390803456,
+        "residualPct": 8.75,
+        "cap": 1500000000
+      },
+      "jsHeapBytes": {
+        "baseline": 2319568,
+        "sampledPeak": 2895680,
+        "retained": 2536220,
+        "residualPct": 9.34,
+        "cap": null
+      },
+      "gpuDedicatedBytes": {
+        "baseline": 126242816,
+        "sampledPeak": 133922816,
+        "retained": 129536000,
+        "residualPct": 2.61,
+        "cap": null
+      },
+      "gpuSharedBytes": {
+        "baseline": 4620288,
+        "sampledPeak": 8007680,
+        "retained": 7274496,
+        "residualPct": 57.45,
+        "cap": null
+      },
+      "swapBytes": null,
+      "resources": [
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        }
+      ]
+    }
+  },
+  "R2-LARGE_FOCUS-STANDARD-EMU-series.jsonl": {
+    "series": {
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "475917c90fd84ac54db0a897cc7b202270b188189fc036a2ca286c4dffdfbd89"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "5a81a6852a26f336ef16c3f5668efccda52394a7ad7da4572711752d5822fcdc"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 34,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "869ea6f19699a8f6029eef40fe65f7969c9f9318e9b22a7d5442bb7af024f56b"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-Bf4VYTcR.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BwzmD4Bqfr98pSWW9xPI-ulYLIB-2_D1EJJWPr8TFnnOmTYfy2ECNnw_epjHlWN69pU6jKC6NEk3D6uqukzWyIg/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/84DB0756-F3EF-404B-B500-4B6EF5051486/to/wsm.sessionActivated",
+      "/lab-reference/data/LARGE_FOCUS-B.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/84DB0756-F3EF-404B-B500-4B6EF5051486/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R2-LARGE_OVERVIEW-LIMITED-EMU-series.jsonl": {
+    "series": {},
+    "failures": [
+      {
+        "action": "overview-opening",
+        "index": 0,
+        "error": "Error: LARGE OVERVIEW did not finish opening within 30 s"
+      },
+      {
+        "action": "overview-opening",
+        "index": 1,
+        "error": "Error: LARGE OVERVIEW did not finish opening within 30 s"
+      },
+      {
+        "action": "series-error",
+        "error": "Error: Repeated LARGE OVERVIEW opening failure"
+      }
+    ],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R2-LARGE_OVERVIEW-STANDARD-EMU-series.jsonl": {
+    "series": {},
+    "failures": [
+      {
+        "action": "overview-opening",
+        "index": 0,
+        "error": "Error: LARGE OVERVIEW did not finish opening within 30 s"
+      },
+      {
+        "action": "series-error",
+        "error": "TimeoutError: page.goto: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:15101/lab-reference/?manual&renderer=R2&c2\", waiting until \"load\"\u001b[22m\n"
+      }
+    ],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R2-MEDIUM-STANDARD-EMU-lifecycle.jsonl": {
+    "series": {},
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": {
+      "cycles": 20,
+      "workingSetBytes": {
+        "baseline": 383168512,
+        "sampledPeak": 485289984,
+        "retained": 469221376,
+        "residualPct": 22.46,
+        "cap": 1000000000
+      },
+      "jsHeapBytes": {
+        "baseline": 2357308,
+        "sampledPeak": 8728980,
+        "retained": 2581960,
+        "residualPct": 9.53,
+        "cap": null
+      },
+      "gpuDedicatedBytes": {
+        "baseline": 141107200,
+        "sampledPeak": 141107200,
+        "retained": 133382144,
+        "residualPct": -5.47,
+        "cap": null
+      },
+      "gpuSharedBytes": {
+        "baseline": 7204864,
+        "sampledPeak": 9146368,
+        "retained": 8757248,
+        "residualPct": 21.55,
+        "cap": null
+      },
+      "swapBytes": null,
+      "resources": [
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        }
+      ]
+    }
+  },
+  "R2-MEDIUM-STANDARD-EMU-motion.jsonl": {
+    "series": {
+      "pan-zoom-30s": {
+        "attempts": 3,
+        "correct": 3
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      }
+    ],
+    "lifecycle": null
+  },
+  "R2-MEDIUM-STANDARD-EMU-seed-control.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R2-MEDIUM-STANDARD-EMU-series.jsonl": {
+    "series": {
+      "readiness-A": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "0c27038d815d26098b824249e288c08d8894a721494641694044075a66ffb500"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "e54b86ea2df5c3683a3b7c2ebf39da64fffce2fc90879c5a09121fe3807bac5d"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "7a46310f7bc670e2caf698bf8cb6ba1ab0e7111e39b6e55b8094d679cb14c6d6"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-DN5zT8g4.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BFNUMWWAcgEwITPXDPUmXHmLaerf5bEO4LJU03QY79QPodtDQu_LRMfLkHXK7wuWWnMkd3BS6tm79ONi1kAJItw/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/026AE7E6-EBB6-4D80-9DB9-5F2422A64E30/to/wsm.sessionActivated",
+      "/lab-reference/data/MEDIUM-B.json",
+      "/lab-reference/data/MEDIUM-A.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/026AE7E6-EBB6-4D80-9DB9-5F2422A64E30/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R2-MEDIUM_BASE-LIMITED-EMU-series.jsonl": {
+    "series": {
+      "readiness-A": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "68942b9c20f952e7464f3a890559966d929c1c4d6dd0d8b720f17aac105196d9"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "31891b7273b6ceb18f316872d2ec4df7243ae8eb1c0733f2807d1477e8ad2c35"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "103db13ff72c234d7ec3029b94ef00c267803bb97a70cf428fef3bd1f59d0dd4"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-DN5zT8g4.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06Bjwz_SrZwx9lRjRHuyU4VJi2fc1bweyW-ta5Hfnh2TCecDkwOH3UdjLeaXHdCsNHck8OVJMG9pma3hb7Ca1kjEg/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/0AA18D84-52C6-421F-AB63-51130ABE3207/to/wsm.sessionActivated",
+      "/lab-reference/data/MEDIUM_BASE-B.json",
+      "/lab-reference/data/MEDIUM_BASE-A.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/0AA18D84-52C6-421F-AB63-51130ABE3207/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R2-MEDIUM_BASE-STANDARD-EMU-lod-motion.jsonl": {
+    "series": {
+      "pan-zoom-30s": {
+        "attempts": 3,
+        "correct": 3
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [
+      {
+        "cycles": 100,
+        "scheduled": 200,
+        "cameraUpdates": 1700,
+        "lodUpdates": 89,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": null,
+        "indexMs": 733.8000001907349,
+        "stageMs": 0,
+        "submitMs": 264.1999999284744,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 102,
+        "scheduled": 200,
+        "cameraUpdates": 1734,
+        "lodUpdates": 77,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": null,
+        "indexMs": 590.3000004291534,
+        "stageMs": 0.3999999761581421,
+        "submitMs": 226.39999949932098,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 101,
+        "scheduled": 200,
+        "cameraUpdates": 1726,
+        "lodUpdates": 92,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": null,
+        "indexMs": 709.1000001430511,
+        "stageMs": 0,
+        "submitMs": 265.599999666214,
+        "presentedFrames": null
+      }
+    ],
+    "lifecycle": null
+  },
+  "R3-LARGE_FOCUS-STANDARD-EMU-lifecycle.jsonl": {
+    "series": {},
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": {
+      "cycles": 20,
+      "workingSetBytes": {
+        "baseline": 384684032,
+        "sampledPeak": 416309248,
+        "retained": 413396992,
+        "residualPct": 7.46,
+        "cap": 1500000000
+      },
+      "jsHeapBytes": {
+        "baseline": 4015724,
+        "sampledPeak": 5729496,
+        "retained": 4964724,
+        "residualPct": 23.63,
+        "cap": null
+      },
+      "gpuDedicatedBytes": {
+        "baseline": 227078144,
+        "sampledPeak": 247271424,
+        "retained": 191680512,
+        "residualPct": -15.59,
+        "cap": null
+      },
+      "gpuSharedBytes": {
+        "baseline": 4640768,
+        "sampledPeak": 5812224,
+        "retained": 4526080,
+        "residualPct": -2.47,
+        "cap": null
+      },
+      "swapBytes": null,
+      "resources": [
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        }
+      ]
+    }
+  },
+  "R3-LARGE_FOCUS-STANDARD-EMU-series.jsonl": {
+    "series": {
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "475917c90fd84ac54db0a897cc7b202270b188189fc036a2ca286c4dffdfbd89"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "5a81a6852a26f336ef16c3f5668efccda52394a7ad7da4572711752d5822fcdc"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 34,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "869ea6f19699a8f6029eef40fe65f7969c9f9318e9b22a7d5442bb7af024f56b"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-Bf4VYTcR.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BcrEGhb_xkQfZhaWwMwB7rE1FRqhWl8MjIGKDwR6_fV8vt4gThdX0MlGvY5y0cZDjqLARwX4OucQ-ZXW67t_cpg/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/6EBFAFB5-DC73-4B1C-9C86-6BEF17E58656/to/wsm.sessionActivated",
+      "/lab-reference/data/LARGE_FOCUS-B.json",
+      "/lab-reference/assets/pixi-Cz8Rx-dE.js",
+      "/lab-reference/assets/Geometry-BrFXVA8t.js",
+      "/lab-reference/assets/browserAll--XVrFpBh.js",
+      "/lab-reference/assets/init-Bq-0QCmA.js",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/6EBFAFB5-DC73-4B1C-9C86-6BEF17E58656/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R3-LARGE_OVERVIEW-STANDARD-EMU-series.jsonl": {
+    "series": {},
+    "failures": [
+      {
+        "action": "overview-opening",
+        "index": 0,
+        "error": "Error: LARGE OVERVIEW did not finish opening within 30 s"
+      },
+      {
+        "action": "series-error",
+        "error": "TimeoutError: page.goto: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:15101/lab-reference/?manual&renderer=R3&c2\", waiting until \"load\"\u001b[22m\n"
+      }
+    ],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R3-MEDIUM-LIMITED-EMU-fallback.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "LIMITED-EMU",
+        "kind": "fallback",
+        "action": "startup-fallback",
+        "events": [
+          {
+            "from": "R3",
+            "to": "R2",
+            "reason": "Error: R3: no WebGL2 context without a major performance caveat"
+          }
+        ]
+      },
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "LIMITED-EMU",
+        "kind": "fallback",
+        "action": "recovery",
+        "label": "channel",
+        "before": {
+          "area": "MEDIUM",
+          "selected": {
+            "type": "point",
+            "ref": {
+              "ref_type": "CANONICAL_FACT",
+              "entity_type": "ConnectionPoint",
+              "entity_id": "3b5ac37c-9706-50cd-870b-3398b2cc0932"
+            },
+            "member": 2
+          },
+          "camera": {
+            "x": 16.133333333333333,
+            "y": 16.50666631062826,
+            "scale": 0.37959889349930853,
+            "zoom": 2.2
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0073dcbc-d227-5c73-8ba9-d1273e49e253",
+            "06bfe72f-8672-56f6-8311-0085c645446c",
+            "07fd3c17-2cb1-5aa0-872c-73bb3dd2ed1a",
+            "096e0bc6-3831-5023-b32b-bd4ca500173e",
+            "0dd3cb1d-5b14-5b9a-882a-d4be77f8e044",
+            "13b658e4-1e42-57e9-bd0a-e5657de30606",
+            "17d44b18-2944-597d-b531-8d8cd866271d",
+            "198a1380-94cd-5554-9e28-3ce343a789c0",
+            "1b7b734e-00e2-5c41-8c51-fe8759e2eee6",
+            "1cf2d360-1ef5-5505-8869-261b0acedb85",
+            "22db2736-3570-591c-a528-d853ca8a49c8",
+            "23baf178-846f-512d-ad6f-d4f96ef3a3e3",
+            "271926b7-c512-5944-971e-2c4cab4097ad",
+            "2ce97def-0326-5e2d-bce1-5d600f603dc9",
+            "2e9502d1-6367-5d11-aa87-6f5921491fa9",
+            "308574b5-a2d2-54d2-9a68-0dfa3546c147",
+            "39ded2e2-5bc3-5ff7-ad9f-b9d655247c78",
+            "3ce814fa-6be3-5db2-9df3-3ab4c3155db6",
+            "3ebc89ea-f509-55cf-bba2-5c1869968c9a",
+            "3f11eff3-7734-53c3-abcf-ce959e65325d",
+            "44cdf56f-7232-574e-9523-5c87ef4c56f1",
+            "48132572-684a-508f-af77-fc48259b385d",
+            "5bb08b42-48c9-5a18-88ac-7ecd226ae90f",
+            "5cd65af9-88da-51d6-818d-e3e7371921b4",
+            "6cb3f34f-206a-59ce-8c7b-c1ad1f5830fa",
+            "6d1c8f29-ffcf-57c0-99b4-0613318ac0ce",
+            "78aec904-b313-5b83-8164-bddb824af533",
+            "7c4df68f-03f0-50be-95f8-01f1c86a6183",
+            "7f5bab2e-bb12-518f-82b4-e4a8d3149263",
+            "854fdd6d-2562-5e83-9315-1920dd08df2c",
+            "943757b8-0850-59f9-b218-36a1976ad305",
+            "a317300e-bd37-5982-9288-d330c7a8c6ef",
+            "a3e23d66-1924-576a-a176-1943d4d5e4f6",
+            "a3ec7357-0f2a-5891-822e-2db70aba1855",
+            "a50beeaa-cffd-584f-8285-7b004324c0fb",
+            "a70bd42f-19f3-50e1-a44f-8032237501a3",
+            "a80de5e9-5299-59be-a4b6-5b58e4fa8026",
+            "adb3f48c-adec-52e1-b37b-18c0ab2f0125",
+            "adfa94ac-6579-561b-9493-7b99fe563572",
+            "b2d7591c-b913-5325-87df-d2152c33fe12",
+            "b73f3d09-0829-5779-9a1f-02c183e78b7b",
+            "bc0586cd-e24e-5a8b-9e90-5f9acc86030b",
+            "c18456c7-0345-5d3b-96f5-bceedf11dd56",
+            "c18ab6cf-d33e-5b11-b52c-3bf2f90fa49a",
+            "c3d1284a-00bd-56e7-9430-332c878894a5",
+            "c405b28f-9ea9-5aa2-a813-cdd18445d835",
+            "c4b5d3d9-2f06-58d7-b1cc-4ee268f76c5d",
+            "c8c24779-30c6-5958-ade4-ff3d7c88fabf",
+            "cadb4f0d-d9b7-5bd4-988f-7859ef04e771",
+            "d24c49d2-5a82-51c2-ae42-2234a622f416",
+            "d6ab11ac-9b23-58b7-80be-6aea3be9f70e",
+            "d8667957-5e2e-587a-9e85-d91aeb429601",
+            "d93a07a1-bb82-520e-8713-5bdfc0bde83f",
+            "dd5305ab-baf2-559b-a714-9eb7953cb769",
+            "e32b3836-6e3e-5cd0-a2de-b7e5286d31d7",
+            "e4ff8763-a4a3-56da-a31b-7d7d481ccf8a",
+            "e58ee965-09c5-51ee-ac0a-eae7f1ff0bfd",
+            "eed2b642-502b-5c57-a122-6c0aea989bde",
+            "f124ae57-faae-5a9f-8e7c-c8ae2b8f53b3",
+            "f2f086de-adda-519b-a827-9fd8940e9f4c",
+            "f8b984fa-2719-5196-8b11-9350a0cf6eb9",
+            "fb81a70e-1164-5172-a1b3-90cc5e275af8",
+            "fe958f3f-7b3d-542f-8820-191935ad7bf1",
+            "ffb3f8fb-862c-50fe-8899-aed40dd207ad"
+          ],
+          "face": "REAR",
+          "temporary": true
+        },
+        "after": {
+          "area": "MEDIUM",
+          "selected": {
+            "type": "point",
+            "ref": {
+              "ref_type": "CANONICAL_FACT",
+              "entity_type": "ConnectionPoint",
+              "entity_id": "3b5ac37c-9706-50cd-870b-3398b2cc0932"
+            },
+            "member": 2
+          },
+          "camera": {
+            "x": 16.133333333333333,
+            "y": 16.50666631062826,
+            "scale": 0.37959889349930853,
+            "zoom": 2.2
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0073dcbc-d227-5c73-8ba9-d1273e49e253",
+            "06bfe72f-8672-56f6-8311-0085c645446c",
+            "07fd3c17-2cb1-5aa0-872c-73bb3dd2ed1a",
+            "096e0bc6-3831-5023-b32b-bd4ca500173e",
+            "0dd3cb1d-5b14-5b9a-882a-d4be77f8e044",
+            "13b658e4-1e42-57e9-bd0a-e5657de30606",
+            "17d44b18-2944-597d-b531-8d8cd866271d",
+            "198a1380-94cd-5554-9e28-3ce343a789c0",
+            "1b7b734e-00e2-5c41-8c51-fe8759e2eee6",
+            "1cf2d360-1ef5-5505-8869-261b0acedb85",
+            "22db2736-3570-591c-a528-d853ca8a49c8",
+            "23baf178-846f-512d-ad6f-d4f96ef3a3e3",
+            "271926b7-c512-5944-971e-2c4cab4097ad",
+            "2ce97def-0326-5e2d-bce1-5d600f603dc9",
+            "2e9502d1-6367-5d11-aa87-6f5921491fa9",
+            "308574b5-a2d2-54d2-9a68-0dfa3546c147",
+            "39ded2e2-5bc3-5ff7-ad9f-b9d655247c78",
+            "3ce814fa-6be3-5db2-9df3-3ab4c3155db6",
+            "3ebc89ea-f509-55cf-bba2-5c1869968c9a",
+            "3f11eff3-7734-53c3-abcf-ce959e65325d",
+            "44cdf56f-7232-574e-9523-5c87ef4c56f1",
+            "48132572-684a-508f-af77-fc48259b385d",
+            "5bb08b42-48c9-5a18-88ac-7ecd226ae90f",
+            "5cd65af9-88da-51d6-818d-e3e7371921b4",
+            "6cb3f34f-206a-59ce-8c7b-c1ad1f5830fa",
+            "6d1c8f29-ffcf-57c0-99b4-0613318ac0ce",
+            "78aec904-b313-5b83-8164-bddb824af533",
+            "7c4df68f-03f0-50be-95f8-01f1c86a6183",
+            "7f5bab2e-bb12-518f-82b4-e4a8d3149263",
+            "854fdd6d-2562-5e83-9315-1920dd08df2c",
+            "943757b8-0850-59f9-b218-36a1976ad305",
+            "a317300e-bd37-5982-9288-d330c7a8c6ef",
+            "a3e23d66-1924-576a-a176-1943d4d5e4f6",
+            "a3ec7357-0f2a-5891-822e-2db70aba1855",
+            "a50beeaa-cffd-584f-8285-7b004324c0fb",
+            "a70bd42f-19f3-50e1-a44f-8032237501a3",
+            "a80de5e9-5299-59be-a4b6-5b58e4fa8026",
+            "adb3f48c-adec-52e1-b37b-18c0ab2f0125",
+            "adfa94ac-6579-561b-9493-7b99fe563572",
+            "b2d7591c-b913-5325-87df-d2152c33fe12",
+            "b73f3d09-0829-5779-9a1f-02c183e78b7b",
+            "bc0586cd-e24e-5a8b-9e90-5f9acc86030b",
+            "c18456c7-0345-5d3b-96f5-bceedf11dd56",
+            "c18ab6cf-d33e-5b11-b52c-3bf2f90fa49a",
+            "c3d1284a-00bd-56e7-9430-332c878894a5",
+            "c405b28f-9ea9-5aa2-a813-cdd18445d835",
+            "c4b5d3d9-2f06-58d7-b1cc-4ee268f76c5d",
+            "c8c24779-30c6-5958-ade4-ff3d7c88fabf",
+            "cadb4f0d-d9b7-5bd4-988f-7859ef04e771",
+            "d24c49d2-5a82-51c2-ae42-2234a622f416",
+            "d6ab11ac-9b23-58b7-80be-6aea3be9f70e",
+            "d8667957-5e2e-587a-9e85-d91aeb429601",
+            "d93a07a1-bb82-520e-8713-5bdfc0bde83f",
+            "dd5305ab-baf2-559b-a714-9eb7953cb769",
+            "e32b3836-6e3e-5cd0-a2de-b7e5286d31d7",
+            "e4ff8763-a4a3-56da-a31b-7d7d481ccf8a",
+            "e58ee965-09c5-51ee-ac0a-eae7f1ff0bfd",
+            "eed2b642-502b-5c57-a122-6c0aea989bde",
+            "f124ae57-faae-5a9f-8e7c-c8ae2b8f53b3",
+            "f2f086de-adda-519b-a827-9fd8940e9f4c",
+            "f8b984fa-2719-5196-8b11-9350a0cf6eb9",
+            "fb81a70e-1164-5172-a1b3-90cc5e275af8",
+            "fe958f3f-7b3d-542f-8820-191935ad7bf1",
+            "ffb3f8fb-862c-50fe-8899-aed40dd207ad"
+          ],
+          "face": "REAR",
+          "temporary": true
+        },
+        "backend": "R2",
+        "graphicSha256": "fd46acb14f173b8d7ee81306dc7777dd9da069810c8da36a41d8c08f611b7452",
+        "events": [
+          {
+            "from": "R3",
+            "to": "R2",
+            "reason": "Error: R3: no WebGL2 context without a major performance caveat"
+          }
+        ],
+        "actual": {
+          "alpha": true,
+          "colorSpace": "srgb",
+          "colorType": "unorm8",
+          "desynchronized": false,
+          "toneMapping": {
+            "mode": "standard"
+          },
+          "willReadFrequently": false
+        }
+      },
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "LIMITED-EMU",
+        "kind": "fallback",
+        "action": "recovery",
+        "label": "cable",
+        "before": {
+          "area": "PORT_HEAVY",
+          "selected": {
+            "type": "cable",
+            "ref": {
+              "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+              "entity_type": "Cable",
+              "ref_type": "CANONICAL_FACT"
+            }
+          },
+          "camera": {
+            "x": 11,
+            "y": 11,
+            "zoom": 2.2,
+            "scale": 1.4517857142857145
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "93bd7654-fdbd-51f9-9a9a-b7099eac7328"
+          ],
+          "face": "FRONT",
+          "temporary": false,
+          "cable": "f267fdd5-077d-5831-b862-deb428f963d2"
+        },
+        "after": {
+          "area": "PORT_HEAVY",
+          "selected": {
+            "type": "cable",
+            "ref": {
+              "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+              "entity_type": "Cable",
+              "ref_type": "CANONICAL_FACT"
+            }
+          },
+          "camera": {
+            "x": 11,
+            "y": 11,
+            "zoom": 2.2,
+            "scale": 1.4517857142857145
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "93bd7654-fdbd-51f9-9a9a-b7099eac7328"
+          ],
+          "face": "FRONT",
+          "temporary": false,
+          "cable": "f267fdd5-077d-5831-b862-deb428f963d2"
+        },
+        "backend": "R2",
+        "graphicSha256": "8f0be294affa3ee89d5a59bf5522477ac838d50b959f0a8d7d5c8236d13780e5",
+        "events": [
+          {
+            "from": "R3",
+            "to": "R2",
+            "reason": "Error: R3: no WebGL2 context without a major performance caveat"
+          }
+        ],
+        "actual": {
+          "alpha": true,
+          "colorSpace": "srgb",
+          "colorType": "unorm8",
+          "desynchronized": false,
+          "toneMapping": {
+            "mode": "standard"
+          },
+          "willReadFrequently": false
+        }
+      }
+    ],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R3-MEDIUM-STANDARD-EMU-fallback.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "STANDARD-EMU",
+        "kind": "fallback",
+        "action": "recovery",
+        "label": "channel",
+        "before": {
+          "area": "MEDIUM",
+          "selected": {
+            "type": "point",
+            "ref": {
+              "ref_type": "CANONICAL_FACT",
+              "entity_type": "ConnectionPoint",
+              "entity_id": "3b5ac37c-9706-50cd-870b-3398b2cc0932"
+            },
+            "member": 2
+          },
+          "camera": {
+            "x": 16.133333333333333,
+            "y": 16.50666631062826,
+            "scale": 0.37959889349930853,
+            "zoom": 2.2
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0073dcbc-d227-5c73-8ba9-d1273e49e253",
+            "06bfe72f-8672-56f6-8311-0085c645446c",
+            "07fd3c17-2cb1-5aa0-872c-73bb3dd2ed1a",
+            "096e0bc6-3831-5023-b32b-bd4ca500173e",
+            "0dd3cb1d-5b14-5b9a-882a-d4be77f8e044",
+            "13b658e4-1e42-57e9-bd0a-e5657de30606",
+            "17d44b18-2944-597d-b531-8d8cd866271d",
+            "198a1380-94cd-5554-9e28-3ce343a789c0",
+            "1b7b734e-00e2-5c41-8c51-fe8759e2eee6",
+            "1cf2d360-1ef5-5505-8869-261b0acedb85",
+            "22db2736-3570-591c-a528-d853ca8a49c8",
+            "23baf178-846f-512d-ad6f-d4f96ef3a3e3",
+            "271926b7-c512-5944-971e-2c4cab4097ad",
+            "2ce97def-0326-5e2d-bce1-5d600f603dc9",
+            "2e9502d1-6367-5d11-aa87-6f5921491fa9",
+            "308574b5-a2d2-54d2-9a68-0dfa3546c147",
+            "39ded2e2-5bc3-5ff7-ad9f-b9d655247c78",
+            "3ce814fa-6be3-5db2-9df3-3ab4c3155db6",
+            "3ebc89ea-f509-55cf-bba2-5c1869968c9a",
+            "3f11eff3-7734-53c3-abcf-ce959e65325d",
+            "44cdf56f-7232-574e-9523-5c87ef4c56f1",
+            "48132572-684a-508f-af77-fc48259b385d",
+            "5bb08b42-48c9-5a18-88ac-7ecd226ae90f",
+            "5cd65af9-88da-51d6-818d-e3e7371921b4",
+            "6cb3f34f-206a-59ce-8c7b-c1ad1f5830fa",
+            "6d1c8f29-ffcf-57c0-99b4-0613318ac0ce",
+            "78aec904-b313-5b83-8164-bddb824af533",
+            "7c4df68f-03f0-50be-95f8-01f1c86a6183",
+            "7f5bab2e-bb12-518f-82b4-e4a8d3149263",
+            "854fdd6d-2562-5e83-9315-1920dd08df2c",
+            "943757b8-0850-59f9-b218-36a1976ad305",
+            "a317300e-bd37-5982-9288-d330c7a8c6ef",
+            "a3e23d66-1924-576a-a176-1943d4d5e4f6",
+            "a3ec7357-0f2a-5891-822e-2db70aba1855",
+            "a50beeaa-cffd-584f-8285-7b004324c0fb",
+            "a70bd42f-19f3-50e1-a44f-8032237501a3",
+            "a80de5e9-5299-59be-a4b6-5b58e4fa8026",
+            "adb3f48c-adec-52e1-b37b-18c0ab2f0125",
+            "adfa94ac-6579-561b-9493-7b99fe563572",
+            "b2d7591c-b913-5325-87df-d2152c33fe12",
+            "b73f3d09-0829-5779-9a1f-02c183e78b7b",
+            "bc0586cd-e24e-5a8b-9e90-5f9acc86030b",
+            "c18456c7-0345-5d3b-96f5-bceedf11dd56",
+            "c18ab6cf-d33e-5b11-b52c-3bf2f90fa49a",
+            "c3d1284a-00bd-56e7-9430-332c878894a5",
+            "c405b28f-9ea9-5aa2-a813-cdd18445d835",
+            "c4b5d3d9-2f06-58d7-b1cc-4ee268f76c5d",
+            "c8c24779-30c6-5958-ade4-ff3d7c88fabf",
+            "cadb4f0d-d9b7-5bd4-988f-7859ef04e771",
+            "d24c49d2-5a82-51c2-ae42-2234a622f416",
+            "d6ab11ac-9b23-58b7-80be-6aea3be9f70e",
+            "d8667957-5e2e-587a-9e85-d91aeb429601",
+            "d93a07a1-bb82-520e-8713-5bdfc0bde83f",
+            "dd5305ab-baf2-559b-a714-9eb7953cb769",
+            "e32b3836-6e3e-5cd0-a2de-b7e5286d31d7",
+            "e4ff8763-a4a3-56da-a31b-7d7d481ccf8a",
+            "e58ee965-09c5-51ee-ac0a-eae7f1ff0bfd",
+            "eed2b642-502b-5c57-a122-6c0aea989bde",
+            "f124ae57-faae-5a9f-8e7c-c8ae2b8f53b3",
+            "f2f086de-adda-519b-a827-9fd8940e9f4c",
+            "f8b984fa-2719-5196-8b11-9350a0cf6eb9",
+            "fb81a70e-1164-5172-a1b3-90cc5e275af8",
+            "fe958f3f-7b3d-542f-8820-191935ad7bf1",
+            "ffb3f8fb-862c-50fe-8899-aed40dd207ad"
+          ],
+          "face": "REAR",
+          "temporary": true
+        },
+        "after": {
+          "area": "MEDIUM",
+          "selected": {
+            "type": "point",
+            "ref": {
+              "ref_type": "CANONICAL_FACT",
+              "entity_type": "ConnectionPoint",
+              "entity_id": "3b5ac37c-9706-50cd-870b-3398b2cc0932"
+            },
+            "member": 2
+          },
+          "camera": {
+            "x": 16.133333333333333,
+            "y": 16.50666631062826,
+            "scale": 0.37959889349930853,
+            "zoom": 2.2
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0073dcbc-d227-5c73-8ba9-d1273e49e253",
+            "06bfe72f-8672-56f6-8311-0085c645446c",
+            "07fd3c17-2cb1-5aa0-872c-73bb3dd2ed1a",
+            "096e0bc6-3831-5023-b32b-bd4ca500173e",
+            "0dd3cb1d-5b14-5b9a-882a-d4be77f8e044",
+            "13b658e4-1e42-57e9-bd0a-e5657de30606",
+            "17d44b18-2944-597d-b531-8d8cd866271d",
+            "198a1380-94cd-5554-9e28-3ce343a789c0",
+            "1b7b734e-00e2-5c41-8c51-fe8759e2eee6",
+            "1cf2d360-1ef5-5505-8869-261b0acedb85",
+            "22db2736-3570-591c-a528-d853ca8a49c8",
+            "23baf178-846f-512d-ad6f-d4f96ef3a3e3",
+            "271926b7-c512-5944-971e-2c4cab4097ad",
+            "2ce97def-0326-5e2d-bce1-5d600f603dc9",
+            "2e9502d1-6367-5d11-aa87-6f5921491fa9",
+            "308574b5-a2d2-54d2-9a68-0dfa3546c147",
+            "39ded2e2-5bc3-5ff7-ad9f-b9d655247c78",
+            "3ce814fa-6be3-5db2-9df3-3ab4c3155db6",
+            "3ebc89ea-f509-55cf-bba2-5c1869968c9a",
+            "3f11eff3-7734-53c3-abcf-ce959e65325d",
+            "44cdf56f-7232-574e-9523-5c87ef4c56f1",
+            "48132572-684a-508f-af77-fc48259b385d",
+            "5bb08b42-48c9-5a18-88ac-7ecd226ae90f",
+            "5cd65af9-88da-51d6-818d-e3e7371921b4",
+            "6cb3f34f-206a-59ce-8c7b-c1ad1f5830fa",
+            "6d1c8f29-ffcf-57c0-99b4-0613318ac0ce",
+            "78aec904-b313-5b83-8164-bddb824af533",
+            "7c4df68f-03f0-50be-95f8-01f1c86a6183",
+            "7f5bab2e-bb12-518f-82b4-e4a8d3149263",
+            "854fdd6d-2562-5e83-9315-1920dd08df2c",
+            "943757b8-0850-59f9-b218-36a1976ad305",
+            "a317300e-bd37-5982-9288-d330c7a8c6ef",
+            "a3e23d66-1924-576a-a176-1943d4d5e4f6",
+            "a3ec7357-0f2a-5891-822e-2db70aba1855",
+            "a50beeaa-cffd-584f-8285-7b004324c0fb",
+            "a70bd42f-19f3-50e1-a44f-8032237501a3",
+            "a80de5e9-5299-59be-a4b6-5b58e4fa8026",
+            "adb3f48c-adec-52e1-b37b-18c0ab2f0125",
+            "adfa94ac-6579-561b-9493-7b99fe563572",
+            "b2d7591c-b913-5325-87df-d2152c33fe12",
+            "b73f3d09-0829-5779-9a1f-02c183e78b7b",
+            "bc0586cd-e24e-5a8b-9e90-5f9acc86030b",
+            "c18456c7-0345-5d3b-96f5-bceedf11dd56",
+            "c18ab6cf-d33e-5b11-b52c-3bf2f90fa49a",
+            "c3d1284a-00bd-56e7-9430-332c878894a5",
+            "c405b28f-9ea9-5aa2-a813-cdd18445d835",
+            "c4b5d3d9-2f06-58d7-b1cc-4ee268f76c5d",
+            "c8c24779-30c6-5958-ade4-ff3d7c88fabf",
+            "cadb4f0d-d9b7-5bd4-988f-7859ef04e771",
+            "d24c49d2-5a82-51c2-ae42-2234a622f416",
+            "d6ab11ac-9b23-58b7-80be-6aea3be9f70e",
+            "d8667957-5e2e-587a-9e85-d91aeb429601",
+            "d93a07a1-bb82-520e-8713-5bdfc0bde83f",
+            "dd5305ab-baf2-559b-a714-9eb7953cb769",
+            "e32b3836-6e3e-5cd0-a2de-b7e5286d31d7",
+            "e4ff8763-a4a3-56da-a31b-7d7d481ccf8a",
+            "e58ee965-09c5-51ee-ac0a-eae7f1ff0bfd",
+            "eed2b642-502b-5c57-a122-6c0aea989bde",
+            "f124ae57-faae-5a9f-8e7c-c8ae2b8f53b3",
+            "f2f086de-adda-519b-a827-9fd8940e9f4c",
+            "f8b984fa-2719-5196-8b11-9350a0cf6eb9",
+            "fb81a70e-1164-5172-a1b3-90cc5e275af8",
+            "fe958f3f-7b3d-542f-8820-191935ad7bf1",
+            "ffb3f8fb-862c-50fe-8899-aed40dd207ad"
+          ],
+          "face": "REAR",
+          "temporary": true
+        },
+        "backend": "R2",
+        "graphicSha256": "fd46acb14f173b8d7ee81306dc7777dd9da069810c8da36a41d8c08f611b7452",
+        "events": [
+          {
+            "from": "R3",
+            "to": "R2",
+            "reason": "webglcontextlost"
+          }
+        ],
+        "actual": {
+          "alpha": true,
+          "colorSpace": "srgb",
+          "colorType": "unorm8",
+          "desynchronized": false,
+          "toneMapping": {
+            "mode": "standard"
+          },
+          "willReadFrequently": false
+        }
+      },
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "STANDARD-EMU",
+        "kind": "fallback",
+        "action": "recovery",
+        "label": "cable",
+        "before": {
+          "area": "PORT_HEAVY",
+          "selected": {
+            "type": "cable",
+            "ref": {
+              "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+              "entity_type": "Cable",
+              "ref_type": "CANONICAL_FACT"
+            }
+          },
+          "camera": {
+            "x": 11,
+            "y": 11,
+            "zoom": 2.2,
+            "scale": 1.4517857142857145
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "93bd7654-fdbd-51f9-9a9a-b7099eac7328"
+          ],
+          "face": "FRONT",
+          "temporary": false,
+          "cable": "f267fdd5-077d-5831-b862-deb428f963d2"
+        },
+        "after": {
+          "area": "PORT_HEAVY",
+          "selected": {
+            "type": "cable",
+            "ref": {
+              "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+              "entity_type": "Cable",
+              "ref_type": "CANONICAL_FACT"
+            }
+          },
+          "camera": {
+            "x": 11,
+            "y": 11,
+            "zoom": 2.2,
+            "scale": 1.4517857142857145
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "93bd7654-fdbd-51f9-9a9a-b7099eac7328"
+          ],
+          "face": "FRONT",
+          "temporary": false,
+          "cable": "f267fdd5-077d-5831-b862-deb428f963d2"
+        },
+        "backend": "R2",
+        "graphicSha256": "8f0be294affa3ee89d5a59bf5522477ac838d50b959f0a8d7d5c8236d13780e5",
+        "events": [
+          {
+            "from": "R3",
+            "to": "R2",
+            "reason": "webglcontextlost"
+          }
+        ],
+        "actual": {
+          "alpha": true,
+          "colorSpace": "srgb",
+          "colorType": "unorm8",
+          "desynchronized": false,
+          "toneMapping": {
+            "mode": "standard"
+          },
+          "willReadFrequently": false
+        }
+      }
+    ],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R3-MEDIUM-STANDARD-EMU-lifecycle.jsonl": {
+    "series": {},
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": {
+      "cycles": 20,
+      "workingSetBytes": {
+        "baseline": 415010816,
+        "sampledPeak": 534667264,
+        "retained": 501551104,
+        "residualPct": 20.85,
+        "cap": 1000000000
+      },
+      "jsHeapBytes": {
+        "baseline": 4636668,
+        "sampledPeak": 18214844,
+        "retained": 5554436,
+        "residualPct": 19.79,
+        "cap": null
+      },
+      "gpuDedicatedBytes": {
+        "baseline": 236417024,
+        "sampledPeak": 261672960,
+        "retained": 217624576,
+        "residualPct": -7.95,
+        "cap": null
+      },
+      "gpuSharedBytes": {
+        "baseline": 7397376,
+        "sampledPeak": 8327168,
+        "retained": 8327168,
+        "residualPct": 12.57,
+        "cap": null
+      },
+      "swapBytes": null,
+      "resources": [
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        }
+      ]
+    }
+  },
+  "R3-MEDIUM-STANDARD-EMU-motion.jsonl": {
+    "series": {
+      "pan-zoom-30s": {
+        "attempts": 3,
+        "correct": 3
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      }
+    ],
+    "lifecycle": null
+  },
+  "R3-MEDIUM-STANDARD-EMU-seed-control.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R3-MEDIUM-STANDARD-EMU-series.jsonl": {
+    "series": {
+      "readiness-A": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "0c27038d815d26098b824249e288c08d8894a721494641694044075a66ffb500"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "e54b86ea2df5c3683a3b7c2ebf39da64fffce2fc90879c5a09121fe3807bac5d"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "7a46310f7bc670e2caf698bf8cb6ba1ab0e7111e39b6e55b8094d679cb14c6d6"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-EpgeM_k0.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BT_aKo2fzh6a2Wz1p3nxz09Sz6GQtFx9OieJUrgHI8ONbyFepMN5shgpxyahYcTkMDuNO2DtubXyZIr5DUvREIA/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/6B9DEF74-261F-4E56-BB70-9DEE11E7B454/to/wsm.sessionActivated",
+      "/lab-reference/data/MEDIUM-B.json",
+      "/lab-reference/assets/pixi-X_gpbn8v.js",
+      "/lab-reference/assets/Geometry-BrFXVA8t.js",
+      "/lab-reference/assets/browserAll--XVrFpBh.js",
+      "/lab-reference/assets/init-Bq-0QCmA.js",
+      "/lab-reference/data/MEDIUM-A.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/6B9DEF74-261F-4E56-BB70-9DEE11E7B454/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R3-MEDIUM_BASE-STANDARD-EMU-lod-motion.jsonl": {
+    "series": {
+      "pan-zoom-30s": {
+        "attempts": 3,
+        "correct": 3
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [
+      {
+        "cycles": 100,
+        "scheduled": 200,
+        "cameraUpdates": 1700,
+        "lodUpdates": 42,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": 98,
+        "indexMs": 407,
+        "stageMs": 761.3000000715256,
+        "submitMs": 719.6000000238419,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 100,
+        "scheduled": 200,
+        "cameraUpdates": 1700,
+        "lodUpdates": 50,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": 75,
+        "indexMs": 416.50000047683716,
+        "stageMs": 797.7999992370605,
+        "submitMs": 739.9999997615814,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 100,
+        "scheduled": 200,
+        "cameraUpdates": 1700,
+        "lodUpdates": 55,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": 55,
+        "indexMs": 441.7000005245209,
+        "stageMs": 796.4999996423721,
+        "submitMs": 746.0999995470047,
+        "presentedFrames": null
+      }
+    ],
+    "lifecycle": null
+  },
+  "R4-LARGE_FOCUS-STANDARD-EMU-lifecycle.jsonl": {
+    "series": {},
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": {
+      "cycles": 20,
+      "workingSetBytes": {
+        "baseline": 462942208,
+        "sampledPeak": 561192960,
+        "retained": 552083456,
+        "residualPct": 19.26,
+        "cap": 1500000000
+      },
+      "jsHeapBytes": {
+        "baseline": 3951548,
+        "sampledPeak": 5821892,
+        "retained": 4838840,
+        "residualPct": 22.45,
+        "cap": null
+      },
+      "gpuDedicatedBytes": {
+        "baseline": 127508480,
+        "sampledPeak": 203534336,
+        "retained": 133292032,
+        "residualPct": 4.54,
+        "cap": null
+      },
+      "gpuSharedBytes": {
+        "baseline": 16429056,
+        "sampledPeak": 47947776,
+        "retained": 17338368,
+        "residualPct": 5.53,
+        "cap": null
+      },
+      "swapBytes": null,
+      "resources": [
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        }
+      ]
+    }
+  },
+  "R4-LARGE_FOCUS-STANDARD-EMU-series.jsonl": {
+    "series": {
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "475917c90fd84ac54db0a897cc7b202270b188189fc036a2ca286c4dffdfbd89"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "5a81a6852a26f336ef16c3f5668efccda52394a7ad7da4572711752d5822fcdc"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 34,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "869ea6f19699a8f6029eef40fe65f7969c9f9318e9b22a7d5442bb7af024f56b"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-Bf4VYTcR.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BIgjIvi9HP7RXKoO3wQJWGzwXjqWkAPgNwvqr6jGaxqPm6XCGbKDnK3-HerMwS3yJDhlIH5vPNFQOfkCac9pM6Q/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/EE798B3B-1888-47FD-91DD-C8E180428E25/to/wsm.sessionActivated",
+      "/lab-reference/data/LARGE_FOCUS-B.json",
+      "/lab-reference/assets/pixi-Cz8Rx-dE.js",
+      "/lab-reference/assets/Geometry-BrFXVA8t.js",
+      "/lab-reference/assets/browserAll--XVrFpBh.js",
+      "/lab-reference/assets/init-Bq-0QCmA.js",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/EE798B3B-1888-47FD-91DD-C8E180428E25/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R4-LARGE_OVERVIEW-STANDARD-EMU-series.jsonl": {
+    "series": {},
+    "failures": [
+      {
+        "action": "overview-opening",
+        "index": 0,
+        "error": "Error: LARGE OVERVIEW did not finish opening within 30 s"
+      },
+      {
+        "action": "overview-opening",
+        "index": 1,
+        "error": "Error: LARGE OVERVIEW did not finish opening within 30 s"
+      },
+      {
+        "action": "series-error",
+        "error": "Error: Repeated LARGE OVERVIEW opening failure"
+      }
+    ],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R4-MEDIUM-LIMITED-EMU-fallback.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "LIMITED-EMU",
+        "kind": "fallback",
+        "action": "startup-fallback",
+        "events": [
+          {
+            "from": "R4",
+            "to": "R2",
+            "reason": "Error: R4: requestAdapter returned null"
+          }
+        ]
+      },
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "LIMITED-EMU",
+        "kind": "fallback",
+        "action": "recovery",
+        "label": "channel",
+        "before": {
+          "area": "MEDIUM",
+          "selected": {
+            "type": "point",
+            "ref": {
+              "ref_type": "CANONICAL_FACT",
+              "entity_type": "ConnectionPoint",
+              "entity_id": "3b5ac37c-9706-50cd-870b-3398b2cc0932"
+            },
+            "member": 2
+          },
+          "camera": {
+            "x": 16.133333333333333,
+            "y": 16.50666631062826,
+            "scale": 0.37959889349930853,
+            "zoom": 2.2
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0073dcbc-d227-5c73-8ba9-d1273e49e253",
+            "06bfe72f-8672-56f6-8311-0085c645446c",
+            "07fd3c17-2cb1-5aa0-872c-73bb3dd2ed1a",
+            "096e0bc6-3831-5023-b32b-bd4ca500173e",
+            "0dd3cb1d-5b14-5b9a-882a-d4be77f8e044",
+            "13b658e4-1e42-57e9-bd0a-e5657de30606",
+            "17d44b18-2944-597d-b531-8d8cd866271d",
+            "198a1380-94cd-5554-9e28-3ce343a789c0",
+            "1b7b734e-00e2-5c41-8c51-fe8759e2eee6",
+            "1cf2d360-1ef5-5505-8869-261b0acedb85",
+            "22db2736-3570-591c-a528-d853ca8a49c8",
+            "23baf178-846f-512d-ad6f-d4f96ef3a3e3",
+            "271926b7-c512-5944-971e-2c4cab4097ad",
+            "2ce97def-0326-5e2d-bce1-5d600f603dc9",
+            "2e9502d1-6367-5d11-aa87-6f5921491fa9",
+            "308574b5-a2d2-54d2-9a68-0dfa3546c147",
+            "39ded2e2-5bc3-5ff7-ad9f-b9d655247c78",
+            "3ce814fa-6be3-5db2-9df3-3ab4c3155db6",
+            "3ebc89ea-f509-55cf-bba2-5c1869968c9a",
+            "3f11eff3-7734-53c3-abcf-ce959e65325d",
+            "44cdf56f-7232-574e-9523-5c87ef4c56f1",
+            "48132572-684a-508f-af77-fc48259b385d",
+            "5bb08b42-48c9-5a18-88ac-7ecd226ae90f",
+            "5cd65af9-88da-51d6-818d-e3e7371921b4",
+            "6cb3f34f-206a-59ce-8c7b-c1ad1f5830fa",
+            "6d1c8f29-ffcf-57c0-99b4-0613318ac0ce",
+            "78aec904-b313-5b83-8164-bddb824af533",
+            "7c4df68f-03f0-50be-95f8-01f1c86a6183",
+            "7f5bab2e-bb12-518f-82b4-e4a8d3149263",
+            "854fdd6d-2562-5e83-9315-1920dd08df2c",
+            "943757b8-0850-59f9-b218-36a1976ad305",
+            "a317300e-bd37-5982-9288-d330c7a8c6ef",
+            "a3e23d66-1924-576a-a176-1943d4d5e4f6",
+            "a3ec7357-0f2a-5891-822e-2db70aba1855",
+            "a50beeaa-cffd-584f-8285-7b004324c0fb",
+            "a70bd42f-19f3-50e1-a44f-8032237501a3",
+            "a80de5e9-5299-59be-a4b6-5b58e4fa8026",
+            "adb3f48c-adec-52e1-b37b-18c0ab2f0125",
+            "adfa94ac-6579-561b-9493-7b99fe563572",
+            "b2d7591c-b913-5325-87df-d2152c33fe12",
+            "b73f3d09-0829-5779-9a1f-02c183e78b7b",
+            "bc0586cd-e24e-5a8b-9e90-5f9acc86030b",
+            "c18456c7-0345-5d3b-96f5-bceedf11dd56",
+            "c18ab6cf-d33e-5b11-b52c-3bf2f90fa49a",
+            "c3d1284a-00bd-56e7-9430-332c878894a5",
+            "c405b28f-9ea9-5aa2-a813-cdd18445d835",
+            "c4b5d3d9-2f06-58d7-b1cc-4ee268f76c5d",
+            "c8c24779-30c6-5958-ade4-ff3d7c88fabf",
+            "cadb4f0d-d9b7-5bd4-988f-7859ef04e771",
+            "d24c49d2-5a82-51c2-ae42-2234a622f416",
+            "d6ab11ac-9b23-58b7-80be-6aea3be9f70e",
+            "d8667957-5e2e-587a-9e85-d91aeb429601",
+            "d93a07a1-bb82-520e-8713-5bdfc0bde83f",
+            "dd5305ab-baf2-559b-a714-9eb7953cb769",
+            "e32b3836-6e3e-5cd0-a2de-b7e5286d31d7",
+            "e4ff8763-a4a3-56da-a31b-7d7d481ccf8a",
+            "e58ee965-09c5-51ee-ac0a-eae7f1ff0bfd",
+            "eed2b642-502b-5c57-a122-6c0aea989bde",
+            "f124ae57-faae-5a9f-8e7c-c8ae2b8f53b3",
+            "f2f086de-adda-519b-a827-9fd8940e9f4c",
+            "f8b984fa-2719-5196-8b11-9350a0cf6eb9",
+            "fb81a70e-1164-5172-a1b3-90cc5e275af8",
+            "fe958f3f-7b3d-542f-8820-191935ad7bf1",
+            "ffb3f8fb-862c-50fe-8899-aed40dd207ad"
+          ],
+          "face": "REAR",
+          "temporary": true
+        },
+        "after": {
+          "area": "MEDIUM",
+          "selected": {
+            "type": "point",
+            "ref": {
+              "ref_type": "CANONICAL_FACT",
+              "entity_type": "ConnectionPoint",
+              "entity_id": "3b5ac37c-9706-50cd-870b-3398b2cc0932"
+            },
+            "member": 2
+          },
+          "camera": {
+            "x": 16.133333333333333,
+            "y": 16.50666631062826,
+            "scale": 0.37959889349930853,
+            "zoom": 2.2
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0073dcbc-d227-5c73-8ba9-d1273e49e253",
+            "06bfe72f-8672-56f6-8311-0085c645446c",
+            "07fd3c17-2cb1-5aa0-872c-73bb3dd2ed1a",
+            "096e0bc6-3831-5023-b32b-bd4ca500173e",
+            "0dd3cb1d-5b14-5b9a-882a-d4be77f8e044",
+            "13b658e4-1e42-57e9-bd0a-e5657de30606",
+            "17d44b18-2944-597d-b531-8d8cd866271d",
+            "198a1380-94cd-5554-9e28-3ce343a789c0",
+            "1b7b734e-00e2-5c41-8c51-fe8759e2eee6",
+            "1cf2d360-1ef5-5505-8869-261b0acedb85",
+            "22db2736-3570-591c-a528-d853ca8a49c8",
+            "23baf178-846f-512d-ad6f-d4f96ef3a3e3",
+            "271926b7-c512-5944-971e-2c4cab4097ad",
+            "2ce97def-0326-5e2d-bce1-5d600f603dc9",
+            "2e9502d1-6367-5d11-aa87-6f5921491fa9",
+            "308574b5-a2d2-54d2-9a68-0dfa3546c147",
+            "39ded2e2-5bc3-5ff7-ad9f-b9d655247c78",
+            "3ce814fa-6be3-5db2-9df3-3ab4c3155db6",
+            "3ebc89ea-f509-55cf-bba2-5c1869968c9a",
+            "3f11eff3-7734-53c3-abcf-ce959e65325d",
+            "44cdf56f-7232-574e-9523-5c87ef4c56f1",
+            "48132572-684a-508f-af77-fc48259b385d",
+            "5bb08b42-48c9-5a18-88ac-7ecd226ae90f",
+            "5cd65af9-88da-51d6-818d-e3e7371921b4",
+            "6cb3f34f-206a-59ce-8c7b-c1ad1f5830fa",
+            "6d1c8f29-ffcf-57c0-99b4-0613318ac0ce",
+            "78aec904-b313-5b83-8164-bddb824af533",
+            "7c4df68f-03f0-50be-95f8-01f1c86a6183",
+            "7f5bab2e-bb12-518f-82b4-e4a8d3149263",
+            "854fdd6d-2562-5e83-9315-1920dd08df2c",
+            "943757b8-0850-59f9-b218-36a1976ad305",
+            "a317300e-bd37-5982-9288-d330c7a8c6ef",
+            "a3e23d66-1924-576a-a176-1943d4d5e4f6",
+            "a3ec7357-0f2a-5891-822e-2db70aba1855",
+            "a50beeaa-cffd-584f-8285-7b004324c0fb",
+            "a70bd42f-19f3-50e1-a44f-8032237501a3",
+            "a80de5e9-5299-59be-a4b6-5b58e4fa8026",
+            "adb3f48c-adec-52e1-b37b-18c0ab2f0125",
+            "adfa94ac-6579-561b-9493-7b99fe563572",
+            "b2d7591c-b913-5325-87df-d2152c33fe12",
+            "b73f3d09-0829-5779-9a1f-02c183e78b7b",
+            "bc0586cd-e24e-5a8b-9e90-5f9acc86030b",
+            "c18456c7-0345-5d3b-96f5-bceedf11dd56",
+            "c18ab6cf-d33e-5b11-b52c-3bf2f90fa49a",
+            "c3d1284a-00bd-56e7-9430-332c878894a5",
+            "c405b28f-9ea9-5aa2-a813-cdd18445d835",
+            "c4b5d3d9-2f06-58d7-b1cc-4ee268f76c5d",
+            "c8c24779-30c6-5958-ade4-ff3d7c88fabf",
+            "cadb4f0d-d9b7-5bd4-988f-7859ef04e771",
+            "d24c49d2-5a82-51c2-ae42-2234a622f416",
+            "d6ab11ac-9b23-58b7-80be-6aea3be9f70e",
+            "d8667957-5e2e-587a-9e85-d91aeb429601",
+            "d93a07a1-bb82-520e-8713-5bdfc0bde83f",
+            "dd5305ab-baf2-559b-a714-9eb7953cb769",
+            "e32b3836-6e3e-5cd0-a2de-b7e5286d31d7",
+            "e4ff8763-a4a3-56da-a31b-7d7d481ccf8a",
+            "e58ee965-09c5-51ee-ac0a-eae7f1ff0bfd",
+            "eed2b642-502b-5c57-a122-6c0aea989bde",
+            "f124ae57-faae-5a9f-8e7c-c8ae2b8f53b3",
+            "f2f086de-adda-519b-a827-9fd8940e9f4c",
+            "f8b984fa-2719-5196-8b11-9350a0cf6eb9",
+            "fb81a70e-1164-5172-a1b3-90cc5e275af8",
+            "fe958f3f-7b3d-542f-8820-191935ad7bf1",
+            "ffb3f8fb-862c-50fe-8899-aed40dd207ad"
+          ],
+          "face": "REAR",
+          "temporary": true
+        },
+        "backend": "R2",
+        "graphicSha256": "fd46acb14f173b8d7ee81306dc7777dd9da069810c8da36a41d8c08f611b7452",
+        "events": [
+          {
+            "from": "R4",
+            "to": "R2",
+            "reason": "Error: R4: requestAdapter returned null"
+          }
+        ],
+        "actual": {
+          "alpha": true,
+          "colorSpace": "srgb",
+          "colorType": "unorm8",
+          "desynchronized": false,
+          "toneMapping": {
+            "mode": "standard"
+          },
+          "willReadFrequently": false
+        }
+      },
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "LIMITED-EMU",
+        "kind": "fallback",
+        "action": "recovery",
+        "label": "cable",
+        "before": {
+          "area": "PORT_HEAVY",
+          "selected": {
+            "type": "cable",
+            "ref": {
+              "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+              "entity_type": "Cable",
+              "ref_type": "CANONICAL_FACT"
+            }
+          },
+          "camera": {
+            "x": 11,
+            "y": 11,
+            "zoom": 2.2,
+            "scale": 1.4517857142857145
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "93bd7654-fdbd-51f9-9a9a-b7099eac7328"
+          ],
+          "face": "FRONT",
+          "temporary": false,
+          "cable": "f267fdd5-077d-5831-b862-deb428f963d2"
+        },
+        "after": {
+          "area": "PORT_HEAVY",
+          "selected": {
+            "type": "cable",
+            "ref": {
+              "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+              "entity_type": "Cable",
+              "ref_type": "CANONICAL_FACT"
+            }
+          },
+          "camera": {
+            "x": 11,
+            "y": 11,
+            "zoom": 2.2,
+            "scale": 1.4517857142857145
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "93bd7654-fdbd-51f9-9a9a-b7099eac7328"
+          ],
+          "face": "FRONT",
+          "temporary": false,
+          "cable": "f267fdd5-077d-5831-b862-deb428f963d2"
+        },
+        "backend": "R2",
+        "graphicSha256": "8f0be294affa3ee89d5a59bf5522477ac838d50b959f0a8d7d5c8236d13780e5",
+        "events": [
+          {
+            "from": "R4",
+            "to": "R2",
+            "reason": "Error: R4: requestAdapter returned null"
+          }
+        ],
+        "actual": {
+          "alpha": true,
+          "colorSpace": "srgb",
+          "colorType": "unorm8",
+          "desynchronized": false,
+          "toneMapping": {
+            "mode": "standard"
+          },
+          "willReadFrequently": false
+        }
+      }
+    ],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R4-MEDIUM-STANDARD-EMU-fallback.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "STANDARD-EMU",
+        "kind": "fallback",
+        "action": "recovery",
+        "label": "channel",
+        "before": {
+          "area": "MEDIUM",
+          "selected": {
+            "type": "point",
+            "ref": {
+              "ref_type": "CANONICAL_FACT",
+              "entity_type": "ConnectionPoint",
+              "entity_id": "3b5ac37c-9706-50cd-870b-3398b2cc0932"
+            },
+            "member": 2
+          },
+          "camera": {
+            "x": 16.133333333333333,
+            "y": 16.50666631062826,
+            "scale": 0.37959889349930853,
+            "zoom": 2.2
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0073dcbc-d227-5c73-8ba9-d1273e49e253",
+            "06bfe72f-8672-56f6-8311-0085c645446c",
+            "07fd3c17-2cb1-5aa0-872c-73bb3dd2ed1a",
+            "096e0bc6-3831-5023-b32b-bd4ca500173e",
+            "0dd3cb1d-5b14-5b9a-882a-d4be77f8e044",
+            "13b658e4-1e42-57e9-bd0a-e5657de30606",
+            "17d44b18-2944-597d-b531-8d8cd866271d",
+            "198a1380-94cd-5554-9e28-3ce343a789c0",
+            "1b7b734e-00e2-5c41-8c51-fe8759e2eee6",
+            "1cf2d360-1ef5-5505-8869-261b0acedb85",
+            "22db2736-3570-591c-a528-d853ca8a49c8",
+            "23baf178-846f-512d-ad6f-d4f96ef3a3e3",
+            "271926b7-c512-5944-971e-2c4cab4097ad",
+            "2ce97def-0326-5e2d-bce1-5d600f603dc9",
+            "2e9502d1-6367-5d11-aa87-6f5921491fa9",
+            "308574b5-a2d2-54d2-9a68-0dfa3546c147",
+            "39ded2e2-5bc3-5ff7-ad9f-b9d655247c78",
+            "3ce814fa-6be3-5db2-9df3-3ab4c3155db6",
+            "3ebc89ea-f509-55cf-bba2-5c1869968c9a",
+            "3f11eff3-7734-53c3-abcf-ce959e65325d",
+            "44cdf56f-7232-574e-9523-5c87ef4c56f1",
+            "48132572-684a-508f-af77-fc48259b385d",
+            "5bb08b42-48c9-5a18-88ac-7ecd226ae90f",
+            "5cd65af9-88da-51d6-818d-e3e7371921b4",
+            "6cb3f34f-206a-59ce-8c7b-c1ad1f5830fa",
+            "6d1c8f29-ffcf-57c0-99b4-0613318ac0ce",
+            "78aec904-b313-5b83-8164-bddb824af533",
+            "7c4df68f-03f0-50be-95f8-01f1c86a6183",
+            "7f5bab2e-bb12-518f-82b4-e4a8d3149263",
+            "854fdd6d-2562-5e83-9315-1920dd08df2c",
+            "943757b8-0850-59f9-b218-36a1976ad305",
+            "a317300e-bd37-5982-9288-d330c7a8c6ef",
+            "a3e23d66-1924-576a-a176-1943d4d5e4f6",
+            "a3ec7357-0f2a-5891-822e-2db70aba1855",
+            "a50beeaa-cffd-584f-8285-7b004324c0fb",
+            "a70bd42f-19f3-50e1-a44f-8032237501a3",
+            "a80de5e9-5299-59be-a4b6-5b58e4fa8026",
+            "adb3f48c-adec-52e1-b37b-18c0ab2f0125",
+            "adfa94ac-6579-561b-9493-7b99fe563572",
+            "b2d7591c-b913-5325-87df-d2152c33fe12",
+            "b73f3d09-0829-5779-9a1f-02c183e78b7b",
+            "bc0586cd-e24e-5a8b-9e90-5f9acc86030b",
+            "c18456c7-0345-5d3b-96f5-bceedf11dd56",
+            "c18ab6cf-d33e-5b11-b52c-3bf2f90fa49a",
+            "c3d1284a-00bd-56e7-9430-332c878894a5",
+            "c405b28f-9ea9-5aa2-a813-cdd18445d835",
+            "c4b5d3d9-2f06-58d7-b1cc-4ee268f76c5d",
+            "c8c24779-30c6-5958-ade4-ff3d7c88fabf",
+            "cadb4f0d-d9b7-5bd4-988f-7859ef04e771",
+            "d24c49d2-5a82-51c2-ae42-2234a622f416",
+            "d6ab11ac-9b23-58b7-80be-6aea3be9f70e",
+            "d8667957-5e2e-587a-9e85-d91aeb429601",
+            "d93a07a1-bb82-520e-8713-5bdfc0bde83f",
+            "dd5305ab-baf2-559b-a714-9eb7953cb769",
+            "e32b3836-6e3e-5cd0-a2de-b7e5286d31d7",
+            "e4ff8763-a4a3-56da-a31b-7d7d481ccf8a",
+            "e58ee965-09c5-51ee-ac0a-eae7f1ff0bfd",
+            "eed2b642-502b-5c57-a122-6c0aea989bde",
+            "f124ae57-faae-5a9f-8e7c-c8ae2b8f53b3",
+            "f2f086de-adda-519b-a827-9fd8940e9f4c",
+            "f8b984fa-2719-5196-8b11-9350a0cf6eb9",
+            "fb81a70e-1164-5172-a1b3-90cc5e275af8",
+            "fe958f3f-7b3d-542f-8820-191935ad7bf1",
+            "ffb3f8fb-862c-50fe-8899-aed40dd207ad"
+          ],
+          "face": "REAR",
+          "temporary": true
+        },
+        "after": {
+          "area": "MEDIUM",
+          "selected": {
+            "type": "point",
+            "ref": {
+              "ref_type": "CANONICAL_FACT",
+              "entity_type": "ConnectionPoint",
+              "entity_id": "3b5ac37c-9706-50cd-870b-3398b2cc0932"
+            },
+            "member": 2
+          },
+          "camera": {
+            "x": 16.133333333333333,
+            "y": 16.50666631062826,
+            "scale": 0.37959889349930853,
+            "zoom": 2.2
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0073dcbc-d227-5c73-8ba9-d1273e49e253",
+            "06bfe72f-8672-56f6-8311-0085c645446c",
+            "07fd3c17-2cb1-5aa0-872c-73bb3dd2ed1a",
+            "096e0bc6-3831-5023-b32b-bd4ca500173e",
+            "0dd3cb1d-5b14-5b9a-882a-d4be77f8e044",
+            "13b658e4-1e42-57e9-bd0a-e5657de30606",
+            "17d44b18-2944-597d-b531-8d8cd866271d",
+            "198a1380-94cd-5554-9e28-3ce343a789c0",
+            "1b7b734e-00e2-5c41-8c51-fe8759e2eee6",
+            "1cf2d360-1ef5-5505-8869-261b0acedb85",
+            "22db2736-3570-591c-a528-d853ca8a49c8",
+            "23baf178-846f-512d-ad6f-d4f96ef3a3e3",
+            "271926b7-c512-5944-971e-2c4cab4097ad",
+            "2ce97def-0326-5e2d-bce1-5d600f603dc9",
+            "2e9502d1-6367-5d11-aa87-6f5921491fa9",
+            "308574b5-a2d2-54d2-9a68-0dfa3546c147",
+            "39ded2e2-5bc3-5ff7-ad9f-b9d655247c78",
+            "3ce814fa-6be3-5db2-9df3-3ab4c3155db6",
+            "3ebc89ea-f509-55cf-bba2-5c1869968c9a",
+            "3f11eff3-7734-53c3-abcf-ce959e65325d",
+            "44cdf56f-7232-574e-9523-5c87ef4c56f1",
+            "48132572-684a-508f-af77-fc48259b385d",
+            "5bb08b42-48c9-5a18-88ac-7ecd226ae90f",
+            "5cd65af9-88da-51d6-818d-e3e7371921b4",
+            "6cb3f34f-206a-59ce-8c7b-c1ad1f5830fa",
+            "6d1c8f29-ffcf-57c0-99b4-0613318ac0ce",
+            "78aec904-b313-5b83-8164-bddb824af533",
+            "7c4df68f-03f0-50be-95f8-01f1c86a6183",
+            "7f5bab2e-bb12-518f-82b4-e4a8d3149263",
+            "854fdd6d-2562-5e83-9315-1920dd08df2c",
+            "943757b8-0850-59f9-b218-36a1976ad305",
+            "a317300e-bd37-5982-9288-d330c7a8c6ef",
+            "a3e23d66-1924-576a-a176-1943d4d5e4f6",
+            "a3ec7357-0f2a-5891-822e-2db70aba1855",
+            "a50beeaa-cffd-584f-8285-7b004324c0fb",
+            "a70bd42f-19f3-50e1-a44f-8032237501a3",
+            "a80de5e9-5299-59be-a4b6-5b58e4fa8026",
+            "adb3f48c-adec-52e1-b37b-18c0ab2f0125",
+            "adfa94ac-6579-561b-9493-7b99fe563572",
+            "b2d7591c-b913-5325-87df-d2152c33fe12",
+            "b73f3d09-0829-5779-9a1f-02c183e78b7b",
+            "bc0586cd-e24e-5a8b-9e90-5f9acc86030b",
+            "c18456c7-0345-5d3b-96f5-bceedf11dd56",
+            "c18ab6cf-d33e-5b11-b52c-3bf2f90fa49a",
+            "c3d1284a-00bd-56e7-9430-332c878894a5",
+            "c405b28f-9ea9-5aa2-a813-cdd18445d835",
+            "c4b5d3d9-2f06-58d7-b1cc-4ee268f76c5d",
+            "c8c24779-30c6-5958-ade4-ff3d7c88fabf",
+            "cadb4f0d-d9b7-5bd4-988f-7859ef04e771",
+            "d24c49d2-5a82-51c2-ae42-2234a622f416",
+            "d6ab11ac-9b23-58b7-80be-6aea3be9f70e",
+            "d8667957-5e2e-587a-9e85-d91aeb429601",
+            "d93a07a1-bb82-520e-8713-5bdfc0bde83f",
+            "dd5305ab-baf2-559b-a714-9eb7953cb769",
+            "e32b3836-6e3e-5cd0-a2de-b7e5286d31d7",
+            "e4ff8763-a4a3-56da-a31b-7d7d481ccf8a",
+            "e58ee965-09c5-51ee-ac0a-eae7f1ff0bfd",
+            "eed2b642-502b-5c57-a122-6c0aea989bde",
+            "f124ae57-faae-5a9f-8e7c-c8ae2b8f53b3",
+            "f2f086de-adda-519b-a827-9fd8940e9f4c",
+            "f8b984fa-2719-5196-8b11-9350a0cf6eb9",
+            "fb81a70e-1164-5172-a1b3-90cc5e275af8",
+            "fe958f3f-7b3d-542f-8820-191935ad7bf1",
+            "ffb3f8fb-862c-50fe-8899-aed40dd207ad"
+          ],
+          "face": "REAR",
+          "temporary": true
+        },
+        "backend": "R2",
+        "graphicSha256": "fd46acb14f173b8d7ee81306dc7777dd9da069810c8da36a41d8c08f611b7452",
+        "events": [
+          {
+            "from": "R4",
+            "to": "R2",
+            "reason": "device.lost: destroyed"
+          }
+        ],
+        "actual": {
+          "alpha": true,
+          "colorSpace": "srgb",
+          "colorType": "unorm8",
+          "desynchronized": false,
+          "toneMapping": {
+            "mode": "standard"
+          },
+          "willReadFrequently": false
+        }
+      },
+      {
+        "sceneVersion": "LAB-03A-REV-01",
+        "name": "MEDIUM",
+        "profile": "STANDARD-EMU",
+        "kind": "fallback",
+        "action": "recovery",
+        "label": "cable",
+        "before": {
+          "area": "PORT_HEAVY",
+          "selected": {
+            "type": "cable",
+            "ref": {
+              "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+              "entity_type": "Cable",
+              "ref_type": "CANONICAL_FACT"
+            }
+          },
+          "camera": {
+            "x": 11,
+            "y": 11,
+            "zoom": 2.2,
+            "scale": 1.4517857142857145
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "93bd7654-fdbd-51f9-9a9a-b7099eac7328"
+          ],
+          "face": "FRONT",
+          "temporary": false,
+          "cable": "f267fdd5-077d-5831-b862-deb428f963d2"
+        },
+        "after": {
+          "area": "PORT_HEAVY",
+          "selected": {
+            "type": "cable",
+            "ref": {
+              "entity_id": "f267fdd5-077d-5831-b862-deb428f963d2",
+              "entity_type": "Cable",
+              "ref_type": "CANONICAL_FACT"
+            }
+          },
+          "camera": {
+            "x": 11,
+            "y": 11,
+            "zoom": 2.2,
+            "scale": 1.4517857142857145
+          },
+          "level": 2,
+          "version": "LAB-03A-REV-01",
+          "membership": [
+            "0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "93bd7654-fdbd-51f9-9a9a-b7099eac7328"
+          ],
+          "face": "FRONT",
+          "temporary": false,
+          "cable": "f267fdd5-077d-5831-b862-deb428f963d2"
+        },
+        "backend": "R2",
+        "graphicSha256": "8f0be294affa3ee89d5a59bf5522477ac838d50b959f0a8d7d5c8236d13780e5",
+        "events": [
+          {
+            "from": "R4",
+            "to": "R2",
+            "reason": "device.lost: destroyed"
+          }
+        ],
+        "actual": {
+          "alpha": true,
+          "colorSpace": "srgb",
+          "colorType": "unorm8",
+          "desynchronized": false,
+          "toneMapping": {
+            "mode": "standard"
+          },
+          "willReadFrequently": false
+        }
+      }
+    ],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R4-MEDIUM-STANDARD-EMU-lifecycle.jsonl": {
+    "series": {},
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": {
+      "cycles": 20,
+      "workingSetBytes": {
+        "baseline": null,
+        "sampledPeak": 682627072,
+        "retained": 651702272,
+        "residualPct": null,
+        "cap": 1000000000
+      },
+      "jsHeapBytes": {
+        "baseline": 4605452,
+        "sampledPeak": 18908680,
+        "retained": 5558504,
+        "residualPct": 20.69,
+        "cap": null
+      },
+      "gpuDedicatedBytes": {
+        "baseline": 151351296,
+        "sampledPeak": 225832960,
+        "retained": 160800768,
+        "residualPct": 6.24,
+        "cap": null
+      },
+      "gpuSharedBytes": {
+        "baseline": 16646144,
+        "sampledPeak": 53223424,
+        "retained": 22089728,
+        "residualPct": 32.7,
+        "cap": null
+      },
+      "swapBytes": null,
+      "resources": [
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        },
+        {
+          "primitives": 0,
+          "dom": 0,
+          "canvasBytes": 0
+        }
+      ]
+    }
+  },
+  "R4-MEDIUM-STANDARD-EMU-motion.jsonl": {
+    "series": {
+      "pan-zoom-30s": {
+        "attempts": 3,
+        "correct": 3
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 60,
+        "scheduled": 60,
+        "cameraUpdates": 1080,
+        "lodUpdates": 0,
+        "lodCounts": {},
+        "mainThreadMaxMs": null,
+        "indexMs": 0,
+        "stageMs": 0,
+        "submitMs": 0,
+        "presentedFrames": null
+      }
+    ],
+    "lifecycle": null
+  },
+  "R4-MEDIUM-STANDARD-EMU-seed-control.jsonl": {
+    "series": {
+      "control-exact": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [],
+    "lifecycle": null
+  },
+  "R4-MEDIUM-STANDARD-EMU-series.jsonl": {
+    "series": {
+      "readiness-A": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "readiness-B": {
+        "attempts": 50,
+        "correct": 50
+      },
+      "exact-input": {
+        "attempts": 100,
+        "correct": 100
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "0c27038d815d26098b824249e288c08d8894a721494641694044075a66ffb500"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "e54b86ea2df5c3683a3b7c2ebf39da64fffce2fc90879c5a09121fe3807bac5d"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "7a46310f7bc670e2caf698bf8cb6ba1ab0e7111e39b6e55b8094d679cb14c6d6"
+      }
+    ],
+    "backend": [],
+    "replayRequests": [
+      "/lab-reference/",
+      "/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+      "/lab-reference/assets/index-EpgeM_k0.js",
+      "/lab-reference/assets/index-D7-D5ARD.css",
+      "/7D8B79A2-8974-4D7B-A76A-F4F29624C06BL49LS60UfuH8jNXzCcyilLt69smR280XgEERSlX8WzEZi_8Qj2_zOe2e2n4cQDqcLhthsZNs2nU5nhAc5gaxmQ/init",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/E89414EC-8ED8-464D-89AF-9B1312DD7CF4/to/wsm.sessionActivated",
+      "/lab-reference/data/MEDIUM-B.json",
+      "/lab-reference/assets/pixi-X_gpbn8v.js",
+      "/lab-reference/assets/Geometry-BrFXVA8t.js",
+      "/lab-reference/assets/browserAll--XVrFpBh.js",
+      "/lab-reference/assets/init-Bq-0QCmA.js",
+      "/lab-reference/data/MEDIUM-A.json",
+      "/F36760D4-1384-4454-A593-AA167DFA777B/E89414EC-8ED8-464D-89AF-9B1312DD7CF4/from"
+    ],
+    "motion": [],
+    "lifecycle": null
+  },
+  "R4-MEDIUM_BASE-STANDARD-EMU-lod-motion.jsonl": {
+    "series": {
+      "pan-zoom-30s": {
+        "attempts": 3,
+        "correct": 3
+      }
+    },
+    "failures": [],
+    "cutoff": null,
+    "levels": null,
+    "backend": [],
+    "replayRequests": null,
+    "motion": [
+      {
+        "cycles": 99,
+        "scheduled": 200,
+        "cameraUpdates": 1683,
+        "lodUpdates": 44,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": 101,
+        "indexMs": 425.30000019073486,
+        "stageMs": 790.3999998569489,
+        "submitMs": 964.6999996900558,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 100,
+        "scheduled": 200,
+        "cameraUpdates": 1700,
+        "lodUpdates": 48,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": 89,
+        "indexMs": 396.200000166893,
+        "stageMs": 715.8999997377396,
+        "submitMs": 862.5999997854233,
+        "presentedFrames": null
+      },
+      {
+        "cycles": 100,
+        "scheduled": 200,
+        "cameraUpdates": 1700,
+        "lodUpdates": 43,
+        "lodCounts": {
+          "0": 160,
+          "1": 1248,
+          "2": 2528
+        },
+        "mainThreadMaxMs": 112,
+        "indexMs": 362.6999999284744,
+        "stageMs": 645.3000001907349,
+        "submitMs": 807.4999995231628,
+        "presentedFrames": null
+      }
+    ],
+    "lifecycle": null
+  }
+}

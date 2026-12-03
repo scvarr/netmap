@@ -1,0 +1,4 @@
+/netmap-tech-01-perf-db-1 fa36cc51ef9f92789718a5f40c00400a397bd7236f32bdd0cfcd6623db6fc2cc netmap-tech-01 perf-db {}
+/netmap-tech-01-perf-backend-1 eecb96f36ffc2e8c1a83824b6b1a5ae252a1e590aff51e919ca5a4856929e9df netmap-tech-01 perf-backend {"8000/tcp":[{"HostIp":"127.0.0.1","HostPort":"18101"}]}
+/netmap-tech-01-perf-frontend-1 acf4ef53c259de31a6e8789365d07f9edfb13acefa23bf6c2aacf96990265e99 netmap-tech-01 perf-frontend {"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"15101"}]}
+{"com.docker.compose.config-hash":"e6a8fb82bb10c649b7701bc17343a204f68a53983dcac51e5a1e1aaa1ec1203b","com.docker.compose.network":"default","com.docker.compose.project":"netmap-tech-01","com.docker.compose.version":"2.39.4"}

@@ -16,7 +16,10 @@ const url = 'http://127.0.0.1:15101/lab-reference/';
 const oracle = JSON.parse(readFileSync(join(results, 'oracle.json'), 'utf8'));
 const passports = JSON.parse(readFileSync(join(results, 'passports.json'), 'utf8'));
 const output = join(results, `${renderer}-${name}-${profile}-${kind}.jsonl`);
-const location = url + '?manual&renderer=' + renderer;
+const c2 = process.env.LAB_C2 === '1';
+const fallback = process.env.LAB_FALLBACK;
+const location = url + '?manual&renderer=' + renderer + (c2 ? '&c2' : '') +
+  (fallback ? '&fallback=' + fallback : '');
 writeFileSync(output, '', {flag: 'wx'});
 const width = Number(process.env.LAB_VIEWPORT_WIDTH ?? 1920), height = Number(process.env.LAB_VIEWPORT_HEIGHT ?? 1080);
 const args = profile === 'LIMITED-EMU' ? ['--disable-gpu'] : [];
@@ -37,8 +40,19 @@ async function pageFor(browser) {
   return {page, cdp};
 }
 const state = page => page.evaluate(() => window.lab.state());
-const load = (page, area, mode = 'B') =>
-  page.evaluate(({area, mode}) => window.lab.load(area, mode, mode === 'A' ? window.labPrepared : undefined), {area, mode});
+async function load(page, area, mode = 'B') {
+  const opening = page.evaluate(({area, mode}) => window.lab.load(area, mode,
+    mode === 'A' ? window.labPrepared : undefined), {area, mode});
+  if (area !== 'LARGE_OVERVIEW') return opening;
+  const controller = new AbortController();
+  try {
+    return await Promise.race([opening, pause(30000, undefined, {signal: controller.signal}).then(() => {
+      throw Error('LARGE OVERVIEW did not finish opening within 30 s');
+    })]);
+  } finally {
+    controller.abort();
+  }
+}
 const selection = page => page.evaluate(() => window.lab.state().selected);
 const canonical = (entity_type, entity_id) => ({ref_type: 'CANONICAL_FACT', entity_type, entity_id});
 const point = (id, member = 1) => ({type: 'point', ref: canonical('ConnectionPoint', id), member});
@@ -161,10 +175,18 @@ async function trial(action, index, phase, fn, expected) {
     return false;
   }
 }
-async function repeat(action, count, fn) {
+async function repeat(action, count, fn, stop) {
   let failures = 0;
   for (let i = 0; i < count + 5; i++) {
-    if (!await trial(action, i, i < 5 ? 'warmup' : 'measured', () => fn(i))) failures++;
+    let observation;
+    if (!await trial(action, i, i < 5 ? 'warmup' : 'measured', async () => {
+      observation = await fn(i);
+      return observation;
+    })) failures++;
+    if (observation && stop?.(observation)) {
+      emit({action: 'budget-cutoff', series: action, lastIndex: i, structureBudgetMs: 3000, overBudget: 2});
+      throw Error(`Trial cutoff: ${action} exceeded the structural opening budget twice`);
+    }
     if (failures === 2) throw Error(`Trial cutoff: ${action}`);
   }
   assert.equal(failures, 0, action);
@@ -307,6 +329,7 @@ async function gpuMemoryPoint(sys) {
 
 async function runMotion(page, cdp, sys) {
   const pane = await page.locator('#map').boundingBox();
+  const lodMotion = kind === 'lod-motion' || name === 'LARGE_OVERVIEW';
   for (let i = 0; i < 3; i++) {
     assert.ok(await trial('pan-zoom-30s', i, 'measured', async () => {
       const {processInfo: processesBefore} = await sys.send('SystemInfo.getProcessInfo');
@@ -322,7 +345,7 @@ async function runMotion(page, cdp, sys) {
       const start = performance.now();
       const x = pane.x + 45, y = pane.y + pane.height * .36;
       let cycles = 0;
-      const cadenceMs = 500;
+      const cadenceMs = lodMotion ? 150 : 500;
       const scheduledCycles = 30000 / cadenceMs;
       const dispatchLagMs = [];
       for (let slot = 0; slot < scheduledCycles; slot++) {
@@ -337,8 +360,13 @@ async function runMotion(page, cdp, sys) {
         await page.mouse.move(x + 35, y + 20, {steps: 8});
         await page.mouse.move(x, y, {steps: 8});
         await page.mouse.up();
-        await page.mouse.wheel(0, 35);
-        await page.mouse.wheel(0, -35);
+        if (lodMotion) {
+          const zoom = [1, 1.5, 2.2, 1.5][slot % 4];
+          await zoomTo(page, zoom);
+        } else {
+          await page.mouse.wheel(0, 35);
+          await page.mouse.wheel(0, -35);
+        }
         cycles++;
       }
       await pause(Math.max(0, start + 30000 - performance.now()));
@@ -354,14 +382,17 @@ async function runMotion(page, cdp, sys) {
           ms: after.motionSubmission.ms - before.motionSubmission.ms},
         layoutRecalculations: after.layoutCount - before.layoutCount, routingRecalculations: after.routingCount - before.routingCount,
         motion: await page.evaluate(() => window.motion), longTasks: after.tasks.slice(before.tasks.length),
-        metricsBefore: cpuBefore, metricsAfter: cpuAfter, processesBefore, processesAfter};
+        lodUpdates: after.lodUpdates - before.lodUpdates,
+        lodTiming: after.lodTiming.slice(before.lodTiming.length),
+        presentedFrames: null, metricsBefore: cpuBefore, metricsAfter: cpuAfter, processesBefore, processesAfter};
     }));
   }
 }
 async function screenshot(page, suffix) {
   const folder = join(results, ({R1: 'svg', R2: 'canvas', R3: 'webgl', R4: 'webgpu'})[renderer] + '-screens');
   mkdirSync(folder, {recursive: true});
-  const path = join(folder, `${name}-${profile}-${width}x${height}-${suffix}.png`);
+  const tag = kind === 'fallback' ? '-fallback' : '';
+  const path = join(folder, `${name}-${profile}-${width}x${height}${tag}-${suffix}.png`);
   if (suffix.startsWith('lod-')) await page.locator('#map').screenshot({path});
   else await page.screenshot({path});
 }
@@ -457,23 +488,121 @@ async function control(page) {
   }), true);
 
   assert.equal(await trial('channel-two', 0, 'probe', async () => {
-    await load(page, 'SMALL');
+    await load(page, name === 'MEDIUM' && kind === 'seed-control' ? 'MEDIUM' : 'SMALL');
+    const channel = name === 'MEDIUM' && kind === 'seed-control' ? oracle.readiness.MEDIUM.channel : oracle.channel;
     await zoomTo(page, 1.5);
-    const {x, y} = await coordinates(page, oracle.channel);
+    const {x, y} = await coordinates(page, channel);
     await page.mouse.move(x, y);
     await page.mouse.wheel(0, -180);
     await page.waitForFunction(() => window.lab.state().level === 2);
-    const exact = await pick(page, oracle.channel + ':2', point(oracle.channel, 2));
+    const exact = await pick(page, channel + ':2', point(channel, 2));
     await screenshot(page, 'selected-channel');
     await zoomTo(page, 1.5);
     const hidden = await observeSelection(page);
-    assert.deepEqual(hidden.selected, point(oracle.channel, 2));
+    assert.deepEqual(hidden.selected, point(channel, 2));
     assertGraphic(hidden.graphic, null);
     assert.ok(hidden.hiddenContext);
     await zoomTo(page, 2.2);
-    assertGraphic((await observeSelection(page)).graphic, oracle.channel + ':2');
+    assertGraphic((await observeSelection(page)).graphic, channel + ':2');
     return {exact, hidden};
   }), true);
+}
+
+async function lifecycle(page, cdp, sys) {
+  async function sample(cycle, phase) {
+    emit({action: 'lifecycle', cycle, phase, processes: await memory(browser),
+      heap: (await cdp.send('Runtime.getHeapUsage')).usedSize, gpu: await gpuMemoryPoint(sys), swap: null,
+      resources: await page.evaluate(() => window.lab.resources()),
+      domCounters: await cdp.send('Memory.getDOMCounters')});
+  }
+  async function use() {
+    await load(page, name, name === 'LARGE_OVERVIEW' ? 'A' : 'B');
+    await pick(page, ...arrivalTarget());
+    if (name.startsWith('MEDIUM')) await load(page, 'AB');
+  }
+  async function release() {
+    await page.evaluate(() => window.lab.unmount());
+    await cdp.send('HeapProfiler.collectGarbage');
+    await pause(250);
+  }
+  await use();
+  await release();
+  await pause(2000);
+  await sample(0, 'baseline');
+  for (let cycle = 1; cycle <= 20; cycle++) {
+    await load(page, name, name === 'LARGE_OVERVIEW' ? 'A' : 'B');
+    await pick(page, ...arrivalTarget());
+    await sample(cycle, 'loaded');
+    if (name.startsWith('MEDIUM')) await load(page, 'AB');
+    await release();
+    const resources = await page.evaluate(() => window.lab.resources());
+    assert.ok(Object.values(resources).every(count => count === 0), JSON.stringify(resources));
+    await sample(cycle, 'released');
+  }
+  await pause(2000);
+  await sample(20, 'retained');
+}
+
+async function recovery(page) {
+  await load(page, 'AB');
+  async function inject(label, prepare, verify) {
+    await prepare();
+    const invariant = ({area, selected, camera, level, version, membership, face, temporary, cable}) =>
+      ({area, selected, camera, level, version, membership, face, temporary, cable});
+    const graphicHash = async () => createHash('sha256')
+      .update(await page.evaluate(() => JSON.stringify(window.lab.graphics()))).digest('hex');
+    const beforeHash = await graphicHash();
+    const before = await state(page);
+    await screenshot(page, label + '-before');
+    if (before.activeMode === renderer) {
+      if (!await page.evaluate(() => window.lab.lose())) {
+        emit({action: 'loss-unavailable', label, backend: before.activeMode});
+        return false;
+      }
+      await page.waitForFunction(mode => window.lab.state().activeMode === mode, fallback);
+    }
+    const after = await state(page);
+    assert.equal(after.activeMode, fallback);
+    assert.ok((await page.locator('h1').textContent()).includes(`(${renderer} → ${fallback})`));
+    assert.equal(await page.locator('#status').textContent(), after.backendEvents.at(-1).reason);
+    assert.deepEqual(invariant(after), invariant(before));
+    assert.equal(await graphicHash(), beforeHash);
+    await verify();
+    await screenshot(page, label + '-after');
+    emit({action: 'recovery', label, before: invariant(before), after: invariant(after),
+      backend: after.activeMode, graphicSha256: beforeHash, events: after.backendEvents, actual: await page.evaluate(() => window.lab.contextAttributes())});
+    return true;
+  }
+  if (profile === 'LIMITED-EMU') {
+    assert.equal((await state(page)).activeMode, fallback);
+    emit({action: 'startup-fallback', events: (await state(page)).backendEvents});
+  }
+  await inject('channel', async () => {
+    await load(page, 'MEDIUM');
+    await zoomTo(page, 2.2);
+    await page.click('#rear');
+    await page.click('#reveal');
+    const id = oracle.readiness.MEDIUM.channel;
+    await pick(page, id + ':2', point(id, 2));
+  }, async () => {
+    const id = oracle.readiness.MEDIUM.channel;
+    await pick(page, id + ':2', point(id, 2));
+  });
+  // A fresh page in the same browser exercises a second loss with an exact Cable.
+  if (profile !== 'LIMITED-EMU') await page.goto(location);
+  const {id, candidates, exact} = oracle.bundle;
+  await inject('cable', async () => {
+    await load(page, 'PORT_HEAVY');
+    await pick(page, id, {type: 'route', cables: candidates}, 'line');
+    await page.locator(`[data-cable="${exact.entity_id}"]`).click();
+  }, async () => {
+    const line = await page.evaluate(() => window.lab.graphics().primitives.find(shape => shape.kind === 'cable').id);
+    const {x, y} = await coordinates(page, line, 'line');
+    const clip = {x: Math.floor(x) - 2, y: Math.floor(y) - 2, width: 5, height: 5};
+    assert.ok(matchingPixels(decode(await page.screenshot({clip})), [164, 43, 32]) > 0);
+    assert.deepEqual(await selection(page), {type: 'cable', ref: exact});
+  });
+  if ((await state(page)).activeMode === fallback) await control(page);
 }
 
 try {
@@ -495,7 +624,7 @@ try {
     const sys = await browser.newBrowserCDPSession();
     const {gpu} = await sys.send('SystemInfo.getInfo');
     const {arguments: browserArgs} = await sys.send('Browser.getBrowserCommandLine');
-    const {page, cdp} = await pageFor(browser);
+    let {page, cdp} = await pageFor(browser);
     emit({environment: {chromium: browser.version(), width, height, dpr: 1, gpu,
       cpuThrottle: profile === 'DEV' ? 1 : 4, disableGpu: browserArgs.includes('--disable-gpu'),
       graphicsFlags: browserArgs.filter(arg => /gpu|gl=|angle|raster/i.test(arg))}});
@@ -514,6 +643,8 @@ try {
         return route.abort();
       });
     }
+    const projectionRequests = new Set();
+    if (c2) page.on('request', request => projectionRequests.add(new URL(request.url()).pathname));
     await page.goto(location);
     assert.equal(await page.locator('#map').evaluate(node => node.localName), renderer === 'R1' ? 'svg' : 'canvas');
     if (kind === 'backend') {
@@ -549,13 +680,29 @@ try {
           emit({action: 'http-origin-policy', ...origin});
         }
       }
-    } else if (kind === 'control' || kind === 'control-1440') await control(page);
+    } else if (['control', 'control-1440', 'seed-control'].includes(kind)) await control(page);
+    else if (kind === 'lifecycle') await lifecycle(page, cdp, sys);
+    else if (kind === 'fallback') await recovery(page);
     else {
       const blank = await metrics(cdp);
       const blankMemory = kind === 'series' ? await memory(browser) : null;
-      await load(page, name);
+      const initialMode = name === 'LARGE_OVERVIEW' ? 'A' : 'B';
+      if (initialMode === 'A') {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const start = performance.now();
+          const ok = await trial('overview-opening', attempt, 'probe', async () => {
+            const phases = await load(page, name, initialMode);
+            return {phases, verifiedMs: performance.now() - start};
+          });
+          if (ok) break;
+          if (attempt === 1) throw Error('Repeated LARGE OVERVIEW opening failure');
+          await page.close();
+          ({page, cdp} = await pageFor(browser));
+          await page.goto(location);
+        }
+      } else await load(page, name);
       emit({action: 'graphics-context', attributes: await page.evaluate(() => window.lab.contextAttributes())});
-      if (kind === 'motion' || kind === 'motion-repeat') {
+      if (['motion', 'motion-repeat', 'lod-motion'].includes(kind)) {
         await pick(page, ...arrivalTarget());
         await runMotion(page, cdp, sys);
         await screenshot(page, kind);
@@ -569,7 +716,7 @@ try {
       } else {
         const loadedMemory = await memory(browser);
         const snapshots = {};
-        const preparedInput = await page.evaluate(async name => {
+        const preparedInput = name.startsWith('LARGE_') ? null : await page.evaluate(async name => {
           const start = performance.now();
           const raw = await (await fetch(`./data/${name}-A.json`)).text();
           const receiveMs = performance.now() - start;
@@ -577,8 +724,9 @@ try {
           window.labPrepared = JSON.parse(raw);
           return {receiveMs, parseMs: performance.now() - beforeParse, characters: raw.length};
         }, name);
-        emit({action: 'prepared-input', ...preparedInput});
-        for (const mode of ['A', 'B']) {
+        if (preparedInput) emit({action: 'prepared-input', ...preparedInput});
+        const modes = name === 'LARGE_FOCUS' ? ['B'] : name === 'LARGE_OVERVIEW' ? ['A'] : ['A', 'B'];
+        for (const mode of modes) {
           await load(page, name, mode);
           snapshots[mode] = [];
           for (let level = 0; level < 3; level++) {
@@ -589,6 +737,7 @@ try {
             snapshots[mode].push(snapshot);
             if (mode === 'B' && profile === 'DEV') await screenshot(page, 'lod-' + level);
           }
+          let overBudget = 0;
           await repeat(`readiness-${mode}`, 50, async () => {
             const start = performance.now();
             const phases = await load(page, name, mode);
@@ -596,15 +745,23 @@ try {
             const interaction = await pick(page, ...arrivalTarget());
             const verifiedMs = performance.now() - start;
             return {phases, interaction, verifiedMs, appliedWallMs: verifiedMs - (interaction.verifiedMs - interaction.wallMs)};
+          }, row => {
+            if (name !== 'LARGE_OVERVIEW' || row.phases.structureAt - row.phases.start <= 3000) return false;
+            return ++overBudget === 2;
           });
         }
-        assert.deepEqual(snapshots.A, snapshots.B);
-        assert.equal(new Set(snapshots.B.map(s => JSON.stringify(s.counts))).size, 3);
-        emit({action: 'scene-equivalence', ok: true, levels: snapshots.B.map(({level, counts, visibleJson, bounds}) =>
+        if (modes.length === 2) assert.deepEqual(snapshots.A, snapshots.B);
+        const levels = snapshots[modes.at(-1)];
+        assert.equal(new Set(levels.map(s => JSON.stringify(s.counts))).size, 3);
+        emit({action: 'scene-equivalence', ok: true, levels: levels.map(({level, counts, visibleJson, bounds}) =>
           ({level, counts, bounds, visibleSha256: createHash('sha256').update(visibleJson).digest('hex')}))});
-        await zoomTo(page, 2.2);
+        if (name !== 'LARGE_OVERVIEW') await zoomTo(page, 2.2);
         await page.locator('#map').press('Escape');
         await repeat('exact-input', 100, async i => {
+          if (name === 'LARGE_OVERVIEW') {
+            await page.locator('#map').press('Escape');
+            return pick(page, ...arrivalTarget());
+          }
           const {id, pick: expected} = oracle.readiness[name].focus[i % 4];
           assert.notDeepEqual(await selection(page), expected);
           return pick(page, id, expected);
@@ -612,9 +769,13 @@ try {
         const loaded = await metrics(cdp);
         emit({action: 'cdp-metrics', blank, loaded, blankMemory, loadedMemory, longTasks: (await state(page)).tasks});
         await screenshot(page, 'series');
+        if (c2) emit({action: 'replay-requests', paths: [...projectionRequests]});
       }
     }
   }
+} catch (error) {
+  emit({action: 'series-error', ok: false, error: String(error)});
+  throw error;
 } finally {
   await browser?.close();
 }

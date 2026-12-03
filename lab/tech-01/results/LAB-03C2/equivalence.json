@@ -1,0 +1,332 @@
+{
+  "scenes": {
+    "LARGE_FOCUS-LIMITED-EMU-series.jsonl": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "475917c90fd84ac54db0a897cc7b202270b188189fc036a2ca286c4dffdfbd89"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "5a81a6852a26f336ef16c3f5668efccda52394a7ad7da4572711752d5822fcdc"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 34,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "869ea6f19699a8f6029eef40fe65f7969c9f9318e9b22a7d5442bb7af024f56b"
+      }
+    ],
+    "LARGE_FOCUS-STANDARD-EMU-series.jsonl": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "475917c90fd84ac54db0a897cc7b202270b188189fc036a2ca286c4dffdfbd89"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "5a81a6852a26f336ef16c3f5668efccda52394a7ad7da4572711752d5822fcdc"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 34,
+          "panel": 2,
+          "anchor": 32
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "869ea6f19699a8f6029eef40fe65f7969c9f9318e9b22a7d5442bb7af024f56b"
+      }
+    ],
+    "MEDIUM-STANDARD-EMU-series.jsonl": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "0c27038d815d26098b824249e288c08d8894a721494641694044075a66ffb500"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "e54b86ea2df5c3683a3b7c2ebf39da64fffce2fc90879c5a09121fe3807bac5d"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "7a46310f7bc670e2caf698bf8cb6ba1ab0e7111e39b6e55b8094d679cb14c6d6"
+      }
+    ],
+    "MEDIUM_BASE-LIMITED-EMU-series.jsonl": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "68942b9c20f952e7464f3a890559966d929c1c4d6dd0d8b720f17aac105196d9"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "31891b7273b6ceb18f316872d2ec4df7243ae8eb1c0733f2807d1477e8ad2c35"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "103db13ff72c234d7ec3029b94ef00c267803bb97a70cf428fef3bd1f59d0dd4"
+      }
+    ]
+  },
+  "verified": {
+    "R1-AB-LIMITED-EMU-control.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R1-LARGE_FOCUS-LIMITED-EMU-series.jsonl": {
+      "exact": 150,
+      "outline": 150
+    },
+    "R1-LARGE_FOCUS-STANDARD-EMU-series.jsonl": {
+      "exact": 150,
+      "outline": 150
+    },
+    "R1-MEDIUM-STANDARD-EMU-seed-control.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R1-MEDIUM-STANDARD-EMU-series.jsonl": {
+      "exact": 200,
+      "outline": 200
+    },
+    "R1-MEDIUM_BASE-LIMITED-EMU-series.jsonl": {
+      "exact": 200,
+      "outline": 200
+    },
+    "R2-AB-LIMITED-EMU-control.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R2-LARGE_FOCUS-LIMITED-EMU-series.jsonl": {
+      "exact": 150,
+      "outline": 150
+    },
+    "R2-LARGE_FOCUS-STANDARD-EMU-series.jsonl": {
+      "exact": 150,
+      "outline": 150
+    },
+    "R2-MEDIUM-STANDARD-EMU-seed-control.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R2-MEDIUM-STANDARD-EMU-series.jsonl": {
+      "exact": 200,
+      "outline": 200
+    },
+    "R2-MEDIUM_BASE-LIMITED-EMU-series.jsonl": {
+      "exact": 200,
+      "outline": 200
+    },
+    "R3-LARGE_FOCUS-STANDARD-EMU-series.jsonl": {
+      "exact": 150,
+      "outline": 150
+    },
+    "R3-MEDIUM-LIMITED-EMU-fallback.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R3-MEDIUM-STANDARD-EMU-fallback.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R3-MEDIUM-STANDARD-EMU-seed-control.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R3-MEDIUM-STANDARD-EMU-series.jsonl": {
+      "exact": 200,
+      "outline": 200
+    },
+    "R4-LARGE_FOCUS-STANDARD-EMU-series.jsonl": {
+      "exact": 150,
+      "outline": 150
+    },
+    "R4-MEDIUM-LIMITED-EMU-fallback.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R4-MEDIUM-STANDARD-EMU-fallback.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R4-MEDIUM-STANDARD-EMU-seed-control.jsonl": {
+      "exact": 100,
+      "outline": 100
+    },
+    "R4-MEDIUM-STANDARD-EMU-series.jsonl": {
+      "exact": 200,
+      "outline": 200
+    }
+  },
+  "raster": {
+    "canvas/LARGE_FOCUS-LIMITED-EMU-1920x1080-series.png": {
+      "differences": 5868,
+      "percent": 0.29963235294117646
+    },
+    "canvas/LARGE_FOCUS-STANDARD-EMU-1920x1080-series.png": {
+      "differences": 3911,
+      "percent": 0.19970383986928106
+    },
+    "webgl/LARGE_FOCUS-STANDARD-EMU-1920x1080-series.png": {
+      "differences": 9431,
+      "percent": 0.48156658496732024
+    },
+    "webgpu/LARGE_FOCUS-STANDARD-EMU-1920x1080-series.png": {
+      "differences": 9432,
+      "percent": 0.48161764705882354
+    },
+    "canvas/MEDIUM-STANDARD-EMU-1920x1080-series.png": {
+      "differences": 14779,
+      "percent": 0.7546466503267973
+    },
+    "webgl/MEDIUM-STANDARD-EMU-1920x1080-series.png": {
+      "differences": 37450,
+      "percent": 1.9122753267973855
+    },
+    "webgpu/MEDIUM-STANDARD-EMU-1920x1080-series.png": {
+      "differences": 37525,
+      "percent": 1.9161049836601307
+    },
+    "canvas/MEDIUM_BASE-LIMITED-EMU-1920x1080-series.png": {
+      "differences": 23292,
+      "percent": 1.1893382352941178
+    }
+  }
+}

@@ -12,6 +12,7 @@ export function renderer(svg) {
   layer.append(primitives, selection);
   svg.replaceChildren(layer);
   return {
+    dispose() { svg.replaceChildren(); },
     render(shapes) {
       const fragment = document.createDocumentFragment();
       for (const s of shapes) {

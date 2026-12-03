@@ -83,7 +83,7 @@ function timeCalls(target, methods, phase, timed) {
 
 const software = /swiftshader|llvmpipe|lavapipe|software|basic render|warp/i;
 
-export async function pixiRenderer(canvas, mode, phases, record) {
+export async function pixiRenderer(canvas, mode, phases, record, onLoss) {
   let initializing = true;
   const timed = (key, fn) => {
     const start = performance.now();
@@ -98,7 +98,7 @@ export async function pixiRenderer(canvas, mode, phases, record) {
     backgroundAlpha: 0, antialias: true, eventFeatures: {move: false, globalMove: false, click: false, wheel: false},
     accessibilityOptions: {enabled: false}};
   const backendStart = performance.now();
-  let renderer, attributes;
+  let renderer, attributes, device, gl;
   if (mode === 'R4') {
     if (!isSecureContext) throw Error('R4: WebGPU requires a secure context');
     if (!navigator.gpu) throw Error('R4: navigator.gpu unavailable');
@@ -108,7 +108,7 @@ export async function pixiRenderer(canvas, mode, phases, record) {
     if (isFallbackAdapter || software.test([vendor, architecture, description].join(' '))) {
       throw Error('R4: software WebGPU adapter: ' + JSON.stringify({vendor, architecture, description, isFallbackAdapter}));
     }
-    const device = await adapter.requestDevice();
+    device = await adapter.requestDevice();
     timeCalls(device, ['createShaderModule', 'createRenderPipeline'], 'gpuShaderApi', timed);
     timeCalls(device, ['createTexture'], 'gpuTextureAllocateApi', timed);
     timeCalls(device.queue, ['copyExternalImageToTexture', 'writeTexture'], 'gpuTextureUploadApi', timed);
@@ -118,7 +118,7 @@ export async function pixiRenderer(canvas, mode, phases, record) {
     timeCalls(renderer.texture, ['onUpdateMipmaps'], 'gpuMipmapApi', timed);
     attributes = {backend: 'WebGPU', vendor, architecture, adapterDevice, description, isFallbackAdapter};
   } else {
-    const gl = canvas.getContext('webgl2', {alpha: true, antialias: true, stencil: true, failIfMajorPerformanceCaveat: true});
+    gl = canvas.getContext('webgl2', {alpha: true, antialias: true, stencil: true, failIfMajorPerformanceCaveat: true});
     if (!gl) throw Error('R3: no WebGL2 context without a major performance caveat');
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const driver = info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
@@ -155,7 +155,34 @@ export async function pixiRenderer(canvas, mode, phases, record) {
   });
   observer.observe(canvas);
   phases.gpuRootObjects = performance.now() - objectsStart;
+  let disposed = false;
+  const reportLoss = reason => { if (!disposed) onLoss?.(reason); };
+  const lost = event => {
+    event.preventDefault();
+    reportLoss('webglcontextlost');
+  };
+  if (gl) canvas.addEventListener('webglcontextlost', lost);
+  if (device) device.lost.then(info => reportLoss('device.lost: ' + info.reason));
   return {
+    resources: () => ({graphicsAndSprites: content.children.length + 1, labelTextures: labels.size, gpuContexts: 1}),
+    lose() {
+      if (device) { device.destroy(); return true; }
+      const extension = gl.getExtension('WEBGL_lose_context');
+      extension?.loseContext();
+      return Boolean(extension);
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      observer.disconnect();
+      canvas.removeEventListener('webglcontextlost', lost);
+      stage.destroy({children: true});
+      for (const {texture} of labels.values()) texture.destroy(true);
+      labels.clear();
+      renderer.destroy();
+      device?.destroy();
+      canvas.width = canvas.height = 0;
+    },
     contextAttributes: () => ({...attributes, pixi: VERSION, renderer: renderer.name, secureContext: isSecureContext}),
     render(shapes) {
       const previous = content.removeChildren();
