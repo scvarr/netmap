@@ -1,6 +1,6 @@
 # DEC-05 — составные операции и эксплуатация
 
-**PROPOSED · 2026-12-03.** DEC-04 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Источники: [08-transactions/audit-retention, 09-planning, 10-portability/import/boundary, 11-operations/settings-reset](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), 02/03/04/05/06/07, COMMANDS/SCENARIOS-08–11, TECHNICAL_OPEN-08–11, ACCEPTANCE, G1_REGRESSIONS. Рабочие LC/I/FND/CORE/WB из DEC-01–04. Не новые продуктовые решения, не утверждённые milestone-ветки.
+**ACCEPTED · 2026-12-03.** Составные операции и эксплуатация согласованы пользователем. DEC-04 принят. База main `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Источники: [08-transactions/audit-retention, 09-planning, 10-portability/import/boundary, 11-operations/settings-reset](https://github.com/scvarr/netmap/blob/1c4f275844b8e1fc00889b4065aed6f4168a6993/docs/README.md), 02/03/04/05/06/07, COMMANDS/SCENARIOS-08–11, TECHNICAL_OPEN-08–11, ACCEPTANCE, G1_REGRESSIONS. Рабочие LC/I/FND/CORE/WB из DEC-01–04. Не новые продуктовые решения, не утверждённые milestone-ветки.
 
 ## 1. Семейства
 
