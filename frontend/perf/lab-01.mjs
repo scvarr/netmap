@@ -11,7 +11,8 @@ const width = Number(process.env.LAB_VIEWPORT_WIDTH ?? 1920);
 const height = Number(process.env.LAB_VIEWPORT_HEIGHT ?? 1080);
 const latency = Number(process.env.LAB_LATENCY_MS ?? 0);
 const timeout = 20_000;
-const seriesBudget = 180_000;
+const seriesBudget = Number(process.env.LAB_BROWSER_SERIES_BUDGET_MS ?? 180_000);
+if (!Number.isFinite(seriesBudget) || seriesBudget <= 0) throw new Error('Invalid LAB_BROWSER_SERIES_BUDGET_MS');
 let browser;
 let records;
 
@@ -71,7 +72,10 @@ async function open() {
   const system = await browser.newBrowserCDPSession();
   const { gpu } = await system.send('SystemInfo.getInfo');
   emit({ environment: { chromium: browser.version(), width, height, addedBrowserLatencyMs: latency,
-    gpu: { devices: gpu.devices, featureStatus: gpu.featureStatus } } });
+    gpu: { devices: gpu.devices, featureStatus: gpu.featureStatus } },
+    protocol: { warmups: 5, operationTrials: 50, inputTrials: 100, coldLaunches: 5, motionRuns: 3, motionSeconds: 30,
+      actionTimeoutMs: timeout, singleTrialBudgetMs: 12000, seriesBudgetMs: seriesBudget, failedTrialCutoff: 2,
+      cpuThrottle: profile === 'DEV' ? 1 : 4, disableGpu: profile === 'LIMITED-EMU' } });
   await system.detach();
   return page;
 }

@@ -263,7 +263,7 @@ def main():
     parser.add_argument("--cases", nargs="+")
     parser.add_argument("--clients", type=int, default=1, choices=(1, 2, 4))
     parser.add_argument("--budget", type=float, default=12, help="Abort repeated trials for a case after any single trial reaches this many seconds")
-    parser.add_argument("--case-budget", type=float, default=90, help="Maximum seconds to spend collecting one series, checked between batches")
+    parser.add_argument("--case-budget", type=float, default=90, help="Series budget in seconds, checked between batches; 0 disables it")
     parser.add_argument("--plain", action="store_true")
     parser.add_argument("--diagnostic", action="store_true")
     args = parser.parse_args()
@@ -276,7 +276,10 @@ def main():
         for name in selected:
             case = available[name]
             row = {"case": name, "clients": args.clients, "instrumented": not args.plain,
-                   "profile": fixture["profile"], "fixture_sha256": fixture["fixture_rows_sha256"]}
+                   "profile": fixture["profile"], "fixture_sha256": fixture["fixture_rows_sha256"],
+                   "protocol": {"warmups": 5, "trials": 50, "single_trial_budget_s": args.budget,
+                                "series_budget_s": args.case_budget or None, "http_timeout_s": 30,
+                                "diagnostic": args.diagnostic, "argv": sys.argv[1:]}}
             warm, measured = [], []
             started = time.perf_counter()
             print(f"{fixture['profile']} {name}", file=sys.stderr, flush=True)
@@ -294,7 +297,7 @@ def main():
                     if any(item["total_ms"] >= args.budget * 1000 for item in batch):
                         row["cutoff"] = f"single trial >= {args.budget:g} seconds"
                         break
-                    if time.perf_counter() - started >= args.case_budget and len(warm) + len(measured) < 55:
+                    if args.case_budget and time.perf_counter() - started >= args.case_budget and len(warm) + len(measured) < 55:
                         row["cutoff"] = f"series time budget >= {args.case_budget:g} seconds"
                         break
             row.update(warmups=warm, trials=measured, summary=summarize(measured))

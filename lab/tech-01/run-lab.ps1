@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('SMALL', 'SMALL_WARM', 'MEDIUM', 'PORT_HEAVY', 'PORT_PROBES', 'LARGE', 'SCOPED', 'G1')]
+    [ValidateSet('SMALL', 'SMALL_WARM', 'MEDIUM', 'PORT_HEAVY', 'PORT_PROBES', 'LARGE', 'SCOPED', 'CONTROL', 'G1')]
     [string]$Profile,
     [ValidateSet(42, 43)]
     [int]$Seed = 42,
@@ -34,6 +34,25 @@ if ($Profile -eq 'G1') {
     Lab cp perf-backend:/tmp/lab01-l1-cases.json (Join-Path $outputDir 'historical-l1-cases.json')
     Lab cp perf-backend:/tmp/lab01-l1-evidence.json (Join-Path $outputDir 'historical-l1-evidence.json')
     exit $testExit
+}
+
+if ($Profile -eq 'CONTROL') {
+    if ($Seed -ne 42) { throw 'CONTROL uses seed 42' }
+    if (Test-Path -LiteralPath (Join-Path $outputDir 'control-browser.jsonl')) {
+        throw 'Choose a fresh output directory for CONTROL'
+    }
+    Lab stop -t 2 perf-frontend perf-backend
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    Lab run -T --rm --no-deps -e PYTHONPATH=/app perf-backend python /lab/control.py seed |
+        Set-Content -Encoding utf8 (Join-Path $outputDir 'control-fixture.json')
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    Lab up -d --wait
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    Lab exec -T -e PYTHONPATH=/app perf-backend python /lab/control.py measure "$mountOutput/control-fixture.json" |
+        Set-Content -Encoding utf8 (Join-Path $outputDir 'control-api.json')
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    node frontend/perf/lab-01-control.mjs $outputDir.FullName
+    exit $LASTEXITCODE
 }
 
 $copies = if ($Profile -eq 'SCOPED') { 10 } else { 1 }
@@ -123,7 +142,7 @@ switch ($Profile) {
         Browser reload STANDARD-EMU AREA
     }
     'PORT_HEAVY' {
-        Server '' --diagnostic --budget 6 --cases map-focus exact group cable projection-focus inventory
+        Server '' --diagnostic --budget 6 --case-budget 0 --cases map-focus exact group cable projection-focus inventory
         Browser input DEV FOCUS
         Browser input LIMITED-EMU FOCUS
     }

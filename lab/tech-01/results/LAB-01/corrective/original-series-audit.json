@@ -1,0 +1,1206 @@
+{
+  "reviewed_sha": "7cd0ae5410d38ba5e33f9e8fa2fe55cc547e170d",
+  "server": [
+    {
+      "file": "server-LARGE-42-concurrent.jsonl",
+      "sha256": "2792ceb0b66a4ff0e817141f1c15870b0c8bb7d1e62751c59c773c183f80e655",
+      "series": [
+        {
+          "case": "cable",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 4,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 609.099,
+          "cutoff": null,
+          "diagnostic": false
+        },
+        {
+          "case": "exact",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 4,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 2504.608,
+          "cutoff": null,
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "file": "server-LARGE-42-inventory.jsonl",
+      "sha256": "0342d7219dece1bd2bb702b4250f378157d72ff4eee2dc9c404cf6e6c0c11bc8",
+      "series": [
+        {
+          "case": "inventory",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 26089.056,
+          "cutoff": null,
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "file": "server-LARGE-42.jsonl",
+      "sha256": "2da725665fea2ebbef1d04af3274ceb0f9f6b0fde5f86bb14f809beb5403042b",
+      "series": [
+        {
+          "case": "map-overview",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 9366.849,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "map-focus",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 1727.221,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "cable",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 158.83,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "exact",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 747.211,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "group",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 6675.527,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "object-a",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 23060.425,
+          "cutoff": null,
+          "diagnostic": false
+        },
+        {
+          "case": "projection-focus",
+          "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 22263.718,
+          "cutoff": null,
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "file": "server-MEDIUM-42.jsonl",
+      "sha256": "edcf9e5f3b8b90d67b4a5778bd12a865af12a383b7a2c0549c1f6456d3ee09e8",
+      "series": [
+        {
+          "case": "map-area",
+          "fixture_sha256": "d3d3603054cbbef5c19b1f2e3bb6d9be80604866d1e417ef63880d0072fd3859",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 432.886,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "projection-focus",
+          "fixture_sha256": "d3d3603054cbbef5c19b1f2e3bb6d9be80604866d1e417ef63880d0072fd3859",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 17,
+          "http_sample_sum_ms": 94171.731,
+          "cutoff": "series time budget >= 90 seconds",
+          "diagnostic": false
+        },
+        {
+          "case": "cable",
+          "fixture_sha256": "d3d3603054cbbef5c19b1f2e3bb6d9be80604866d1e417ef63880d0072fd3859",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 156.713,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "object-a",
+          "fixture_sha256": "d3d3603054cbbef5c19b1f2e3bb6d9be80604866d1e417ef63880d0072fd3859",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 17,
+          "http_sample_sum_ms": 92179.792,
+          "cutoff": "series time budget >= 90 seconds",
+          "diagnostic": false
+        },
+        {
+          "case": "group",
+          "fixture_sha256": "d3d3603054cbbef5c19b1f2e3bb6d9be80604866d1e417ef63880d0072fd3859",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 6570.781,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "inventory",
+          "fixture_sha256": "d3d3603054cbbef5c19b1f2e3bb6d9be80604866d1e417ef63880d0072fd3859",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 1,
+          "measured": 0,
+          "http_sample_sum_ms": 23244.458,
+          "cutoff": "single trial >= 6 seconds",
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "file": "server-PORT_HEAVY-42.jsonl",
+      "sha256": "7a4f1340671941c2e8876fcb286104a4814192627cc4bcc09791b083413b289a",
+      "series": [
+        {
+          "case": "map-focus",
+          "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 297.165,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "exact",
+          "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 713.115,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "group",
+          "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 16047.867,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "cable",
+          "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 145.155,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "projection-focus",
+          "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 267743.107,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "inventory",
+          "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 1,
+          "measured": 0,
+          "http_sample_sum_ms": 26048.148,
+          "cutoff": "single trial >= 6 seconds",
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "file": "server-PORT_PROBES-42-write.jsonl",
+      "sha256": "af333ce5b2087d7eaf7057294ac4ef3b764b910c3ed72a765061b86e5583f70f",
+      "series": [
+        {
+          "case": "bulk-write",
+          "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 5644.868,
+          "cutoff": null,
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "file": "server-PORT_PROBES-42.jsonl",
+      "sha256": "83f4d74ebb69e71c8001dc3ebae7cfcb2de13e658d439b19b3fcce847f5639a6",
+      "series": [
+        {
+          "case": "bulk-preview",
+          "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 2201.528,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "group",
+          "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 16420.497,
+          "cutoff": null,
+          "diagnostic": true
+        }
+      ]
+    },
+    {
+      "file": "server-SCOPED-42.jsonl",
+      "sha256": "69b77644eae61263a3bbee5742acabfe2b7e497e3f678b6512014bd537004252",
+      "series": [
+        {
+          "case": "object-a",
+          "fixture_sha256": "231029b930897ccf34c59c96df06ef224d9200688ab994a17cf44fe25607b766",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 2,
+          "http_sample_sum_ms": 27701.406,
+          "cutoff": "single trial >= 4 seconds",
+          "diagnostic": false
+        },
+        {
+          "case": "cable",
+          "fixture_sha256": "231029b930897ccf34c59c96df06ef224d9200688ab994a17cf44fe25607b766",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 174.163,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "projection-focus",
+          "fixture_sha256": "231029b930897ccf34c59c96df06ef224d9200688ab994a17cf44fe25607b766",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 1,
+          "measured": 0,
+          "http_sample_sum_ms": 4085.158,
+          "cutoff": "single trial >= 4 seconds",
+          "diagnostic": false
+        },
+        {
+          "case": "exact",
+          "fixture_sha256": "231029b930897ccf34c59c96df06ef224d9200688ab994a17cf44fe25607b766",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 665.755,
+          "cutoff": null,
+          "diagnostic": true
+        }
+      ]
+    },
+    {
+      "file": "server-SMALL-42-plain.jsonl",
+      "sha256": "2d2ba61e4173d4269c0ed86e07184370ca28f696fdaf2c0e97fd75a2e0d5de5e",
+      "series": [
+        {
+          "case": "object-a",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": false,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 22187.077,
+          "cutoff": null,
+          "diagnostic": false
+        },
+        {
+          "case": "cable",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": false,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 152.844,
+          "cutoff": null,
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "file": "server-SMALL-42.jsonl",
+      "sha256": "619b300b5689167cde753329f77b1a69e8f9797dae7e293f36231b05ab804667",
+      "series": [
+        {
+          "case": "map-focus",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 325.136,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "map-overview",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 377.289,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "projection-focus",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 22299.249,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "cable",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 145.455,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "object-a",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 22248.878,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "inventory",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 38983.433,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "exact",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 719.728,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "group",
+          "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 6422.13,
+          "cutoff": null,
+          "diagnostic": true
+        }
+      ]
+    },
+    {
+      "file": "server-SMALL-43.jsonl",
+      "sha256": "01017a16a21a0108fd1392639447c143fa1fb58c2d32ca40026d6241602d5821",
+      "series": [
+        {
+          "case": "map-focus",
+          "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 333.519,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "map-overview",
+          "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 425.614,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "projection-focus",
+          "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 22222.504,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "cable",
+          "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 147.258,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "object-a",
+          "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 22290.122,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "inventory",
+          "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 39326.953,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "exact",
+          "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 835.864,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "group",
+          "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 5996.645,
+          "cutoff": null,
+          "diagnostic": true
+        }
+      ]
+    },
+    {
+      "file": "server-SMALL-harness-check.jsonl",
+      "sha256": "e9baa5fc26e9b9306a90981a176d3b58e1cad9b7f44c618718899db05a20e617",
+      "series": [
+        {
+          "case": "object-a",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 21870.342,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "object-b",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 22292.001,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "cable",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 164.416,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "inventory",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 39213.039,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "locations",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 108.092,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "projection-focus",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 59.179,
+          "cutoff": null,
+          "diagnostic": false
+        },
+        {
+          "case": "exact",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 735.875,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "group",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 6715.005,
+          "cutoff": null,
+          "diagnostic": true
+        },
+        {
+          "case": "map-overview",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 124.537,
+          "cutoff": null,
+          "diagnostic": false
+        },
+        {
+          "case": "map-focus",
+          "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+          "clients": 1,
+          "instrumented": true,
+          "warmups": 5,
+          "measured": 50,
+          "http_sample_sum_ms": 143.751,
+          "cutoff": null,
+          "diagnostic": false
+        }
+      ]
+    }
+  ],
+  "browser": [
+    {
+      "file": "browser-LARGE-42-reload-DEV-OVERVIEW.jsonl",
+      "sha256": "50395aebb6eed8bf6a077207260c873054bfac8d3366c773dc8478f1a2e5f6d9",
+      "fixture_sha256": "cfcd44aeb8b7e922705dc9d2a732e74636b4faeaedb63e0865be9d8bac52b270",
+      "profile": "DEV",
+      "scope": "OVERVIEW",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "warm-reload/warmup/failed": 2
+      },
+      "cutoffs": [
+        {
+          "action": "warm-reload",
+          "cutoff": "two failed trials"
+        }
+      ]
+    },
+    {
+      "file": "browser-MEDIUM-42-motion-DEV-AREA.jsonl",
+      "sha256": "0b4360754432788c72c892e7bd6eacb7b2cc6ebdf9d8e573b17fccc55bb4399b",
+      "fixture_sha256": "d3d3603054cbbef5c19b1f2e3bb6d9be80604866d1e417ef63880d0072fd3859",
+      "profile": "DEV",
+      "scope": "AREA",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/failed": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-MEDIUM-42-reload-DEV-AREA.jsonl",
+      "sha256": "7f6153ba33ce9fffc6b999e35d62d2c9e0a23734cd406ed87c87bc480027fd6a",
+      "fixture_sha256": "d3d3603054cbbef5c19b1f2e3bb6d9be80604866d1e417ef63880d0072fd3859",
+      "profile": "DEV",
+      "scope": "AREA",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "warm-reload/warmup/ok": 1,
+        "warm-reload/warmup/failed": 2
+      },
+      "cutoffs": [
+        {
+          "action": "warm-reload",
+          "cutoff": "two failed trials"
+        }
+      ]
+    },
+    {
+      "file": "browser-MEDIUM-42-reload-STANDARD-EMU-AREA.jsonl",
+      "sha256": "628eb65c649833a7130d938c272c320849a0b3df972ce50edd8e27c4f6610a54",
+      "fixture_sha256": "d3d3603054cbbef5c19b1f2e3bb6d9be80604866d1e417ef63880d0072fd3859",
+      "profile": "STANDARD-EMU",
+      "scope": "AREA",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "warm-reload/warmup/failed": 2
+      },
+      "cutoffs": [
+        {
+          "action": "warm-reload",
+          "cutoff": "two failed trials"
+        }
+      ]
+    },
+    {
+      "file": "browser-PORT_HEAVY-42-input-DEV-FOCUS.jsonl",
+      "sha256": "bcbc546592149ff9a7e647f49b256fb6bf177ffc38858ae21c5f707881d9b412",
+      "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "exact-pointer-target/warmup/ok": 5,
+        "exact-pointer-target/measured/ok": 100,
+        "exact-port-context/probe/failed": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-PORT_HEAVY-42-input-LIMITED-EMU-FOCUS.jsonl",
+      "sha256": "7b7ca17c979f2b5ad731e65ee56edfa9a6261bb3dbd264681dc5b0ab9691b539",
+      "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+      "profile": "LIMITED-EMU",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/failed": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-PORT_PROBES-42-input-LIMITED-EMU-FOCUS.jsonl",
+      "sha256": "294cfbc566c8cfffabb20406c20ff5d6e3fa6191ca9a24d9615b1db449d5de3e",
+      "fixture_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+      "profile": "LIMITED-EMU",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "exact-pointer-target/warmup/ok": 5,
+        "exact-pointer-target/measured/ok": 100,
+        "choose-cable-from-shared-route/probe/ok": 1,
+        "exact-port-context/probe/failed": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-42-cold-DEV-OVERVIEW.jsonl",
+      "sha256": "d2a783867196255683e5d1ecc2965a52e329a9ce370e273ed4b9c895c9d1f1a7",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "OVERVIEW",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "cold-reload/cold/ok": 5
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-42-controls-DEV-FOCUS.jsonl",
+      "sha256": "b36f524e0e594317d4f335a2d7ff4f0e48934f063a453f886a236b1cfe11db1e",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "face/warmup/ok": 5,
+        "face/measured/ok": 50,
+        "collapse-expand/warmup/ok": 5,
+        "collapse-expand/measured/ok": 50,
+        "hide-empty/warmup/failed": 2,
+        "hide-empty/warmup/ok": 1
+      },
+      "cutoffs": [
+        {
+          "action": "hide-empty",
+          "cutoff": "two failed trials"
+        }
+      ]
+    },
+    {
+      "file": "browser-SMALL-42-cpu-DEV-OVERVIEW.jsonl",
+      "sha256": "aff985cacda2a653f9985a8c041b5fa32ca1e65879fc136651c646fb0bbcf9b1",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "OVERVIEW",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "select-physical-node/probe/failed": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-42-input-DEV-FOCUS.jsonl",
+      "sha256": "a2912a7af6a088cb6af761b01a563c4fb3ecd503fd498c26d62eb10bf2e84b96",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "exact-pointer-target/warmup/ok": 5,
+        "exact-pointer-target/measured/ok": 100,
+        "choose-cable-from-shared-route/probe/ok": 1,
+        "exact-port-context/probe/ok": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-42-motion-DEV-OVERVIEW.jsonl",
+      "sha256": "36189cbca6a201dc1c92e753cbe27d5a68764c508bb2601ef692c783d89a8b59",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "OVERVIEW",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "pan-zoom-30s/measured/ok": 3
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-42-reload-DEV-OVERVIEW.jsonl",
+      "sha256": "a102c87bf02ce13e637d71d24cbe84b9a685f2af1770752cf587b2554c8c2045",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "OVERVIEW",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "warm-reload/warmup/ok": 5,
+        "warm-reload/measured/ok": 47
+      },
+      "cutoffs": [
+        {
+          "action": "warm-reload",
+          "cutoff": "series time budget >= 120 s"
+        }
+      ]
+    },
+    {
+      "file": "browser-SMALL-42-ui-DEV-OVERVIEW.jsonl",
+      "sha256": "5793b2b9b43fe5d8715e75d508e50b7af2fc09008f71446d6c80783b426fd137",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "OVERVIEW",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "table-navigation/warmup/ok": 5,
+        "table-navigation/measured/ok": 50,
+        "table-filter-input/warmup/ok": 5,
+        "table-filter-input/measured/ok": 100,
+        "cable-tab/probe/ok": 1,
+        "open-create-form/probe/failed": 1,
+        "back-to-catalog/probe/failed": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-43-cold-DEV-FOCUS-CDP-0.jsonl",
+      "sha256": "531335e704c35005c5f1a8aab650d31b13666e1769e172737b3456716db06282",
+      "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "cold-reload/cold/ok": 5
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-43-cold-DEV-FOCUS-CDP-100.jsonl",
+      "sha256": "12e741f1efdf3e744b95337e19832b2597be01755566ba885952bd3111b46d55",
+      "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 100
+      },
+      "counts": {
+        "cold-reload/cold/ok": 5
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-43-cold-DEV-FOCUS-CDP-20.jsonl",
+      "sha256": "7496a166d3b9fc6bbdf07ea8f002957ca129a7caa99f1bd45069b1615354222c",
+      "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 20
+      },
+      "counts": {
+        "cold-reload/cold/ok": 5
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-43-probe-DEV-FOCUS-1024x768.jsonl",
+      "sha256": "dc227012e0570678158a76678ecb6324daf1ea93085a990d98ec4f996241bb34",
+      "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1024,
+        "height": 768,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "select-physical-node/probe/ok": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-43-probe-DEV-FOCUS-1440x1000.jsonl",
+      "sha256": "c86203f7aee14f8d783700031cecd3ccccf45cc8749babf050b10c256b99c7ce",
+      "fixture_sha256": "4b744056b7992ffa31515cc8d66bfe3cd4fb1572c6907379034ac63b13f297aa",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1440,
+        "height": 1000,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "select-physical-node/probe/ok": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-physical-probe.jsonl",
+      "sha256": "361302d2c43378380905fd47e6f94860d3c34b2acd55784af3b846b8dbfacb5a",
+      "fixture_sha256": "7ed63524ec9cec46f2b7cc9070f6f4e247c64b849c6d7b5030f1711d6b575e1a",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080
+      },
+      "counts": {
+        "initial-scene/setup/failed": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-probe.jsonl",
+      "sha256": "92ec2f672bba87170a60178720a8bec70a4506c6e3a50d81eab1ede6c1cc543c",
+      "fixture_sha256": "6b63fcd2a179ae12ae7ff8a72130838cc780d18ef78c5ff023254d3f1411068c",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080
+      },
+      "counts": {
+        "initial-scene/setup/failed": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-separated-probe.jsonl",
+      "sha256": "0ad8bef47d2ce4af0f18baff5152c535c32ce4472f8815970d121017a7dafd26",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "select-physical-node/probe/ok": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL-smoke.jsonl",
+      "sha256": "c52fdab28c8b22d86d973bc10c17c00f6f4e459a757e8dd61651a2b781faaf0c",
+      "fixture_sha256": "7ed63524ec9cec46f2b7cc9070f6f4e247c64b849c6d7b5030f1711d6b575e1a",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080
+      },
+      "counts": {
+        "initial-scene/setup/failed": 1
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL_WARM-42-hide-DEV-FOCUS.jsonl",
+      "sha256": "6703fe5838cf99c0f55b7948620239832603b37ea20bbac5acab31ff5708deb4",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "FOCUS",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "initial-scene/setup/ok": 1,
+        "hide-empty/warmup/ok": 5,
+        "hide-empty/measured/ok": 50
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL_WARM-42-reload-DEV-OVERVIEW.jsonl",
+      "sha256": "87a3e9914e60bdb6a1f8a7c282dbf6f3977fcdafbc727e62e62a61607918e081",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "OVERVIEW",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "warm-reload/warmup/ok": 5,
+        "warm-reload/measured/ok": 50
+      },
+      "cutoffs": []
+    },
+    {
+      "file": "browser-SMALL_WARM-42-ui-form-DEV-OVERVIEW.jsonl",
+      "sha256": "f8a3dceb7e9912e39e1e155942d166f8948bbc83d22878aabe97958177a06cd8",
+      "fixture_sha256": "7005a6a9d4a719412b9782342ef3a87990cd7b72b46491db43576572771ec8a5",
+      "profile": "DEV",
+      "scope": "OVERVIEW",
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "width": 1920,
+        "height": 1080,
+        "addedBrowserLatencyMs": 0
+      },
+      "counts": {
+        "form-setup-catalog/setup/ok": 1,
+        "open-create-form/probe/ok": 1,
+        "form-input/warmup/ok": 5,
+        "form-input/measured/ok": 100,
+        "back-to-catalog/probe/ok": 1
+      },
+      "cutoffs": []
+    }
+  ]
+}
