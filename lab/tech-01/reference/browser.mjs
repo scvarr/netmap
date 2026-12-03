@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 const require = createRequire(new URL('../../../frontend/package.json', import.meta.url));
 const { chromium } = require('@playwright/test');
 
-const [name, profile = 'DEV', kind = 'series', results = 'lab/tech-01/results/LAB-03A'] = process.argv.slice(2);
+const [name, profile = 'DEV', kind = 'series', results = 'lab/tech-01/results/LAB-03A/REV-01'] = process.argv.slice(2);
 const url = 'http://127.0.0.1:15101/lab-reference/';
 const oracle = JSON.parse(readFileSync(join(results, 'oracle.json'), 'utf8'));
 const passports = JSON.parse(readFileSync(join(results, 'passports.json'), 'utf8'));
@@ -16,7 +16,7 @@ writeFileSync(output, '', {flag: 'wx'});
 const width = Number(process.env.LAB_VIEWPORT_WIDTH ?? 1920), height = Number(process.env.LAB_VIEWPORT_HEIGHT ?? 1080);
 const args = profile === 'LIMITED-EMU' ? ['--disable-gpu'] : [];
 const launch = () => chromium.launch({headless: false, args});
-const emit = row => appendFileSync(output, JSON.stringify({name, profile, kind, ...row}) + '\n');
+const emit = row => appendFileSync(output, JSON.stringify({sceneVersion: oracle.sceneVersion, name, profile, kind, ...row}) + '\n');
 let browser;
 async function pageFor(browser) {
   const page = await browser.newPage({viewport: {width, height}, deviceScaleFactor: 1, locale: 'ru-RU'});
@@ -24,15 +24,10 @@ async function pageFor(browser) {
   if (profile !== 'DEV') await cdp.send('Emulation.setCPUThrottlingRate', {rate: 4});
   await cdp.send('Performance.enable', {timeDomain: 'timeTicks'});
   await page.addInitScript(() => {
-    window.labPointerStart = null;
-    window.labPointerResult = null;
-    window.addEventListener('pointerdown', e => {
-      if (e.target.closest('#map')) window.labPointerStart = e.timeStamp;
-    }, true);
+    window.labPointerEntry = null;
     window.addEventListener('pointerup', e => {
-      if (e.target.closest('#map')) window.labPointerResult = {delivery: performance.now() - e.timeStamp,
-        fromDown: performance.now() - window.labPointerStart};
-    });
+      if (e.target.closest('#map')) window.labPointerEntry = {eventAt: e.timeStamp, entryAt: performance.now()};
+    }, true);
   });
   return {page, cdp};
 }
@@ -42,13 +37,41 @@ const load = (page, area, mode = 'B') =>
 const selection = page => page.evaluate(() => window.lab.state().selected);
 const canonical = (entity_type, entity_id) => ({ref_type: 'CANONICAL_FACT', entity_type, entity_id});
 const point = (id, member = 1) => ({type: 'point', ref: canonical('ConnectionPoint', id), member});
+const outlined = expected => ['point', 'object', 'module'].includes(expected?.type);
+
+function observeSelection(page) {
+  return page.evaluate(() => {
+    const svg = document.querySelector('#map');
+    const {selected, pointerApplied} = window.lab.state();
+    const mark = svg.querySelector('[data-selection-for]');
+    let graphic = null;
+    if (mark) {
+      const target = mark.dataset.selectionFor;
+      const primitive = svg.querySelector(`[data-shape="${CSS.escape(target)}"]`);
+      const bounds = mark.getBoundingClientRect(), viewport = svg.getBoundingClientRect();
+      const style = getComputedStyle(mark);
+      graphic = {target, aligned: Boolean(primitive) && ['x', 'y', 'width', 'height']
+        .every(key => primitive.getAttribute(key) === mark.getAttribute(key)),
+      visible: style.visibility === 'visible' && style.display !== 'none' && style.stroke !== 'none' &&
+        parseFloat(style.strokeWidth) > 0 && bounds.width > 0 && bounds.height > 0 &&
+        bounds.right > viewport.left && bounds.left < viewport.right &&
+        bounds.bottom > viewport.top && bounds.top < viewport.bottom};
+    }
+    return {selected, pointerApplied, entry: window.labPointerEntry, graphic,
+      hiddenContext: document.querySelector('#selection-context').value};
+  });
+}
+
+function assertGraphic(graphic, target) {
+  assert.deepEqual(graphic, target ? {target, aligned: true, visible: true} : null);
+}
 
 async function coordinates(page, id, type = 'box') {
   return page.evaluate(({id, type}) => {
     const node = document.querySelector(`[data-shape="${CSS.escape(id)}"]`);
     if (!node) throw Error('Shape not found: ' + id);
     const box = node.getBBox();
-    const world = type !== 'line' ? new DOMPoint(box.x + box.width / 2, box.y + box.height * (type === 'board' ? .25 : .5)) :
+    const world = type !== 'line' ? new DOMPoint(box.x + box.width * (type === 'body' ? .85 : .5), box.y + box.height * (type === 'board' || type === 'body' ? .25 : .5)) :
       node.getPointAtLength(node.getTotalLength() * .57);
     const {x, y} = world.matrixTransform(node.getScreenCTM());
     const rect = document.querySelector('#map').getBoundingClientRect();
@@ -61,12 +84,39 @@ async function pick(page, id, expected, type = 'box') {
   const {x, y} = await coordinates(page, id, type);
   const started = performance.now();
   await page.mouse.click(x, y);
-  const actual = await selection(page);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    assert.deepEqual(actual, expected);
-  }
-  return {expected, actual, wallMs: performance.now() - started,
-    pointer: await page.evaluate(() => window.labPointerResult)};
+  const {selected: actual, graphic, entry, pointerApplied} = await observeSelection(page);
+  const wallMs = performance.now() - started;
+  assert.deepEqual(actual, expected);
+  assertGraphic(graphic, outlined(expected) ? id : null);
+  assert.equal(pointerApplied?.eventAt, entry?.eventAt);
+  assert.ok(pointerApplied?.appliedAt >= entry?.entryAt);
+  return {expected, actual, graphic, wallMs, pointer: {
+    eventToCaptureMs: entry.entryAt - entry.eventAt,
+    eventToAppliedMs: pointerApplied.appliedAt - entry.eventAt,
+  }};
+}
+
+async function zoomTo(page, zoom) {
+  const anchor = await page.locator('#map').boundingBox();
+  await page.evaluate(({anchor, zoom}) => {
+    const scale = window.lab.state().camera.zoom;
+    document.querySelector('#map').dispatchEvent(new WheelEvent('wheel', {clientX: anchor.x, clientY: anchor.y,
+      deltaY: Math.log(scale / zoom) / .002, cancelable: true}));
+  }, {anchor, zoom});
+}
+
+async function lodSnapshot(page, level) {
+  await zoomTo(page, [1, 1.5, 2.2][level]);
+  return page.evaluate(() => {
+    const svg = document.querySelector('#map');
+    const counts = {};
+    for (const shape of svg.querySelectorAll('[data-shape]')) {
+      const kind = shape.getAttribute('class');
+      counts[kind] = (counts[kind] ?? 0) + 1;
+    }
+    const state = window.lab.state();
+    return {level: state.level, membership: state.membership, bounds: state.camera, counts, markup: svg.innerHTML};
+  });
 }
 async function trial(action, index, phase, fn, expected) {
   try {
@@ -171,7 +221,7 @@ async function trace(page, cdp) {
     await page.mouse.move(x + 80, y + 120, {steps: 8});
     await page.mouse.up();
     await page.mouse.wheel(0, -35);
-    await pick(page, ...firstPoint());
+    await pick(page, ...arrivalTarget());
   } finally {
     const complete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve));
     await cdp.send('Tracing.end');
@@ -228,6 +278,7 @@ async function runMotion(page, cdp) {
       assert.ok(after.cameraChanges > before.cameraChanges);
       assert.equal(after.layoutCount, before.layoutCount);
       assert.equal(after.routingCount, before.routingCount);
+      assert.deepEqual(after.selected, before.selected);
       return {cycles, cameraChanges: after.cameraChanges - before.cameraChanges, camera: after.camera,
         layoutRecalculations: after.layoutCount - before.layoutCount, routingRecalculations: after.routingCount - before.routingCount,
         motion: await page.evaluate(() => window.motion), longTasks: after.tasks.slice(before.tasks.length),
@@ -254,7 +305,8 @@ async function control(page) {
       await page.waitForFunction(name => window.lab.state().area === name, name);
       const m = oracle.maps[name];
       const result = await pick(page, m.portal, {type: 'continuation', local: canonical('ConnectionPoint', m.local),
-        remote: canonical('ConnectionPoint', m.remote), remoteObject: canonical('PhysicalObject', m.remoteObject)});
+        remote: canonical('ConnectionPoint', m.remote), remoteObject: canonical('PhysicalObject', m.remoteObject),
+        cable: m.cable, connection: m.connection, connectionMember: m.connectionMember});
       assert.deepEqual((await state(page)).membership, m.members);
       await screenshot(page, name);
       return result;
@@ -264,22 +316,42 @@ async function control(page) {
     await load(page, 'AB');
     await pick(page, oracle.dense, point(oracle.dense));
     const position = await coordinates(page, oracle.dense);
+    await screenshot(page, 'selected-port');
     await page.click('#rear');
-    assert.deepEqual(await selection(page), point(oracle.dense));
+    const hiddenFace = await observeSelection(page);
+    assert.deepEqual(hiddenFace.selected, point(oracle.dense));
+    assertGraphic(hiddenFace.graphic, null);
+    assert.ok(hiddenFace.hiddenContext);
     assert.equal(await page.locator(`[data-shape="${oracle.dense}"]`).count(), 0);
+    await page.click('#reveal');
+    assertGraphic((await observeSelection(page)).graphic, oracle.dense);
+    await page.click('#rear');
     await page.mouse.click(position.x, position.y);
-    assert.equal((await selection(page))?.type, 'object');
+    const body = await observeSelection(page);
+    assert.equal(body.selected?.type, 'object');
+    assertGraphic(body.graphic, `l1-physical-object:${body.selected.ref.entity_id}`);
     await page.click('#reveal');
     await pick(page, oracle.dense, point(oracle.dense));
     await page.click('#zoom-out');
     assert.deepEqual(await selection(page), point(oracle.dense));
     assert.equal((await state(page)).level, 1);
+    assertGraphic((await observeSelection(page)).graphic, oracle.dense);
+    await zoomTo(page, 1);
+    assert.equal((await state(page)).level, 0);
+    const hiddenLod = await observeSelection(page);
+    assert.deepEqual(hiddenLod.selected, point(oracle.dense));
+    assertGraphic(hiddenLod.graphic, null);
+    assert.ok(hiddenLod.hiddenContext);
+    await screenshot(page, 'selected-hidden-overview');
+    await page.click('#reset');
+    assertGraphic((await observeSelection(page)).graphic, oracle.dense);
     const pane = await page.locator('#map').boundingBox();
     await page.mouse.move(8, pane.y + 8);
     await page.mouse.down();
     await page.mouse.move(24, pane.y + 20);
     await page.mouse.up();
     assert.deepEqual(await selection(page), point(oracle.dense));
+    assertGraphic((await observeSelection(page)).graphic, oracle.dense);
     await page.mouse.click(pane.x + 5, Math.min(height - 5, pane.y + pane.height - 5));
     assert.equal(await selection(page), null);
     const result = await page.evaluate(async () => {
@@ -291,7 +363,7 @@ async function control(page) {
     });
     assert.deepEqual(result, {stale: true});
     assert.equal((await state(page)).area, 'ABC');
-    return {result};
+    return {result, hiddenFace, hiddenLod};
   }), true);
 
   assert.equal(await trial('shared-route-cable', 0, 'probe', async () => {
@@ -309,11 +381,21 @@ async function control(page) {
 
   assert.equal(await trial('channel-two', 0, 'probe', async () => {
     await load(page, 'SMALL');
+    await zoomTo(page, 1.5);
     const {x, y} = await coordinates(page, oracle.channel);
     await page.mouse.move(x, y);
-    await page.mouse.wheel(0, -450);
+    await page.mouse.wheel(0, -180);
     await page.waitForFunction(() => window.lab.state().level === 2);
-    return pick(page, oracle.channel + ':2', point(oracle.channel, 2));
+    const exact = await pick(page, oracle.channel + ':2', point(oracle.channel, 2));
+    await screenshot(page, 'selected-channel');
+    await zoomTo(page, 1.5);
+    const hidden = await observeSelection(page);
+    assert.deepEqual(hidden.selected, point(oracle.channel, 2));
+    assertGraphic(hidden.graphic, null);
+    assert.ok(hidden.hiddenContext);
+    await zoomTo(page, 2.2);
+    assertGraphic((await observeSelection(page)).graphic, oracle.channel + ':2');
+    return {exact, hidden};
   }), true);
 }
 
@@ -326,7 +408,7 @@ try {
       await trial('cold', i, 'cold', async () => {
         await page.goto(url + '?manual');
         const phases = await load(page, name);
-        const exact = await pick(page, ...firstPoint());
+        const exact = await pick(page, ...arrivalTarget());
         return {phases, exact, coldVerifiedMs: performance.now() - start};
       });
       await browser.close();
@@ -345,6 +427,7 @@ try {
       const blankMemory = kind === 'series' ? await memory(browser) : null;
       await load(page, name);
       if (kind === 'motion') {
+        await pick(page, ...arrivalTarget());
         await runMotion(page, cdp);
         await screenshot(page, 'motion');
       } else if (kind === 'controls') {
@@ -365,19 +448,30 @@ try {
         emit({action: 'prepared-input', ...preparedInput});
         for (const mode of ['A', 'B']) {
           await load(page, name, mode);
-          snapshots[mode] = await page.locator('#map').innerHTML();
+          snapshots[mode] = [];
+          for (let level = 0; level < 3; level++) {
+            const snapshot = await lodSnapshot(page, level);
+            assert.equal(snapshot.level, level);
+            assert.deepEqual(snapshot.counts, passports[name].visible.FRONT[level]);
+            assert.deepEqual(snapshot.membership, passports[name].members);
+            snapshots[mode].push(snapshot);
+          }
           await repeat(`readiness-${mode}`, 50, async () => {
             const start = performance.now();
             const phases = await load(page, name, mode);
             assert.deepEqual(phases.membership, passports[name].members);
-            const exact = await pick(page, ...firstPoint());
-            return {phases, exact, verifiedMs: performance.now() - start};
+            const interaction = await pick(page, ...arrivalTarget());
+            return {phases, interaction, verifiedMs: performance.now() - start};
           });
         }
-        assert.equal(snapshots.A, snapshots.B);
-        emit({action: 'scene-equivalence', ok: true, markupBytes: Buffer.byteLength(snapshots.B)});
+        assert.deepEqual(snapshots.A, snapshots.B);
+        assert.equal(new Set(snapshots.B.map(s => JSON.stringify(s.counts))).size, 3);
+        emit({action: 'scene-equivalence', ok: true, levels: snapshots.B.map(({level, counts, markup}) =>
+          ({level, counts, markupBytes: Buffer.byteLength(markup)}))});
+        await zoomTo(page, 2.2);
+        await page.locator('#map').press('Escape');
         await repeat('exact-input', 100, async i => {
-          const [id, expected] = firstPoint(i + 1);
+          const {id, pick: expected} = oracle.readiness[name].focus[i % 4];
           assert.notDeepEqual(await selection(page), expected);
           return pick(page, id, expected);
         });
@@ -391,9 +485,7 @@ try {
   await browser?.close();
 }
 
-function firstPoint(i = 0) {
-  const targets = oracle.readiness[name];
-  const {id, member} = targets[i % targets.length];
-  const ref = canonical('ConnectionPoint', id.split(':')[0]);
-  return [id, member === null ? {type: 'point', ref} : point(ref.entity_id, member)];
+function arrivalTarget() {
+  const {id, pick} = oracle.readiness[name].arrival;
+  return [id, pick, pick.type === 'object' ? 'body' : 'box'];
 }

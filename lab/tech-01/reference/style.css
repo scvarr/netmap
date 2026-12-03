@@ -23,6 +23,7 @@ output { display: block; overflow-wrap: anywhere; font-size: .86rem }
 .portal { fill: #176d64 }
 .cable { stroke: #a42b20; stroke-width: 4; pointer-events: none }
 .text { fill: #172539; font: 14px system-ui }
+.selection { fill: none; stroke: #b13700; stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none }
 @media (max-width: 1150px) {
   body { display: flex; flex-direction: column; height: 100dvh }
   header { flex-shrink: 0 }

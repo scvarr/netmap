@@ -1,0 +1,6 @@
+ Container netmap-tech-01-perf-frontend-1  Stopping
+ Container netmap-tech-01-perf-frontend-1  Stopped
+ Container netmap-tech-01-perf-backend-1  Stopping
+ Container netmap-tech-01-perf-backend-1  Stopped
+ Container netmap-tech-01-perf-db-1  Stopping
+ Container netmap-tech-01-perf-db-1  Stopped

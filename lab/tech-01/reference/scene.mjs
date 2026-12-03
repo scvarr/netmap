@@ -2,6 +2,7 @@ import { route } from './routing.mjs';
 
 export const lod = zoom => zoom < 1.3 ? 0 : zoom < 2 ? 1 : 2;
 export const zoomFor = [1, 1.5, 2.2];
+export const sceneVersion = 'LAB-03A-REV-01';
 export const ref = (entity_type, entity_id) => ({ref_type: 'CANONICAL_FACT', entity_type, entity_id});
 export const value = (type, reference, extra = {}) => ({type, ref: reference, ...extra});
 const byId = (a, b) => a.id < b.id ? -1 : Number(a.id > b.id);
@@ -41,14 +42,14 @@ export function layout(data) {
     const panels = new Map(bp.panels.map(panel => [panel.panel_key, panel]));
     for (const panel of panels.values()) {
       shapes.push(box('panel', id + ':' + panel.panel_key, x + panel.x, y + panel.y,
-        panel.width, panel.height, {face: panel.face}));
+        panel.width, panel.height, {face: panel.face, min: 1}));
     }
     for (const module of bp.module_bodies ?? []) {
       const panel = panels.get(module.panel_key);
       shapes.push(box('board', module.installation_id,
         x + panel.x + module.x * panel.width, y + panel.y + module.y * panel.height,
         module.width * panel.width, module.height * panel.height,
-        {face: panel.face, pick: value('module', ref('ModuleInstallation', module.installation_id))}));
+        {face: panel.face, min: 1, pick: value('module', ref('ModuleInstallation', module.installation_id))}));
     }
     for (const socket of bp.module_sockets ?? []) {
       const panel = panels.get(socket.panel_key);
@@ -68,7 +69,7 @@ export function layout(data) {
       const point = ref('ConnectionPoint', identity);
       const members = connectionPoints.get(identity).members;
       const anchor = box(kind, identity, px - 7, py - 7, 14, 14, {
-        face: panel.face, max: members.length > 1 ? 1 : 2,
+        face: panel.face, min: 1, max: members.length > 1 ? 1 : 2,
         pick: value('point', point, members.length === 1 ? {member: members[0].index} : {}),
       });
       const attachment = { x: x + w * slot.external_attachment.x, y: y + h * slot.external_attachment.y };
@@ -98,8 +99,18 @@ export function prepare(payload, timing = () => {}) {
   const data = measure('normalize', () => normalize(payload));
   const geometry = measure('layout', () => layout(data));
   const {lines, exact} = measure('routing', () => route(data, geometry));
-  return {scope: data.scope, members: data.members, bounds: geometry.bounds,
+  return {version: sceneVersion, scope: data.scope, members: data.members, bounds: geometry.bounds,
     shapes: [...lines, ...geometry.shapes], exact };
+}
+
+export function selectionOverlay(primitives, selected) {
+  if (!['object', 'point', 'module'].includes(selected?.type)) return null;
+  const shape = primitives.find(({pick}) => pick?.type === selected.type &&
+    pick.ref.entity_id === selected.ref.entity_id && pick.ref.entity_type === selected.ref.entity_type &&
+    pick.ref.ref_type === selected.ref.ref_type && pick.member === selected.member);
+  if (!shape) return null;
+  const {id, x, y, w, h} = shape;
+  return {kind: 'selection', target: id, x, y, w, h};
 }
 
 export function visible(scene, {face, temporary, level, cable}) {

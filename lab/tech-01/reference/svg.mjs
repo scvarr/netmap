@@ -7,6 +7,9 @@ function element(tag, attributes) {
 
 export function renderer(svg) {
   const layer = element('g', {});
+  const primitives = element('g', {});
+  const selection = element('g', {'aria-hidden': 'true', 'pointer-events': 'none'});
+  layer.append(primitives, selection);
   svg.replaceChildren(layer);
   return {
     render(shapes) {
@@ -24,7 +27,11 @@ export function renderer(svg) {
         }
         fragment.append(node);
       }
-      layer.replaceChildren(fragment);
+      primitives.replaceChildren(fragment);
+    },
+    selection(shape) {
+      selection.replaceChildren(...(shape ? [element('rect', {class: shape.kind,
+        'data-selection-for': shape.target, x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: 2})] : []));
     },
     camera({x, y, scale}) {
       layer.setAttribute('transform', `translate(${x} ${y}) scale(${scale})`);

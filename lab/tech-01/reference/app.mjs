@@ -1,13 +1,13 @@
-import { prepare, visible, lod, zoomFor } from './scene.mjs';
+import { prepare, visible, selectionOverlay, lod, zoomFor } from './scene.mjs';
 import { index } from './hit.mjs';
 import { renderer } from './svg.mjs';
 
 const $ = id => document.getElementById(id);
 const svg = $('map');
 const areas = {SMALL: 0, MEDIUM: 1, PORT_HEAVY: 2, AB: 2, ABC: 2, ABCD: 2};
-/** @satisfies {Record<'ru' | 'en', Record<'area' | 'reveal' | 'reset' | 'filter' | 'table' | 'note' | 'save' | 'ready', string>>} */ const messages = {
-  ru: {area: 'Область', reveal: 'Временно раскрыть', reset: 'Сброс камеры', filter: 'Фильтр', table: 'Контрольные строки', note: 'Заметка', save: 'Сохранить', ready: 'Готово'},
-  en: {area: 'Area', reveal: 'Temporary reveal', reset: 'Reset camera', filter: 'Filter', table: 'Control rows', note: 'Note', save: 'Save', ready: 'Ready'},
+/** @satisfies {Record<'ru' | 'en', Record<'area' | 'reveal' | 'reset' | 'filter' | 'table' | 'note' | 'save' | 'ready' | 'hidden', string>>} */ const messages = {
+  ru: {area: 'Область', reveal: 'Временно раскрыть', reset: 'Сброс камеры', filter: 'Фильтр', table: 'Контрольные строки', note: 'Заметка', save: 'Сохранить', ready: 'Готово', hidden: 'Выбранный элемент скрыт на этой стороне или при этом масштабе'},
+  en: {area: 'Area', reveal: 'Temporary reveal', reset: 'Reset camera', filter: 'Filter', table: 'Control rows', note: 'Note', save: 'Save', ready: 'Ready', hidden: 'Selection is hidden on this face or at this zoom'},
 };
 let language = 'ru';
 function translate() {
@@ -17,7 +17,7 @@ function translate() {
     'filter-label': 'filter', 'table-caption': 'table', 'note-label': 'note', save: 'save'})) $(id).textContent = t[key];
 }
 translate();
-$('language').onchange = e => { language = e.target.value; translate(); };
+$('language').onchange = e => { language = e.target.value; translate(); drawSelection(); };
 for (const name of Object.keys(areas)) $('area').append(new Option(name));
 const rows = Array.from({length: 100}, (_, i) => String(i + 1).padStart(3, '0'));
 function filter() {
@@ -32,7 +32,8 @@ filter();
 $('filter').oninput = filter;
 $('form').onsubmit = e => { e.preventDefault(); $('saved').value = $('note').value; };
 
-let scene, draw, hit, area, selected, routeChoices, cable, drag;
+let scene, draw, hit, area, selected, routeChoices, cable, drag, pointerApplied;
+let primitives = [];
 let face = 'FRONT', temporary = false, revision = 0, committed = 0, layoutCount = 0, routingCount = 0, cameraChanges = 0;
 let camera = {x: 0, y: 0, zoom: 1, scale: 1};
 let baseScale = 1;
@@ -50,11 +51,12 @@ function phase(name, fn) {
 
 function view() {
   const options = {face, temporary, level: lod(camera.zoom), cable};
-  const primitives = phase('visibility', () => visible(scene, options));
+  primitives = phase('visibility', () => visible(scene, options));
   phase('rendererBuild', () => draw.render(primitives));
   timing.structureAt = performance.now();
   hit = phase('index', () => index(primitives));
   draw.camera(camera);
+  drawSelection();
 }
 
 function reset() {
@@ -78,6 +80,14 @@ function cameraTo(zoom, x, y) {
 function showSelection(selection) {
   selected = selection;
   $('selected').value = selection ? JSON.stringify(selection) : '';
+  drawSelection();
+}
+
+function drawSelection() {
+  const overlay = selectionOverlay(primitives, selected);
+  draw?.selection(overlay);
+  const hidden = !overlay && ['object', 'point', 'module'].includes(selected?.type);
+  $('selection-context').value = hidden ? messages[language].hidden : '';
 }
 
 function select(selection) {
@@ -119,6 +129,7 @@ async function load(name, mode = 'B', source) {
   temporary = false;
   updateFaceControls();
   cable = undefined;
+  pointerApplied = undefined;
   select(null);
   phase('cameraSetup', reset);
   draw = phase('rendererInit', () => renderer(svg));
@@ -156,7 +167,10 @@ svg.onpointerup = e => {
   const {x, y} = local(e);
   if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) < 3) {
     const selection = hit((x - camera.x) / camera.scale, (y - camera.y) / camera.scale);
-    if (selection?.type !== 'cable' || selection.ref.entity_id !== cable) select(selection);
+    if (selection?.type !== 'cable' || selection.ref.entity_id !== cable) {
+      select(selection);
+      pointerApplied = {eventAt: e.timeStamp, appliedAt: performance.now()};
+    }
   }
   drag = undefined;
 };
@@ -189,7 +203,7 @@ $('reveal').onclick = () => { if (scene) { temporary = !temporary; updateFaceCon
 $('area').onchange = e => load(e.target.value).catch(error => { $('status').value = error.message; });
 
 window.lab = {
-  load, timing: () => timing, state: () => ({area, selected, face, temporary, committed, membership: scene?.members,
+  load, timing: () => timing, state: () => ({area, selected, face, temporary, committed, pointerApplied, version: scene?.version, membership: scene?.members,
     camera, level: lod(camera.zoom), layoutCount, routingCount, cameraChanges, tasks}),
 };
 const params = new URLSearchParams(location.search);

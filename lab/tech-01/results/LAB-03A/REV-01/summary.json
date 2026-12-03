@@ -1,0 +1,1589 @@
+{
+  "sceneVersions": [
+    "LAB-03A-REV-01"
+  ],
+  "series": {
+    "R1-AB-DEV-control-1440.jsonl": {
+      "records": 112,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "control-exact": {
+          "warmup": 5,
+          "measured": 100,
+          "observedFailures": 0,
+          "ms": {
+            "n": 100,
+            "p50": 2.275,
+            "p95": 4.54,
+            "max": 6.869
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 100,
+            "p50": 0.2,
+            "p95": 0.5,
+            "max": 0.7
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 100,
+            "p50": 0.3,
+            "p95": 0.6,
+            "max": 0.9
+          }
+        },
+        "membership-portal": {
+          "warmup": 0,
+          "measured": 3,
+          "observedFailures": 0,
+          "ms": {
+            "n": 3,
+            "p50": 2.296,
+            "p95": null,
+            "max": 2.536
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 3,
+            "p50": 0.3,
+            "p95": null,
+            "max": 0.3
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 3,
+            "p50": 0.3,
+            "p95": null,
+            "max": 0.3
+          }
+        },
+        "face-reveal-miss-stale": {
+          "warmup": 0,
+          "measured": 1,
+          "observedFailures": 0,
+          "ms": null
+        },
+        "shared-route-cable": {
+          "warmup": 0,
+          "measured": 1,
+          "observedFailures": 0,
+          "ms": null
+        },
+        "channel-two": {
+          "warmup": 0,
+          "measured": 1,
+          "observedFailures": 0,
+          "ms": null,
+          "pointerUpEventToCaptureMs": {
+            "n": 1,
+            "p50": 1.3,
+            "p95": null,
+            "max": 1.3
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 1,
+            "p50": 1.4,
+            "p95": null,
+            "max": 1.4
+          }
+        }
+      },
+      "controls": [],
+      "memory": null
+    },
+    "R1-AB-DEV-control.jsonl": {
+      "records": 112,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "control-exact": {
+          "warmup": 5,
+          "measured": 100,
+          "observedFailures": 0,
+          "ms": {
+            "n": 100,
+            "p50": 1.597,
+            "p95": 2.669,
+            "max": 6.35
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 100,
+            "p50": 0.1,
+            "p95": 0.3,
+            "max": 0.8
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 100,
+            "p50": 0.2,
+            "p95": 0.4,
+            "max": 0.9
+          }
+        },
+        "membership-portal": {
+          "warmup": 0,
+          "measured": 3,
+          "observedFailures": 0,
+          "ms": {
+            "n": 3,
+            "p50": 2.287,
+            "p95": null,
+            "max": 2.66
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 3,
+            "p50": 0.2,
+            "p95": null,
+            "max": 0.3
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 3,
+            "p50": 0.3,
+            "p95": null,
+            "max": 0.3
+          }
+        },
+        "face-reveal-miss-stale": {
+          "warmup": 0,
+          "measured": 1,
+          "observedFailures": 0,
+          "ms": null
+        },
+        "shared-route-cable": {
+          "warmup": 0,
+          "measured": 1,
+          "observedFailures": 0,
+          "ms": null
+        },
+        "channel-two": {
+          "warmup": 0,
+          "measured": 1,
+          "observedFailures": 0,
+          "ms": null,
+          "pointerUpEventToCaptureMs": {
+            "n": 1,
+            "p50": 0.8,
+            "p95": null,
+            "max": 0.8
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 1,
+            "p50": 1,
+            "p95": null,
+            "max": 1
+          }
+        }
+      },
+      "controls": [],
+      "memory": null
+    },
+    "R1-AB-STANDARD-EMU-control.jsonl": {
+      "records": 112,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "control-exact": {
+          "warmup": 5,
+          "measured": 100,
+          "observedFailures": 0,
+          "ms": {
+            "n": 100,
+            "p50": 5.553,
+            "p95": 8.437,
+            "max": 11.329
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 100,
+            "p50": 0.7,
+            "p95": 2.3,
+            "max": 5.5
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 100,
+            "p50": 0.9,
+            "p95": 2.6,
+            "max": 5.8
+          }
+        },
+        "membership-portal": {
+          "warmup": 0,
+          "measured": 3,
+          "observedFailures": 0,
+          "ms": {
+            "n": 3,
+            "p50": 8.84,
+            "p95": null,
+            "max": 8.99
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 3,
+            "p50": 1,
+            "p95": null,
+            "max": 4.1
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 3,
+            "p50": 1.2,
+            "p95": null,
+            "max": 4.2
+          }
+        },
+        "face-reveal-miss-stale": {
+          "warmup": 0,
+          "measured": 1,
+          "observedFailures": 0,
+          "ms": null
+        },
+        "shared-route-cable": {
+          "warmup": 0,
+          "measured": 1,
+          "observedFailures": 0,
+          "ms": null
+        },
+        "channel-two": {
+          "warmup": 0,
+          "measured": 1,
+          "observedFailures": 0,
+          "ms": null,
+          "pointerUpEventToCaptureMs": {
+            "n": 1,
+            "p50": 3.7,
+            "p95": null,
+            "max": 3.7
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 1,
+            "p50": 3.8,
+            "p95": null,
+            "max": 3.8
+          }
+        }
+      },
+      "controls": [],
+      "memory": null
+    },
+    "R1-MEDIUM-DEV-controls.jsonl": {
+      "records": 169,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "independent-idle": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": null,
+          "filterMs": {
+            "n": 50,
+            "p50": 5.355,
+            "p95": 10.898,
+            "max": 13.598
+          },
+          "formMs": {
+            "n": 50,
+            "p50": 7.19,
+            "p95": 10.982,
+            "max": 14.325
+          },
+          "areaMs": {
+            "n": 50,
+            "p50": 24.057,
+            "p95": 31.328,
+            "max": 33.893
+          },
+          "extraPrepareLayoutMs": null
+        },
+        "independent-motion": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": null,
+          "filterMs": {
+            "n": 50,
+            "p50": 6.431,
+            "p95": 10.781,
+            "max": 14.361
+          },
+          "formMs": {
+            "n": 50,
+            "p50": 9.248,
+            "p95": 15.671,
+            "max": 18.673
+          },
+          "areaMs": {
+            "n": 50,
+            "p50": 25.874,
+            "p95": 34.77,
+            "max": 35.617
+          },
+          "extraPrepareLayoutMs": null
+        },
+        "independent-rebuild": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": null,
+          "filterMs": {
+            "n": 50,
+            "p50": 17.177,
+            "p95": 23.703,
+            "max": 25.053
+          },
+          "formMs": {
+            "n": 50,
+            "p50": 7.166,
+            "p95": 8.981,
+            "max": 10.366
+          },
+          "areaMs": {
+            "n": 50,
+            "p50": 23.884,
+            "p95": 28.42,
+            "max": 29.54
+          },
+          "extraPrepareLayoutMs": {
+            "n": 50,
+            "p50": 1.6,
+            "p95": 1.7,
+            "max": 1.9
+          }
+        }
+      },
+      "controls": [
+        {
+          "arm": "idle",
+          "layouts": 55,
+          "routes": 55,
+          "camera": 0,
+          "longTasks": 0,
+          "longTaskMs": null
+        },
+        {
+          "arm": "motion",
+          "layouts": 55,
+          "routes": 55,
+          "camera": 180,
+          "longTasks": 0,
+          "longTaskMs": null
+        },
+        {
+          "arm": "rebuild",
+          "layouts": 110,
+          "routes": 110,
+          "camera": 0,
+          "longTasks": 0,
+          "longTaskMs": null
+        }
+      ],
+      "memory": null
+    },
+    "R1-MEDIUM-DEV-motion.jsonl": {
+      "records": 4,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "pan-zoom-30s": {
+          "warmup": 0,
+          "measured": 3,
+          "observedFailures": 0,
+          "ms": null,
+          "motion": [
+            {
+              "callbackIntervalsMs": {
+                "n": 1799,
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 17.1
+              },
+              "elapsedSampleMs": 30007.3,
+              "rafCallbackHz": 59.95,
+              "cameraChanges": 1548,
+              "layoutRecalculations": 0,
+              "routingRecalculations": 0,
+              "longTasksMs": null,
+              "longTaskCount": 0,
+              "metricsDelta": {
+                "LayoutDuration": 1.106447,
+                "RecalcStyleDuration": 0.04494,
+                "ScriptDuration": 0.087527,
+                "TaskDuration": 3.089891
+              }
+            },
+            {
+              "callbackIntervalsMs": {
+                "n": 1799,
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 17
+              },
+              "elapsedSampleMs": 30007.27,
+              "rafCallbackHz": 59.95,
+              "cameraChanges": 1548,
+              "layoutRecalculations": 0,
+              "routingRecalculations": 0,
+              "longTasksMs": null,
+              "longTaskCount": 0,
+              "metricsDelta": {
+                "LayoutDuration": 1.0210529999999998,
+                "RecalcStyleDuration": 0.043223000000000004,
+                "ScriptDuration": 0.07969200000000001,
+                "TaskDuration": 3.0448400000000007
+              }
+            },
+            {
+              "callbackIntervalsMs": {
+                "n": 1799,
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 17
+              },
+              "elapsedSampleMs": 30007.1,
+              "rafCallbackHz": 59.95,
+              "cameraChanges": 1548,
+              "layoutRecalculations": 0,
+              "routingRecalculations": 0,
+              "longTasksMs": null,
+              "longTaskCount": 0,
+              "metricsDelta": {
+                "LayoutDuration": 1.0389760000000003,
+                "RecalcStyleDuration": 0.044282,
+                "ScriptDuration": 0.08244499999999999,
+                "TaskDuration": 3.081188
+              }
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "memory": null
+    },
+    "R1-MEDIUM-DEV-series.jsonl": {
+      "records": 219,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "readiness-A": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 16.558,
+            "p95": 18.818,
+            "max": 19.998
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0,
+              "max": 0.1
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 0.4,
+              "p95": 0.5,
+              "max": 0.6
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 0.2,
+              "p95": 0.3,
+              "max": 0.4
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.2,
+              "max": 0.2
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 2.3,
+              "p95": 2.61,
+              "max": 3.3
+            },
+            "index": {
+              "n": 50,
+              "p50": 1.4,
+              "p95": 1.7,
+              "max": 1.9
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 3.1,
+            "p95": 3.51,
+            "max": 4.2
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 12.3,
+            "p95": 13,
+            "max": 13.7
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 0.4,
+            "p95": 2.42,
+            "max": 4.7
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 0.5,
+            "p95": 2.475,
+            "max": 4.8
+          }
+        },
+        "readiness-B": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 33.066,
+            "p95": 41.088,
+            "max": 45.979
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 17.05,
+              "p95": 19,
+              "max": 21.9
+            },
+            "parse": {
+              "n": 50,
+              "p50": 2.5,
+              "p95": 3.52,
+              "max": 4.6
+            },
+            "normalize": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.2,
+              "max": 0.2
+            },
+            "layout": {
+              "n": 50,
+              "p50": 1.5,
+              "p95": 2.4,
+              "max": 2.5
+            },
+            "routing": {
+              "n": 50,
+              "p50": 0.5,
+              "p95": 0.755,
+              "max": 1
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 0.5,
+              "p95": 0.7,
+              "max": 0.8
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 0.2,
+              "p95": 0.3,
+              "max": 0.4
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.2,
+              "max": 0.3
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 2.3,
+              "p95": 3.5,
+              "max": 3.7
+            },
+            "index": {
+              "n": 50,
+              "p50": 1.4,
+              "p95": 1.955,
+              "max": 2.3
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 24.95,
+            "p95": 29.04,
+            "max": 30.1
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 28.8,
+            "p95": 33.765,
+            "max": 34.4
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 0.5,
+            "p95": 4.675,
+            "max": 5.1
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 0.6,
+            "p95": 4.72,
+            "max": 5.2
+          }
+        },
+        "exact-input": {
+          "warmup": 5,
+          "measured": 100,
+          "observedFailures": 0,
+          "ms": {
+            "n": 100,
+            "p50": 9.283,
+            "p95": 12.27,
+            "max": 17.543
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 100,
+            "p50": 0.6,
+            "p95": 2.755,
+            "max": 5.3
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 100,
+            "p50": 0.7,
+            "p95": 2.95,
+            "max": 5.4
+          }
+        }
+      },
+      "controls": [],
+      "memory": {
+        "blankWorkingSet": 349712384,
+        "loadedWorkingSet": 390586368,
+        "blankHeap": 1794100,
+        "loadedHeap": 6653876,
+        "longTasks": 0,
+        "longTaskMs": null
+      }
+    },
+    "R1-MEDIUM-STANDARD-EMU-series.jsonl": {
+      "records": 219,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "readiness-A": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 55.461,
+            "p95": 75.44,
+            "max": 98.307
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.1,
+              "max": 0.2
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 2.5,
+              "p95": 3.7,
+              "max": 14.8
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 1.2,
+              "p95": 1.655,
+              "max": 1.9
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0.35,
+              "p95": 0.7,
+              "max": 0.8
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 12.35,
+              "p95": 21.23,
+              "max": 27.2
+            },
+            "index": {
+              "n": 50,
+              "p50": 7,
+              "p95": 9.455,
+              "max": 13.2
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 16.75,
+            "p95": 26.81,
+            "max": 41.2
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 35.9,
+            "p95": 47.9,
+            "max": 62.4
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 1.9,
+            "p95": 6.055,
+            "max": 9
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 2.3,
+            "p95": 6.31,
+            "max": 9.8
+          }
+        },
+        "readiness-B": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 114.401,
+            "p95": 154.977,
+            "max": 186.464
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 36.5,
+              "p95": 44.255,
+              "max": 53.3
+            },
+            "parse": {
+              "n": 50,
+              "p50": 12.2,
+              "p95": 20.085,
+              "max": 23.3
+            },
+            "normalize": {
+              "n": 50,
+              "p50": 0.4,
+              "p95": 0.655,
+              "max": 0.8
+            },
+            "layout": {
+              "n": 50,
+              "p50": 5.55,
+              "p95": 10.075,
+              "max": 11.9
+            },
+            "routing": {
+              "n": 50,
+              "p50": 2.55,
+              "p95": 5.985,
+              "max": 6.6
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 2.6,
+              "p95": 5.555,
+              "max": 6.5
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 1.1,
+              "p95": 1.755,
+              "max": 2.1
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0.65,
+              "p95": 1.255,
+              "max": 1.4
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 12.4,
+              "p95": 18.355,
+              "max": 30.6
+            },
+            "index": {
+              "n": 50,
+              "p50": 7.3,
+              "p95": 11.295,
+              "max": 16.3
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 75,
+            "p95": 94.84,
+            "max": 125.2
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 94.65,
+            "p95": 117.525,
+            "max": 162.4
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 2,
+            "p95": 6.275,
+            "max": 6.7
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 2.3,
+            "p95": 6.585,
+            "max": 7
+          }
+        },
+        "exact-input": {
+          "warmup": 5,
+          "measured": 100,
+          "observedFailures": 0,
+          "ms": {
+            "n": 100,
+            "p50": 47.944,
+            "p95": 59.134,
+            "max": 66.006
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 100,
+            "p50": 3.5,
+            "p95": 8.61,
+            "max": 12.2
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 100,
+            "p50": 3.8,
+            "p95": 8.915,
+            "max": 12.6
+          }
+        }
+      },
+      "controls": [],
+      "memory": {
+        "blankWorkingSet": 345079808,
+        "loadedWorkingSet": 382152704,
+        "blankHeap": 1805800,
+        "loadedHeap": 6605600,
+        "longTasks": 26,
+        "longTaskMs": {
+          "n": 26,
+          "p50": 57,
+          "p95": null,
+          "max": 101
+        }
+      }
+    },
+    "R1-PORT_HEAVY-DEV-series.jsonl": {
+      "records": 219,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "readiness-A": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 16.637,
+            "p95": 18.478,
+            "max": 18.862
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0,
+              "max": 0.1
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 0.5,
+              "p95": 0.7,
+              "max": 1
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.1,
+              "max": 0.2
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.1,
+              "max": 0.1
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 0.4,
+              "p95": 0.555,
+              "max": 0.8
+            },
+            "index": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.1,
+              "max": 0.2
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 1,
+            "p95": 1.455,
+            "max": 2
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 12.5,
+            "p95": 13.2,
+            "max": 13.6
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 0.2,
+            "p95": 0.4,
+            "max": 1.1
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 0.3,
+            "p95": 0.555,
+            "max": 1.2
+          }
+        },
+        "readiness-B": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 33.235,
+            "p95": 33.917,
+            "max": 34.168
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 13.9,
+              "p95": 14.3,
+              "max": 14.8
+            },
+            "parse": {
+              "n": 50,
+              "p50": 0.3,
+              "p95": 0.3,
+              "max": 0.4
+            },
+            "normalize": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.1,
+              "max": 0.1
+            },
+            "layout": {
+              "n": 50,
+              "p50": 0.2,
+              "p95": 0.2,
+              "max": 0.3
+            },
+            "routing": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.1,
+              "max": 0.1
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 0.5,
+              "p95": 0.6,
+              "max": 0.7
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.2,
+              "max": 0.2
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.1,
+              "max": 0.1
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 0.4,
+              "p95": 0.455,
+              "max": 0.5
+            },
+            "index": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.1,
+              "max": 0.1
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 15.5,
+            "p95": 15.9,
+            "max": 16.3
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 29.3,
+            "p95": 29.855,
+            "max": 30.2
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 0.2,
+            "p95": 0.3,
+            "max": 0.4
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 0.3,
+            "p95": 0.4,
+            "max": 0.5
+          }
+        },
+        "exact-input": {
+          "warmup": 5,
+          "measured": 100,
+          "observedFailures": 0,
+          "ms": {
+            "n": 100,
+            "p50": 1.766,
+            "p95": 2.451,
+            "max": 3.105
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 100,
+            "p50": 0.2,
+            "p95": 0.3,
+            "max": 1
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 100,
+            "p50": 0.2,
+            "p95": 0.4,
+            "max": 1.1
+          }
+        }
+      },
+      "controls": [],
+      "memory": {
+        "blankWorkingSet": 349106176,
+        "loadedWorkingSet": 358809600,
+        "blankHeap": 1794100,
+        "loadedHeap": 2915092,
+        "longTasks": 0,
+        "longTaskMs": null
+      }
+    },
+    "R1-PORT_HEAVY-LIMITED-EMU-series.jsonl": {
+      "records": 219,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "readiness-A": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 25.363,
+            "p95": 34.893,
+            "max": 43.258
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.2,
+              "max": 0.2
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 2.95,
+              "p95": 3.8,
+              "max": 4.3
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 0.4,
+              "p95": 0.6,
+              "max": 1
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.2,
+              "max": 0.3
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 2,
+              "p95": 3.455,
+              "max": 4.9
+            },
+            "index": {
+              "n": 50,
+              "p50": 0.2,
+              "p95": 0.4,
+              "max": 1.2
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 5.6,
+            "p95": 7.61,
+            "max": 10.4
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 11.6,
+            "p95": 15.65,
+            "max": 22.7
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 1.1,
+            "p95": 5.52,
+            "max": 6.9
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 1.25,
+            "p95": 5.865,
+            "max": 7.3
+          }
+        },
+        "readiness-B": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 33.42,
+            "p95": 46.894,
+            "max": 51.756
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 8.25,
+              "p95": 11.72,
+              "max": 13.3
+            },
+            "parse": {
+              "n": 50,
+              "p50": 1.2,
+              "p95": 2.02,
+              "max": 2.9
+            },
+            "normalize": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0.2,
+              "max": 0.2
+            },
+            "layout": {
+              "n": 50,
+              "p50": 0.7,
+              "p95": 1.2,
+              "max": 1.3
+            },
+            "routing": {
+              "n": 50,
+              "p50": 0.3,
+              "p95": 0.555,
+              "max": 0.6
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 2.6,
+              "p95": 4.21,
+              "max": 4.8
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 0.4,
+              "p95": 0.655,
+              "max": 0.7
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.3,
+              "max": 1.2
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 1.9,
+              "p95": 2.955,
+              "max": 3.4
+            },
+            "index": {
+              "n": 50,
+              "p50": 0.2,
+              "p95": 0.3,
+              "max": 0.4
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 16.3,
+            "p95": 20.42,
+            "max": 26.4
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 22.1,
+            "p95": 30.12,
+            "max": 32.1
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 1.1,
+            "p95": 5.54,
+            "max": 7.6
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 1.5,
+            "p95": 5.91,
+            "max": 7.8
+          }
+        },
+        "exact-input": {
+          "warmup": 5,
+          "measured": 100,
+          "observedFailures": 0,
+          "ms": {
+            "n": 100,
+            "p50": 6.101,
+            "p95": 12.4,
+            "max": 16.091
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 100,
+            "p50": 0.8,
+            "p95": 3.34,
+            "max": 5.9
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 100,
+            "p50": 1,
+            "p95": 3.55,
+            "max": 6.1
+          }
+        }
+      },
+      "controls": [],
+      "memory": {
+        "blankWorkingSet": 347746304,
+        "loadedWorkingSet": 370339840,
+        "blankHeap": 1805800,
+        "loadedHeap": 2919956,
+        "longTasks": 0,
+        "longTaskMs": null
+      }
+    },
+    "R1-SMALL-DEV-motion.jsonl": {
+      "records": 4,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "pan-zoom-30s": {
+          "warmup": 0,
+          "measured": 3,
+          "observedFailures": 0,
+          "ms": null,
+          "motion": [
+            {
+              "callbackIntervalsMs": {
+                "n": 1799,
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 16.9
+              },
+              "elapsedSampleMs": 30007.2,
+              "rafCallbackHz": 59.95,
+              "cameraChanges": 1548,
+              "layoutRecalculations": 0,
+              "routingRecalculations": 0,
+              "longTasksMs": null,
+              "longTaskCount": 0,
+              "metricsDelta": {
+                "LayoutDuration": 1.01568,
+                "RecalcStyleDuration": 0.042761,
+                "ScriptDuration": 0.082841,
+                "TaskDuration": 2.593774
+              }
+            },
+            {
+              "callbackIntervalsMs": {
+                "n": 1799,
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 21.1
+              },
+              "elapsedSampleMs": 30007,
+              "rafCallbackHz": 59.95,
+              "cameraChanges": 1548,
+              "layoutRecalculations": 0,
+              "routingRecalculations": 0,
+              "longTasksMs": null,
+              "longTaskCount": 0,
+              "metricsDelta": {
+                "LayoutDuration": 0.9173439999999999,
+                "RecalcStyleDuration": 0.042754,
+                "ScriptDuration": 0.07904100000000001,
+                "TaskDuration": 2.4928470000000003
+              }
+            },
+            {
+              "callbackIntervalsMs": {
+                "n": 1799,
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 17
+              },
+              "elapsedSampleMs": 30007.17,
+              "rafCallbackHz": 59.95,
+              "cameraChanges": 1548,
+              "layoutRecalculations": 0,
+              "routingRecalculations": 0,
+              "longTasksMs": null,
+              "longTaskCount": 0,
+              "metricsDelta": {
+                "LayoutDuration": 0.9621230000000003,
+                "RecalcStyleDuration": 0.040806999999999996,
+                "ScriptDuration": 0.07613199999999998,
+                "TaskDuration": 2.532387
+              }
+            }
+          ]
+        }
+      },
+      "controls": [],
+      "memory": null
+    },
+    "R1-SMALL-DEV-series.jsonl": {
+      "records": 219,
+      "failures": 0,
+      "requests": null,
+      "actions": {
+        "readiness-A": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 16.522,
+            "p95": 18.059,
+            "max": 19.412
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 0,
+              "p95": 0,
+              "max": 0.1
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 0.4,
+              "p95": 0.655,
+              "max": 1.1
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.1,
+              "max": 0.2
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.1,
+              "max": 0.2
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 0.3,
+              "p95": 0.455,
+              "max": 0.6
+            },
+            "index": {
+              "n": 50,
+              "p50": 1.2,
+              "p95": 1.3,
+              "max": 2.1
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 0.85,
+            "p95": 1.2,
+            "max": 1.6
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 12.5,
+            "p95": 13.3,
+            "max": 13.8
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 0.2,
+            "p95": 0.91,
+            "max": 2.3
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 0.3,
+            "p95": 0.955,
+            "max": 2.3
+          }
+        },
+        "readiness-B": {
+          "warmup": 5,
+          "measured": 50,
+          "observedFailures": 0,
+          "ms": {
+            "n": 50,
+            "p50": 33.15,
+            "p95": 35.001,
+            "max": 36.211
+          },
+          "phasesMs": {
+            "receive": {
+              "n": 50,
+              "p50": 17.3,
+              "p95": 18,
+              "max": 18.4
+            },
+            "parse": {
+              "n": 50,
+              "p50": 1.8,
+              "p95": 2.2,
+              "max": 3
+            },
+            "normalize": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.2,
+              "max": 0.2
+            },
+            "layout": {
+              "n": 50,
+              "p50": 1.3,
+              "p95": 1.4,
+              "max": 1.5
+            },
+            "routing": {
+              "n": 50,
+              "p50": 0.3,
+              "p95": 0.4,
+              "max": 0.5
+            },
+            "cameraSetup": {
+              "n": 50,
+              "p50": 0.4,
+              "p95": 0.5,
+              "max": 0.5
+            },
+            "rendererInit": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.1,
+              "max": 0.2
+            },
+            "visibility": {
+              "n": 50,
+              "p50": 0.1,
+              "p95": 0.2,
+              "max": 0.2
+            },
+            "rendererBuild": {
+              "n": 50,
+              "p50": 0.3,
+              "p95": 0.4,
+              "max": 0.4
+            },
+            "index": {
+              "n": 50,
+              "p50": 1.2,
+              "p95": 1.5,
+              "max": 1.7
+            }
+          },
+          "structureMs": {
+            "n": 50,
+            "p50": 21.7,
+            "p95": 22.665,
+            "max": 23
+          },
+          "firstRafCallbackMs": {
+            "n": 50,
+            "p50": 29.4,
+            "p95": 30.555,
+            "max": 31.7
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 50,
+            "p50": 0.2,
+            "p95": 0.3,
+            "max": 0.4
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 50,
+            "p50": 0.2,
+            "p95": 0.4,
+            "max": 0.4
+          }
+        },
+        "exact-input": {
+          "warmup": 5,
+          "measured": 100,
+          "observedFailures": 0,
+          "ms": {
+            "n": 100,
+            "p50": 7.028,
+            "p95": 9.293,
+            "max": 12.395
+          },
+          "pointerUpEventToCaptureMs": {
+            "n": 100,
+            "p50": 0.5,
+            "p95": 2.115,
+            "max": 5.1
+          },
+          "pointerUpEventToAppliedDomMs": {
+            "n": 100,
+            "p50": 0.5,
+            "p95": 2.115,
+            "max": 5.1
+          }
+        }
+      },
+      "controls": [],
+      "memory": {
+        "blankWorkingSet": 346415104,
+        "loadedWorkingSet": 372903936,
+        "blankHeap": 1794428,
+        "loadedHeap": 5931884,
+        "longTasks": 0,
+        "longTaskMs": null
+      }
+    }
+  },
+  "traces": {},
+  "presentedFrames": null,
+  "gpuUtilization": null
+}

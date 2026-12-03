@@ -1,0 +1,6 @@
+SMALL — membership, geometry, original selections, exact lines and payload bytes verified against reviewed SHA
+MEDIUM — membership, geometry, original selections, exact lines and payload bytes verified against reviewed SHA
+PORT_HEAVY — membership, geometry, original selections, exact lines and payload bytes verified against reviewed SHA
+AB — membership, geometry, original selections, exact lines and payload bytes verified against reviewed SHA
+ABC — membership, geometry, original selections, exact lines and payload bytes verified against reviewed SHA
+ABCD — membership, geometry, original selections, exact lines and payload bytes verified against reviewed SHA

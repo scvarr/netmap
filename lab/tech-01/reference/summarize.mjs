@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
-const dir = process.argv[2] ?? 'lab/tech-01/results/LAB-03A';
+const dir = process.argv[2] ?? 'lab/tech-01/results/LAB-03A/REV-01';
 const files = readdirSync(dir).sort();
 const read = file => readFileSync(join(dir, file), 'utf8').replace(/^\uFEFF/, '');
 const rows = file => read(file).split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
@@ -52,7 +52,11 @@ for (const file of files.filter(name => /^(R[01]-|control-browser).*\.jsonl$/.te
       metricsDelta: row.metricsAfter ? Object.fromEntries(['LayoutDuration', 'RecalcStyleDuration',
         'ScriptDuration', 'TaskDuration'].map(key => [key, row.metricsAfter[key] - row.metricsBefore[key]])) : null,
     }));
-    if (valid[0]?.pointer) result.pointerUpToAppliedMs = stat(row => row.pointer?.delivery);
+    const pointer = row => row.pointer ?? row.interaction?.pointer ?? row.exact?.pointer;
+    if (valid[0] && pointer(valid[0])) {
+      result.pointerUpEventToCaptureMs = stat(row => pointer(row)?.eventToCaptureMs);
+      result.pointerUpEventToAppliedDomMs = stat(row => pointer(row)?.eventToAppliedMs);
+    }
     if (valid[0]?.filterMs !== undefined) {
       result.filterMs = stat(row => row.filterMs);
       result.formMs = stat(row => row.formMs);
@@ -82,4 +86,6 @@ for (const file of files.filter(name => name.startsWith('trace-') && name.endsWi
     durationMs: distribution(group.map(event => event.dur / 1000)),
   }]));
 }
-console.log(JSON.stringify({series: summaries, traces, presentedFrames: null, gpuUtilization: null}, null, 2));
+const sceneVersions = [...new Set(files.filter(file => /^R1-.*\.jsonl$/.test(file))
+  .flatMap(file => rows(file).map(row => row.sceneVersion)).filter(Boolean))];
+console.log(JSON.stringify({sceneVersions, series: summaries, traces, presentedFrames: null, gpuUtilization: null}, null, 2));

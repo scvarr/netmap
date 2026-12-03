@@ -1,0 +1,34 @@
+NAME                                     STATUS              CONFIG FILES
+atlas                                    exited(1)           E:\Atlas\docker-compose.yaml
+netmap                                   running(3)          E:\Projects\netmap\compose.yaml
+netmap-ccap-base-proof                   exited(2)           C:\Users\infarh\AppData\Local\Temp\netmap-c-cap-01-03a-baseline\compose.test.yaml
+netmap-ccap0103a                         exited(1)           E:\Projects\netmap\compose.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-ccap0103a.compose.yaml
+netmap-ccap0103b                         exited(1)           E:\Projects\netmap\compose.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-ccap0103b.compose.yaml
+netmap-ccap0104a                         exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-ccap0104b                         exited(1)           E:\Projects\netmap\compose.test.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-ccap0104b.compose.yaml
+netmap-g1-corrective-01                  exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-g1-verify-01                      exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-01a                    exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-01b                    exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-01b-corrective         exited(1)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-01b-corrective-tests   exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-baseline               exited(1)           C:\Users\infarh\AppData\Local\Temp\netmap-l1-optical-baseline\compose.test.yaml
+netmap-l1-optical-browser                exited(1)           E:\Projects\netmap\compose.test.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-l1-optical-browser.compose.yaml
+netmap-l1-optical-s2                     exited(1)           E:\Projects\netmap\compose.test.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-l1-optical-s2.compose.yaml
+netmap-l1-trace-perf-01                  exited(1)           E:\Projects\netmap\compose.test.yaml
+netmap-mod03b1                           exited(1)           E:\Projects\netmap\compose.test.yaml
+netmap-mod03b2c                          exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-mod03c3                           exited(1)           E:\Projects\netmap\compose.test.yaml
+netmap-tech-01                           exited(3)           E:\Projects\netmap\compose.perf.yaml,E:\Projects\netmap\lab\tech-01\compose.lab-01.yaml,E:\Projects\netmap\lab\tech-01\compose.inventory.yaml
+neuroliq                                 exited(1)           E:\Projects\neuroliq\compose.yaml
+postgres                                 exited(1)           E:\Projects\SemiGraph\infra\postgres\docker-compose.yml
+proto-zero                               exited(7)           E:\Projects\proto-zero\proto-zero\docker-compose.white.yml
+servicecatalog                           exited(2)           E:\Projects\ServiceCatalog\compose.yaml
+utopia                                   exited(2)           E:\utopia\docker-compose.yml
+netmap-tech-01-perf-frontend-1 Exited (0) 40 minutes ago com.docker.compose.config-hash=093357f962970dadaa642079eed044bde262876042b84b1df6a45a01833aa565,com.docker.compose.container-number=1,com.docker.compose.depends_on=perf-backend:service_healthy:false,com.docker.compose.image=sha256:4a81723b987845d869b4c5c006c16c4ee7afacc7d455fac9086650b31df87c15,com.docker.compose.oneoff=False,com.docker.compose.project.config_files=E:\Projects\netmap\compose.perf.yaml,E:\Projects\netmap\lab\tech-01\compose.lab-01.yaml,E:\Projects\netmap\lab\tech-01\compose.inventory.yaml,com.docker.compose.project.working_dir=E:\Projects\netmap,com.docker.compose.project=netmap-tech-01,com.docker.compose.replace=perf-frontend-1,com.docker.compose.service=perf-frontend,com.docker.compose.version=2.39.4,desktop.docker.io/ports.scheme=v2,desktop.docker.io/ports/80/tcp=127.0.0.1:15101,maintainer=NGINX Docker Maintainers <docker-maint@nginx.com>
+netmap-tech-01-perf-backend-1 Exited (0) 40 minutes ago com.docker.compose.config-hash=d207147156f672dd779ba251fdc64a04e44a93ff2af8bba4d7702112c5ce541a,com.docker.compose.container-number=1,com.docker.compose.depends_on=perf-db:service_healthy:false,com.docker.compose.image=sha256:81f92e15771a51d3de9ee50163cdd0f451dc2759260682b33c57033198ecfb50,com.docker.compose.oneoff=False,com.docker.compose.project.config_files=E:\Projects\netmap\compose.perf.yaml,E:\Projects\netmap\lab\tech-01\compose.lab-01.yaml,E:\Projects\netmap\lab\tech-01\compose.inventory.yaml,com.docker.compose.project.working_dir=E:\Projects\netmap,com.docker.compose.project=netmap-tech-01,com.docker.compose.replace=perf-backend-1,com.docker.compose.service=perf-backend,com.docker.compose.version=2.39.4,desktop.docker.io/binds/0/Source=E:\Projects\netmap\lab\tech-01,desktop.docker.io/binds/0/SourceKind=hostFile,desktop.docker.io/binds/0/Target=/lab,desktop.docker.io/ports.scheme=v2,desktop.docker.io/ports/8000/tcp=127.0.0.1:18101
+netmap-tech-01-perf-db-1 Exited (0) 40 minutes ago com.docker.compose.config-hash=ce7c9b81558dd021cd8026ec6858982ef1a60458279a1c72ab890e191300477e,com.docker.compose.container-number=1,com.docker.compose.depends_on=,com.docker.compose.image=sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3,com.docker.compose.oneoff=False,com.docker.compose.project.config_files=E:\Projects\netmap\compose.perf.yaml,E:\Projects\netmap\lab\tech-01\compose.lab-01.yaml,com.docker.compose.project.working_dir=E:\Projects\netmap,com.docker.compose.project=netmap-tech-01,com.docker.compose.service=perf-db,com.docker.compose.version=2.39.4,desktop.docker.io/ports.scheme=v2
+92ad39488903 netmap-frontend-1 Up 6 days (healthy)
+4aa91c9b4222 netmap-backend-1 Up 6 days (healthy)
+3ba952234204 netmap-db-1 Up 6 days (healthy)
+{"com.docker.compose.config-hash":"7da6993f74c280d87aeb9e6d3dc04c0643abddb859e573b6058e79a9006818ad","com.docker.compose.project":"netmap-tech-01","com.docker.compose.version":"2.39.4","com.docker.compose.volume":"lab_pgdata"}

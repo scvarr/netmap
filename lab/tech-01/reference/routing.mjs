@@ -6,6 +6,19 @@ const elbow = ([ax, ay], [bx, by]) => {
 };
 const point = p => [p.x, p.y];
 
+function continuationPick(portal) {
+  const exact = type => {
+    const matches = portal.source_refs.filter(ref => ref.ref_type === 'CANONICAL_FACT' && ref.entity_type === type);
+    if (matches.length !== 1) throw Error(`Invalid ${type} provenance on continuation ${portal.id}`);
+    return matches[0];
+  };
+  const cable = exact('Cable');
+  if (cable.entity_id !== portal.cable_ref.entity_id) throw Error(`Conflicting Cable refs on ${portal.id}`);
+  return {type: 'continuation', local: portal.local_connection_point_ref, remote: portal.remote_connection_point_ref,
+    remoteObject: portal.remote_physical_object_ref, cable, connection: exact('Connection'),
+    connectionMember: exact('ConnectionMember')};
+}
+
 export function route(data, {objects, points}) {
   const lines = [], exact = {};
   for (const edge of data.edges) {
@@ -39,8 +52,7 @@ export function route(data, {objects, points}) {
     const x = body.x + body.w + 20 + count % 6 * 13, y = body.y + 10 + Math.floor(count / 6) * 15;
     lines.push(path('continuation', portal.id + ':line', [[local.px, local.py], [x, y]], {face: local.face, min: 1}));
     lines.push({kind: 'portal', id: portal.id, x: x - 5, y: y - 5, w: 10, h: 10, face: local.face, min: 1,
-      pick: {type: 'continuation', local: portal.local_connection_point_ref, remote: portal.remote_connection_point_ref,
-        remoteObject: portal.remote_physical_object_ref}, evidence: portal.source_refs});
+      pick: continuationPick(portal), evidence: portal.source_refs});
   }
   return {lines, exact};
 }

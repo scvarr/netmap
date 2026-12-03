@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepare, visible, zoomFor } from './scene.mjs';
+import { prepare, visible, zoomFor, sceneVersion } from './scene.mjs';
 
-const [results, data] = process.argv.slice(2);
+const [results, data, inputs = results] = process.argv.slice(2);
 mkdirSync(data, {recursive: true});
-const read = file => JSON.parse(readFileSync(join(results, file), 'utf8'));
+mkdirSync(results, {recursive: true});
+const read = file => JSON.parse(readFileSync(join(inputs, file), 'utf8'));
 const write = (file, value) => {
   const bytes = JSON.stringify(value) + '\n';
   writeFileSync(join(data, file), bytes);
@@ -23,16 +24,22 @@ for (const [name, payload] of Object.entries(payloads)) {
   const scene = prepare(payload);
   if (['SMALL', 'MEDIUM', 'PORT_HEAVY'].includes(name)) {
     const node = payload.response.nodes.find(n => n.source_refs.some(r => r.entity_id === scene.members[0]));
+    const object = node.source_refs.find(ref => ref.entity_type === 'PhysicalObject');
     const bp = node.attributes.blueprint_presentation;
     const level = {SMALL: 0, MEDIUM: 1, PORT_HEAVY: 2}[name];
     const front = bp.slots.filter(s => s.connection_point_id && bp.panels.some(p => p.panel_key === s.panel_key && p.face === 'FRONT'));
-    readiness[name] = front.slice(0, 4).map(slot => {
+    const focus = front.slice(0, 4).map(slot => {
       const port = node.attributes.connection_points.find(p => p.connection_point_id === slot.connection_point_id);
       const member = port.members[0].index;
-      return {id: port.cardinality > 1 && level === 2 ? port.connection_point_id + ':' + member : port.connection_point_id,
-        member: port.cardinality > 1 && level < 2 ? null : member};
+      return {id: port.cardinality > 1 ? port.connection_point_id + ':' + member : port.connection_point_id,
+        pick: {type: 'point', ref: node.source_refs.find(ref => ref.entity_id === port.connection_point_id), member}};
     });
-    assert.equal(new Set(readiness[name].map(item => item.id)).size, 4);
+    assert.equal(new Set(focus.map(item => item.id)).size, 4);
+    const singleton = focus.find(target => !target.id.includes(':'));
+    readiness[name] = {focus, arrival: level === 0
+      ? {id: node.id, pick: {type: 'object', ref: object}}
+      : level === 1 ? singleton : focus[0]};
+    assert.ok(readiness[name].arrival);
   }
   const sceneHash = write(name + '-A.json', scene);
   assert.deepEqual(sceneHash, write(name + '-A.json', prepare(JSON.parse(JSON.stringify(payload)))));
@@ -42,7 +49,7 @@ for (const [name, payload] of Object.entries(payloads)) {
     for (const shape of shapes) tally[shape.kind] = (tally[shape.kind] ?? 0) + 1;
     return tally;
   };
-  passport[name] = {fixture: payload.fixture, sourceMap: payload.map, seed: payload.seed, scope: payload.scope,
+  passport[name] = {sceneVersion, fixture: payload.fixture, sourceMap: payload.map, seed: payload.seed, scope: payload.scope,
     members: scene.members, bounds: scene.bounds, routes: payload.response.edges.length, exactCables: Object.keys(scene.exact).length,
     pairs: payload.response.edges.reduce((n, edge) => n + edge.attributes.endpoint_pairs.length, 0),
     payload: write(name + '-B.json', payload), scene: sceneHash,
@@ -50,6 +57,9 @@ for (const [name, payload] of Object.entries(payloads)) {
       [0, 1, 2].map(level => counts(face, face === 'BOTH', level))])),
     camera: {origin: [11, 11], fitMargin: 22, zoom: zoomFor[{SMALL: 0, MEDIUM: 1}[name] ?? 2],
       viewport: [1920, 1080], deviceScaleFactor: 1, lodThresholds: [1.3, 2]}};
+  for (const levels of Object.values(passport[name].visible).filter(levels => levels[1].panel)) {
+    assert.equal(new Set(levels.map(counts => JSON.stringify(counts))).size, 3, `Indistinct LOD in ${name}`);
+  }
 }
 
 const source = payloads.AB.response.nodes.find(n => n.source_refs.some(r => r.entity_id === fixture.maps.AB.members[0]));
@@ -75,7 +85,7 @@ const channel = payloads.SMALL.response.nodes.flatMap(n => {
 })[0];
 assert.ok(channel.members.some(m => m.index === 2));
 const oracle = {
-  dense, p01, board: fixture.board_installation, optic: fixture.optic_point, channel: channel.connection_point_id, readiness,
+  sceneVersion, dense, p01, board: fixture.board_installation, optic: fixture.optic_point, channel: channel.connection_point_id, readiness,
   bundle: {id: bundle.id, candidates, exact: candidates[0]},
   maps: Object.fromEntries(Object.entries(fixture.maps).map(([name, map]) => {
     const [portal] = payloads[name].response.l1_off_map_continuations;
@@ -83,8 +93,15 @@ const oracle = {
     assert.equal(portal.remote_connection_point_ref.entity_id, map.boundary.to);
     assert.equal(portal.remote_physical_object_ref.entity_id, map.remote_object);
     assert.equal(portal.cable_ref.entity_id, map.boundary.cable);
+    const evidence = (kind, id) => {
+      const ref = portal.source_refs.find(r => r.entity_type === kind && r.entity_id === id && r.ref_type === 'CANONICAL_FACT');
+      assert.ok(ref, `${name} ${kind} provenance`);
+      return ref;
+    };
     return [name, {members: map.members, portal: portal.id, local: map.boundary.from,
-      remote: map.boundary.to, remoteObject: map.remote_object, cable: map.boundary.cable}];
+      remote: map.boundary.to, remoteObject: map.remote_object, cable: evidence('Cable', map.boundary.cable),
+      connection: evidence('Connection', map.boundary.connection),
+      connectionMember: evidence('ConnectionMember', map.boundary.member)}];
   })),
   exactTraceSteps: fixture.route.length,
 };

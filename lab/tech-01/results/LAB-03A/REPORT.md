@@ -1,5 +1,7 @@
 # TECH-01 · LAB-03A
 
+Актуальная версия сцены для внешнего ревью — **LAB-03A-REV-01**. Её паспорта, методика и новые замеры приведены в [отчёте REV-01](REV-01/REPORT.md). Ниже сохранён отчёт на проверенном SHA `2b0be965f7f1d2faf7014281e6157c2181068c5c`.
+
 **IMPLEMENTED** в `lab/tech-01`, база `132f28d6fc429e0203fbdda70f9e7966ff967be6`. Контрольный SHA `main` — `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Внешнее ревью должно оценить фактический diff до принятия среза. T-04 и T-05 остаются открытыми.
 
 [Контракт LAB-03A](https://github.com/scvarr/netmap/blob/bd726623ac0c6e2253bd618d5f30e258030a569b/docs/tech-01/03a-reference.md) · [Общий контракт](https://github.com/scvarr/netmap/blob/bd726623ac0c6e2253bd618d5f30e258030a569b/docs/tech-01/03-renderers.md) · [Протокол LAB-00](https://github.com/scvarr/netmap/blob/7134e9db8fd06d5fdd0562169daeb0af15e826a3/docs/tech-01/00-launch.md)

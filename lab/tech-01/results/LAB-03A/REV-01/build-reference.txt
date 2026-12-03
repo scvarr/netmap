@@ -1,0 +1,10 @@
+vite v8.2.1 building client environment for production...
+[2K
+transforming...✓ 9 modules transformed.
+rendering chunks...
+computing gzip size...
+C:/Users/infarh/AppData/Local/Temp/netmap-tech-01-reference-a06b1a21-77ee-4c1e-914a-86fe01c4a6b5/index.html                  1.51 kB │ gzip: 0.63 kB
+C:/Users/infarh/AppData/Local/Temp/netmap-tech-01-reference-a06b1a21-77ee-4c1e-914a-86fe01c4a6b5/assets/index-BK-kdry_.css   1.85 kB │ gzip: 0.85 kB
+C:/Users/infarh/AppData/Local/Temp/netmap-tech-01-reference-a06b1a21-77ee-4c1e-914a-86fe01c4a6b5/assets/index-CPVkLl4o.js   13.71 kB │ gzip: 6.01 kB
+
+✓ built in 38ms
