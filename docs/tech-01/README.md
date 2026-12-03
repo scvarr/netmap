@@ -4,7 +4,7 @@
 
 ## Текущая работа
 
-LAB-03: контракт принят пользователем. LAB-03A CLOSED/ACCEPTED (REV-01), актуальный SVG baseline — [приёмка LAB-03A](03a-accepted.md). LAB-03B CLOSED/ACCEPTED, [итоги и актуальная парная база R1/R2](03b-accepted.md). LAB-03C.1 CLOSED/ACCEPTED, [результаты R3/R4](03c1-accepted.md). [C.2](03c2-final.md): границы ACCEPTED; [уточнённая матрица](03c2-matrix.md) PROPOSED, согласовать перед запуском. Общий [контракт LAB-03](03-renderers.md). Разбиение C.1/C.2 согласовано. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
+LAB-03: контракт принят пользователем. LAB-03A CLOSED/ACCEPTED (REV-01), актуальный SVG baseline — [приёмка LAB-03A](03a-accepted.md). LAB-03B CLOSED/ACCEPTED, [итоги и актуальная парная база R1/R2](03b-accepted.md). LAB-03C.1 CLOSED/ACCEPTED, [результаты R3/R4](03c1-accepted.md). [C.2](03c2-final.md): границы ACCEPTED; [уточнённая матрица](03c2-matrix.md) ACCEPTED, реализация NOT STARTED. Общий [контракт LAB-03](03-renderers.md). Разбиение C.1/C.2 согласовано. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
 
 ## Принятые результаты (история по ссылкам, не обязательный reading list)
 
