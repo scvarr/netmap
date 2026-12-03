@@ -1,0 +1,1453 @@
+{
+  "acceptedPassportsAndOracle": true,
+  "backends": {
+    "R3-DEV": {
+      "backend": "WebGL2",
+      "driver": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "context": {
+        "alpha": true,
+        "antialias": true,
+        "depth": true,
+        "desynchronized": false,
+        "failIfMajorPerformanceCaveat": true,
+        "powerPreference": "default",
+        "premultipliedAlpha": true,
+        "preserveDrawingBuffer": false,
+        "stencil": true,
+        "xrCompatible": false
+      },
+      "pixi": "8.18.1",
+      "renderer": "webgl",
+      "secureContext": true
+    },
+    "R3-STANDARD-EMU": {
+      "backend": "WebGL2",
+      "driver": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "context": {
+        "alpha": true,
+        "antialias": true,
+        "depth": true,
+        "desynchronized": false,
+        "failIfMajorPerformanceCaveat": true,
+        "powerPreference": "default",
+        "premultipliedAlpha": true,
+        "preserveDrawingBuffer": false,
+        "stencil": true,
+        "xrCompatible": false
+      },
+      "pixi": "8.18.1",
+      "renderer": "webgl",
+      "secureContext": true
+    },
+    "R3-LIMITED-EMU": {
+      "availability": "N/A",
+      "error": "Error: page.evaluate: Error: R3: no WebGL2 context without a major performance caveat\n    at Wc (http://127.0.0.1:15101/lab-reference/assets/pixi-DGpN_hgC.js:780:10135)\n    at http://127.0.0.1:15101/lab-reference/assets/index-nY75ZIvT.js:2:15031\n    at async Object.ke [as load] (http://127.0.0.1:15101/lab-reference/assets/index-nY75ZIvT.js:2:15117)\n    at async <anonymous>:316:30"
+    },
+    "R4-DEV": {
+      "backend": "WebGPU",
+      "vendor": "nvidia",
+      "architecture": "blackwell",
+      "adapterDevice": "",
+      "description": "",
+      "isFallbackAdapter": false,
+      "pixi": "8.18.1",
+      "renderer": "webgpu",
+      "secureContext": true
+    },
+    "R4-STANDARD-EMU": {
+      "backend": "WebGPU",
+      "vendor": "nvidia",
+      "architecture": "blackwell",
+      "adapterDevice": "",
+      "description": "",
+      "isFallbackAdapter": false,
+      "pixi": "8.18.1",
+      "renderer": "webgpu",
+      "secureContext": true
+    },
+    "R4-LIMITED-EMU": {
+      "availability": "N/A",
+      "error": "Error: page.evaluate: Error: R4: requestAdapter returned null\n    at Wc (http://127.0.0.1:15101/lab-reference/assets/pixi-DGpN_hgC.js:780:9231)\n    at async http://127.0.0.1:15101/lab-reference/assets/index-nY75ZIvT.js:2:15025\n    at async Object.ke [as load] (http://127.0.0.1:15101/lab-reference/assets/index-nY75ZIvT.js:2:15117)\n    at async <anonymous>:316:30"
+    }
+  },
+  "counts": {
+    "R3-SMALL-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R3-SMALL-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R3-SMALL-DEV-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R3-MEDIUM-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R3-MEDIUM-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R3-MEDIUM-DEV-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R3-PORT_HEAVY-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R3-PORT_HEAVY-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R3-MEDIUM-STANDARD-EMU-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R3-MEDIUM-STANDARD-EMU-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R3-MEDIUM-STANDARD-EMU-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R3-AB-DEV-control.jsonl": {
+      "control-exact": {
+        "warmup": 5,
+        "measured": 100
+      },
+      "membership-portal": {
+        "warmup": 0,
+        "probe": 3
+      },
+      "face-reveal-miss-stale": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "shared-route-cable": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "channel-two": {
+        "warmup": 0,
+        "probe": 1
+      }
+    },
+    "R3-AB-STANDARD-EMU-control.jsonl": {
+      "control-exact": {
+        "warmup": 5,
+        "measured": 100
+      },
+      "membership-portal": {
+        "warmup": 0,
+        "probe": 3
+      },
+      "face-reveal-miss-stale": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "shared-route-cable": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "channel-two": {
+        "warmup": 0,
+        "probe": 1
+      }
+    },
+    "R3-MEDIUM-DEV-controls.jsonl": {
+      "independent-idle": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "independent-motion": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "independent-rebuild": {
+        "warmup": 5,
+        "measured": 50
+      }
+    },
+    "R4-SMALL-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R4-SMALL-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R4-SMALL-DEV-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R4-MEDIUM-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R4-MEDIUM-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R4-MEDIUM-DEV-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R4-PORT_HEAVY-DEV-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R4-PORT_HEAVY-DEV-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R4-MEDIUM-STANDARD-EMU-series.jsonl": {
+      "readiness-A": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "readiness-B": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "exact-input": {
+        "warmup": 5,
+        "measured": 100
+      }
+    },
+    "R4-MEDIUM-STANDARD-EMU-cold.jsonl": {
+      "cold": {
+        "warmup": 0,
+        "cold": 5
+      }
+    },
+    "R4-MEDIUM-STANDARD-EMU-motion.jsonl": {
+      "pan-zoom-30s": {
+        "warmup": 0,
+        "measured": 3
+      }
+    },
+    "R4-AB-DEV-control.jsonl": {
+      "control-exact": {
+        "warmup": 5,
+        "measured": 100
+      },
+      "membership-portal": {
+        "warmup": 0,
+        "probe": 3
+      },
+      "face-reveal-miss-stale": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "shared-route-cable": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "channel-two": {
+        "warmup": 0,
+        "probe": 1
+      }
+    },
+    "R4-AB-STANDARD-EMU-control.jsonl": {
+      "control-exact": {
+        "warmup": 5,
+        "measured": 100
+      },
+      "membership-portal": {
+        "warmup": 0,
+        "probe": 3
+      },
+      "face-reveal-miss-stale": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "shared-route-cable": {
+        "warmup": 0,
+        "probe": 1
+      },
+      "channel-two": {
+        "warmup": 0,
+        "probe": 1
+      }
+    },
+    "R4-MEDIUM-DEV-controls.jsonl": {
+      "independent-idle": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "independent-motion": {
+        "warmup": 5,
+        "measured": 50
+      },
+      "independent-rebuild": {
+        "warmup": 5,
+        "measured": 50
+      }
+    }
+  },
+  "scenes": {
+    "R3-SMALL-DEV": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1
+        },
+        "visibleSha256": "b3e246ebf7ff1840cce0dcd2817cb9ffc5b3a52d3e8568503af14e3f625e1aef"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 768
+        },
+        "bounds": {
+          "x": 16.5,
+          "y": 16.899999618530273,
+          "scale": 0.38822614107883824,
+          "zoom": 1.5
+        },
+        "visibleSha256": "ae2ff4dba9efd5c72508a041fcd5c864afd82faa8e767de1ba7d970b3fb956e7"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 832,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 24.200000000000003,
+          "y": 25.15999908447266,
+          "scale": 0.5693983402489627,
+          "zoom": 2.2
+        },
+        "visibleSha256": "b22e129048f42224c792862926044085a92fd989ac15fa9a0555da510b1aeaca"
+      }
+    ],
+    "R3-MEDIUM-DEV": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "68942b9c20f952e7464f3a890559966d929c1c4d6dd0d8b720f17aac105196d9"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "31891b7273b6ceb18f316872d2ec4df7243ae8eb1c0733f2807d1477e8ad2c35"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "103db13ff72c234d7ec3029b94ef00c267803bb97a70cf428fef3bd1f59d0dd4"
+      }
+    ],
+    "R3-PORT_HEAVY-DEV": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "cb053234eed0bf8d36415352bc04a4b58ec984046338504dd68ce786dcaeddac"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 96
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "0683109359d71cd50bdf8148d079b59fae36b03787d3ae0bc40b186a6a081e5e"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 98,
+          "panel": 2,
+          "anchor": 96
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "73a6745d1c7e6e71c57dda9011413f1da8f663f79fda00e33bb2fd41434ee158"
+      }
+    ],
+    "R3-MEDIUM-STANDARD-EMU": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "68942b9c20f952e7464f3a890559966d929c1c4d6dd0d8b720f17aac105196d9"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "31891b7273b6ceb18f316872d2ec4df7243ae8eb1c0733f2807d1477e8ad2c35"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "103db13ff72c234d7ec3029b94ef00c267803bb97a70cf428fef3bd1f59d0dd4"
+      }
+    ],
+    "R4-SMALL-DEV": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1
+        },
+        "visibleSha256": "b3e246ebf7ff1840cce0dcd2817cb9ffc5b3a52d3e8568503af14e3f625e1aef"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 768
+        },
+        "bounds": {
+          "x": 16.5,
+          "y": 16.899999618530273,
+          "scale": 0.38822614107883824,
+          "zoom": 1.5
+        },
+        "visibleSha256": "ae2ff4dba9efd5c72508a041fcd5c864afd82faa8e767de1ba7d970b3fb956e7"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 832,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 24.200000000000003,
+          "y": 25.15999908447266,
+          "scale": 0.5693983402489627,
+          "zoom": 2.2
+        },
+        "visibleSha256": "b22e129048f42224c792862926044085a92fd989ac15fa9a0555da510b1aeaca"
+      }
+    ],
+    "R4-MEDIUM-DEV": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "68942b9c20f952e7464f3a890559966d929c1c4d6dd0d8b720f17aac105196d9"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "31891b7273b6ceb18f316872d2ec4df7243ae8eb1c0733f2807d1477e8ad2c35"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "103db13ff72c234d7ec3029b94ef00c267803bb97a70cf428fef3bd1f59d0dd4"
+      }
+    ],
+    "R4-PORT_HEAVY-DEV": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2
+        },
+        "bounds": {
+          "x": 4.999999999999999,
+          "y": 4.563636779785155,
+          "scale": 0.6599025974025973,
+          "zoom": 0.9999999999999999
+        },
+        "visibleSha256": "cb053234eed0bf8d36415352bc04a4b58ec984046338504dd68ce786dcaeddac"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 2,
+          "panel": 2,
+          "anchor": 96
+        },
+        "bounds": {
+          "x": 7.499999999999998,
+          "y": 7.245454788208006,
+          "scale": 0.989853896103896,
+          "zoom": 1.4999999999999998
+        },
+        "visibleSha256": "0683109359d71cd50bdf8148d079b59fae36b03787d3ae0bc40b186a6a081e5e"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 1,
+          "body": 2,
+          "text": 98,
+          "panel": 2,
+          "anchor": 96
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 1.4517857142857145,
+          "zoom": 2.2
+        },
+        "visibleSha256": "73a6745d1c7e6e71c57dda9011413f1da8f663f79fda00e33bb2fd41434ee158"
+      }
+    ],
+    "R4-MEDIUM-STANDARD-EMU": [
+      {
+        "level": 0,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64
+        },
+        "bounds": {
+          "x": 7.333333333333333,
+          "y": 7.066666920979817,
+          "scale": 0.17254495159059477,
+          "zoom": 1
+        },
+        "visibleSha256": "68942b9c20f952e7464f3a890559966d929c1c4d6dd0d8b720f17aac105196d9"
+      },
+      {
+        "level": 1,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 64,
+          "panel": 64,
+          "anchor": 1024
+        },
+        "bounds": {
+          "x": 11,
+          "y": 11,
+          "scale": 0.25881742738589214,
+          "zoom": 1.5
+        },
+        "visibleSha256": "31891b7273b6ceb18f316872d2ec4df7243ae8eb1c0733f2807d1477e8ad2c35"
+      },
+      {
+        "level": 2,
+        "counts": {
+          "route": 32,
+          "body": 64,
+          "text": 1088,
+          "panel": 64,
+          "anchor": 1280
+        },
+        "bounds": {
+          "x": 16.133333333333333,
+          "y": 16.50666631062826,
+          "scale": 0.37959889349930853,
+          "zoom": 2.2
+        },
+        "visibleSha256": "103db13ff72c234d7ec3029b94ef00c267803bb97a70cf428fef3bd1f59d0dd4"
+      }
+    ]
+  },
+  "controlPanes": {
+    "R3-DEV": {
+      "x": 0,
+      "y": 52.79999923706055,
+      "width": 1648,
+      "height": 1020,
+      "top": 52.79999923706055,
+      "right": 1648,
+      "bottom": 1072.7999992370605,
+      "left": 0
+    },
+    "R3-STANDARD-EMU": {
+      "x": 0,
+      "y": 92.80000305175781,
+      "width": 752,
+      "height": 675.2000122070312,
+      "top": 92.80000305175781,
+      "right": 752,
+      "bottom": 768.0000152587891,
+      "left": 0
+    },
+    "R4-DEV": {
+      "x": 0,
+      "y": 52.79999923706055,
+      "width": 1648,
+      "height": 1020,
+      "top": 52.79999923706055,
+      "right": 1648,
+      "bottom": 1072.7999992370605,
+      "left": 0
+    },
+    "R4-STANDARD-EMU": {
+      "x": 0,
+      "y": 92.80000305175781,
+      "width": 752,
+      "height": 675.2000122070312,
+      "top": 92.80000305175781,
+      "right": 752,
+      "bottom": 768.0000152587891,
+      "left": 0
+    }
+  },
+  "raster": {
+    "R3/AB-DEV-1920x1080-cable.png": {
+      "svg-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 20672,
+        "withAntialias": 26341,
+        "mismatchPercent": 1.098639455782313
+      },
+      "canvas-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 11349,
+        "withAntialias": 13822,
+        "mismatchPercent": 0.603156887755102
+      }
+    },
+    "R3/AB-DEV-1920x1080-selected-channel.png": {
+      "svg-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 27609,
+        "withAntialias": 36027,
+        "mismatchPercent": 1.4673150510204083
+      },
+      "canvas-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 10713,
+        "withAntialias": 14938,
+        "mismatchPercent": 0.5693558673469388
+      }
+    },
+    "R3/AB-DEV-1920x1080-selected-hidden-overview.png": {
+      "svg-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 357,
+        "withAntialias": 763,
+        "mismatchPercent": 0.018973214285714284
+      },
+      "canvas-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 133,
+        "withAntialias": 148,
+        "mismatchPercent": 0.007068452380952381
+      }
+    },
+    "R3/AB-DEV-1920x1080-selected-port.png": {
+      "svg-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 14990,
+        "withAntialias": 16863,
+        "mismatchPercent": 0.7966624149659864
+      },
+      "canvas-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 4293,
+        "withAntialias": 5387,
+        "mismatchPercent": 0.22815688775510204
+      }
+    },
+    "R3/AB-STANDARD-EMU-1024x768-cable.png": {
+      "svg-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 6825,
+        "withAntialias": 8828,
+        "mismatchPercent": 0.9977603386976048
+      },
+      "canvas-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 3544,
+        "withAntialias": 4679,
+        "mismatchPercent": 0.5181044161676647
+      }
+    },
+    "R3/AB-STANDARD-EMU-1024x768-selected-channel.png": {
+      "svg-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 8975,
+        "withAntialias": 12884,
+        "mismatchPercent": 1.3120731193862276
+      },
+      "canvas-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 3055,
+        "withAntialias": 5284,
+        "mismatchPercent": 0.44661653255988026
+      }
+    },
+    "R3/AB-STANDARD-EMU-1024x768-selected-hidden-overview.png": {
+      "svg-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 297,
+        "withAntialias": 341,
+        "mismatchPercent": 0.04341902133233533
+      },
+      "canvas-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 55,
+        "withAntialias": 61,
+        "mismatchPercent": 0.008040559505988023
+      }
+    },
+    "R3/AB-STANDARD-EMU-1024x768-selected-port.png": {
+      "svg-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 4138,
+        "withAntialias": 4794,
+        "mismatchPercent": 0.6049424588323353
+      },
+      "canvas-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 510,
+        "withAntialias": 694,
+        "mismatchPercent": 0.07455791541916168
+      }
+    },
+    "R3/MEDIUM-DEV-1920x1080-lod-0.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 17223,
+        "withAntialias": 21539,
+        "mismatchPercent": 1.0235895704763083
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 5002,
+        "withAntialias": 6733,
+        "mismatchPercent": 0.2972766086931716
+      }
+    },
+    "R3/MEDIUM-DEV-1920x1080-lod-1.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 22949,
+        "withAntialias": 29689,
+        "mismatchPercent": 1.363894620731626
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 5503,
+        "withAntialias": 8138,
+        "mismatchPercent": 0.3270518148017839
+      }
+    },
+    "R3/MEDIUM-DEV-1920x1080-lod-2.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 42463,
+        "withAntialias": 56591,
+        "mismatchPercent": 2.523641870239533
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 11742,
+        "withAntialias": 14898,
+        "mismatchPercent": 0.6978452497551421
+      }
+    },
+    "R3/PORT_HEAVY-DEV-1920x1080-lod-0.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 5948,
+        "withAntialias": 7624,
+        "mismatchPercent": 0.353498854159733
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 329,
+        "withAntialias": 358,
+        "mismatchPercent": 0.01955297966014663
+      }
+    },
+    "R3/PORT_HEAVY-DEV-1920x1080-lod-1.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 7004,
+        "withAntialias": 10344,
+        "mismatchPercent": 0.41625857002938293
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 368,
+        "withAntialias": 684,
+        "mismatchPercent": 0.02187081007578711
+      }
+    },
+    "R3/PORT_HEAVY-DEV-1920x1080-lod-2.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 25999,
+        "withAntialias": 32142,
+        "mismatchPercent": 1.5451608455445356
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 11347,
+        "withAntialias": 13776,
+        "mismatchPercent": 0.6743697878531423
+      }
+    },
+    "R3/SMALL-DEV-1920x1080-lod-0.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 21603,
+        "withAntialias": 32242,
+        "mismatchPercent": 1.28389975561747
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 7876,
+        "withAntialias": 9614,
+        "mismatchPercent": 0.46808288086113936
+      }
+    },
+    "R3/SMALL-DEV-1920x1080-lod-1.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 19042,
+        "withAntialias": 31934,
+        "mismatchPercent": 1.1316955583237451
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 6242,
+        "withAntialias": 9559,
+        "mismatchPercent": 0.37097172960071506
+      }
+    },
+    "R3/SMALL-DEV-1920x1080-lod-2.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 24903,
+        "withAntialias": 31984,
+        "mismatchPercent": 1.4800238677101263
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 5372,
+        "withAntialias": 7578,
+        "mismatchPercent": 0.31926628186719663
+      }
+    },
+    "R4/AB-DEV-1920x1080-cable.png": {
+      "svg-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 20683,
+        "withAntialias": 26348,
+        "mismatchPercent": 1.0992240646258504
+      },
+      "canvas-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 11351,
+        "withAntialias": 13740,
+        "mismatchPercent": 0.6032631802721088
+      }
+    },
+    "R4/AB-DEV-1920x1080-selected-channel.png": {
+      "svg-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 27620,
+        "withAntialias": 35983,
+        "mismatchPercent": 1.4678996598639455
+      },
+      "canvas-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 10754,
+        "withAntialias": 14909,
+        "mismatchPercent": 0.5715348639455783
+      }
+    },
+    "R4/AB-DEV-1920x1080-selected-hidden-overview.png": {
+      "svg-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 357,
+        "withAntialias": 760,
+        "mismatchPercent": 0.018973214285714284
+      },
+      "canvas-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 133,
+        "withAntialias": 149,
+        "mismatchPercent": 0.007068452380952381
+      }
+    },
+    "R4/AB-DEV-1920x1080-selected-port.png": {
+      "svg-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 15003,
+        "withAntialias": 16880,
+        "mismatchPercent": 0.7973533163265306
+      },
+      "canvas-screens": {
+        "width": 1920,
+        "rows": 980,
+        "firstRow": 100,
+        "mismatches": 4279,
+        "withAntialias": 5375,
+        "mismatchPercent": 0.22741284013605442
+      }
+    },
+    "R4/AB-STANDARD-EMU-1024x768-cable.png": {
+      "svg-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 6823,
+        "withAntialias": 8618,
+        "mismatchPercent": 0.9974679547155688
+      },
+      "canvas-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 3606,
+        "withAntialias": 4670,
+        "mismatchPercent": 0.5271683196107785
+      }
+    },
+    "R4/AB-STANDARD-EMU-1024x768-selected-channel.png": {
+      "svg-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 8957,
+        "withAntialias": 12871,
+        "mismatchPercent": 1.3094416635479043
+      },
+      "canvas-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 3097,
+        "withAntialias": 5306,
+        "mismatchPercent": 0.45275659618263475
+      }
+    },
+    "R4/AB-STANDARD-EMU-1024x768-selected-hidden-overview.png": {
+      "svg-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 297,
+        "withAntialias": 338,
+        "mismatchPercent": 0.04341902133233533
+      },
+      "canvas-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 57,
+        "withAntialias": 64,
+        "mismatchPercent": 0.008332943488023952
+      }
+    },
+    "R4/AB-STANDARD-EMU-1024x768-selected-port.png": {
+      "svg-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 4124,
+        "withAntialias": 4776,
+        "mismatchPercent": 0.6028957709580839
+      },
+      "canvas-screens": {
+        "width": 1024,
+        "rows": 668,
+        "firstRow": 100,
+        "mismatches": 505,
+        "withAntialias": 678,
+        "mismatchPercent": 0.07382695546407185
+      }
+    },
+    "R4/MEDIUM-DEV-1920x1080-lod-0.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 17186,
+        "withAntialias": 21530,
+        "mismatchPercent": 1.0213906031589057
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 4996,
+        "withAntialias": 6722,
+        "mismatchPercent": 0.29692001939845764
+      }
+    },
+    "R4/MEDIUM-DEV-1920x1080-lod-1.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 21223,
+        "withAntialias": 29657,
+        "mismatchPercent": 1.261315766952255
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 7190,
+        "withAntialias": 9819,
+        "mismatchPercent": 0.42731283816551446
+      }
+    },
+    "R4/MEDIUM-DEV-1920x1080-lod-2.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 42543,
+        "withAntialias": 56647,
+        "mismatchPercent": 2.528396394169052
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 11834,
+        "withAntialias": 15008,
+        "mismatchPercent": 0.7033129522740887
+      }
+    },
+    "R4/PORT_HEAVY-DEV-1920x1080-lod-0.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 5948,
+        "withAntialias": 7626,
+        "mismatchPercent": 0.353498854159733
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 330,
+        "withAntialias": 361,
+        "mismatchPercent": 0.019612411209265615
+      }
+    },
+    "R4/PORT_HEAVY-DEV-1920x1080-lod-1.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 7005,
+        "withAntialias": 10368,
+        "mismatchPercent": 0.41631800157850196
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 367,
+        "withAntialias": 654,
+        "mismatchPercent": 0.021811378526668125
+      }
+    },
+    "R4/PORT_HEAVY-DEV-1920x1080-lod-2.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 26010,
+        "withAntialias": 32153,
+        "mismatchPercent": 1.5458145925848445
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 11351,
+        "withAntialias": 13784,
+        "mismatchPercent": 0.6746075140496182
+      }
+    },
+    "R4/SMALL-DEV-1920x1080-lod-0.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 19839,
+        "withAntialias": 30482,
+        "mismatchPercent": 1.1790625029715776
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 7895,
+        "withAntialias": 9620,
+        "mismatchPercent": 0.46921208029440015
+      }
+    },
+    "R4/SMALL-DEV-1920x1080-lod-1.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 18810,
+        "withAntialias": 31707,
+        "mismatchPercent": 1.11790743892814
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 3768,
+        "withAntialias": 7094,
+        "mismatchPercent": 0.22393807708034194
+      }
+    },
+    "R4/SMALL-DEV-1920x1080-lod-2.png": {
+      "svg-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 24919,
+        "withAntialias": 32000,
+        "mismatchPercent": 1.48097477249603
+      },
+      "canvas-screens": {
+        "width": 1648,
+        "rows": 1021,
+        "firstRow": 0,
+        "mismatches": 5380,
+        "withAntialias": 7609,
+        "mismatchPercent": 0.3197417342601485
+      }
+    }
+  }
+}

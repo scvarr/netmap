@@ -1,0 +1,99 @@
+[
+  {
+    "available": true,
+    "attributes": null,
+    "anchorPixels": 9,
+    "workers": 0,
+    "exact": {
+      "expected": {
+        "type": "point",
+        "ref": {
+          "entity_id": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+          "entity_type": "ConnectionPoint",
+          "ref_type": "CANONICAL_FACT"
+        },
+        "member": 1
+      },
+      "actual": {
+        "type": "point",
+        "ref": {
+          "ref_type": "CANONICAL_FACT",
+          "entity_type": "ConnectionPoint",
+          "entity_id": "75e7d03d-ff14-55b6-9c50-0109131149a8"
+        },
+        "member": 1
+      },
+      "graphic": {
+        "target": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+        "aligned": true,
+        "visible": true
+      },
+      "edgePixels": [
+        17,
+        14,
+        14,
+        14
+      ],
+      "wallMs": 6.873199999999997,
+      "verifiedMs": 44.81709999999998,
+      "pointer": {
+        "eventToCaptureMs": 1,
+        "eventToAppliedMs": 1.100000023841858,
+        "eventToSubmissionMs": 1.2000000476837158
+      }
+    }
+  },
+  {
+    "available": true,
+    "attributes": {
+      "alpha": true,
+      "colorSpace": "srgb",
+      "colorType": "unorm8",
+      "desynchronized": false,
+      "toneMapping": {
+        "mode": "standard"
+      },
+      "willReadFrequently": false
+    },
+    "anchorPixels": 9,
+    "workers": 0,
+    "exact": {
+      "expected": {
+        "type": "point",
+        "ref": {
+          "entity_id": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+          "entity_type": "ConnectionPoint",
+          "ref_type": "CANONICAL_FACT"
+        },
+        "member": 1
+      },
+      "actual": {
+        "type": "point",
+        "ref": {
+          "ref_type": "CANONICAL_FACT",
+          "entity_type": "ConnectionPoint",
+          "entity_id": "75e7d03d-ff14-55b6-9c50-0109131149a8"
+        },
+        "member": 1
+      },
+      "graphic": {
+        "target": "75e7d03d-ff14-55b6-9c50-0109131149a8",
+        "aligned": true,
+        "visible": true
+      },
+      "edgePixels": [
+        14,
+        13,
+        14,
+        13
+      ],
+      "wallMs": 6.719499999999925,
+      "verifiedMs": 43.28659999999991,
+      "pointer": {
+        "eventToCaptureMs": 0.6000000238418579,
+        "eventToAppliedMs": 0.7000000476837158,
+        "eventToSubmissionMs": 1.3000000715255737
+      }
+    }
+  }
+]

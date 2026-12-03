@@ -11,7 +11,7 @@ const require = createRequire(new URL('../../../frontend/package.json', import.m
 const { chromium } = require('@playwright/test');
 
 const [name, profile = 'DEV', kind = 'series', results, renderer = 'R1'] = process.argv.slice(2);
-assert.ok(results && ['R1', 'R2'].includes(renderer));
+assert.ok(results && ['R1', 'R2', 'R3', 'R4'].includes(renderer));
 const url = 'http://127.0.0.1:15101/lab-reference/';
 const oracle = JSON.parse(readFileSync(join(results, 'oracle.json'), 'utf8'));
 const passports = JSON.parse(readFileSync(join(results, 'passports.json'), 'utf8'));
@@ -285,6 +285,26 @@ async function memory(browser) {
     await cdp.detach();
   }
 }
+
+async function gpuMemoryPoint(sys) {
+  if (process.platform !== 'win32') return null;
+  const {processInfo} = await sys.send('SystemInfo.getProcessInfo');
+  const pids = processInfo.map(process => process.id).filter(Number.isSafeInteger);
+  if (!pids.length) return null;
+  const command = `$ids = @(${pids.join(',')}); ` +
+    'Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory | ' +
+    "Where-Object { $_.Name -match '^pid_(\\d+)_' -and [int]$Matches[1] -in $ids } | " +
+    'Select-Object Name,DedicatedUsage,SharedUsage | ConvertTo-Json -Compress';
+  try {
+    const raw = execFileSync('powershell.exe', ['-NoProfile', '-Command', command],
+      {encoding: 'utf8', windowsHide: true, timeout: 10000}).trim();
+    return raw ? [JSON.parse(raw)].flat() : null;
+  } catch (error) {
+    emit({action: 'gpu-memory-error', error: String(error)});
+    return null;
+  }
+}
+
 async function runMotion(page, cdp, sys) {
   const pane = await page.locator('#map').boundingBox();
   for (let i = 0; i < 3; i++) {
@@ -339,7 +359,7 @@ async function runMotion(page, cdp, sys) {
   }
 }
 async function screenshot(page, suffix) {
-  const folder = join(results, renderer === 'R1' ? 'svg-screens' : 'canvas-screens');
+  const folder = join(results, ({R1: 'svg', R2: 'canvas', R3: 'webgl', R4: 'webgpu'})[renderer] + '-screens');
   mkdirSync(folder, {recursive: true});
   const path = join(folder, `${name}-${profile}-${width}x${height}-${suffix}.png`);
   if (suffix.startsWith('lod-')) await page.locator('#map').screenshot({path});
@@ -479,22 +499,73 @@ try {
     emit({environment: {chromium: browser.version(), width, height, dpr: 1, gpu,
       cpuThrottle: profile === 'DEV' ? 1 : 4, disableGpu: browserArgs.includes('--disable-gpu'),
       graphicsFlags: browserArgs.filter(arg => /gpu|gl=|angle|raster/i.test(arg))}});
+    const requests = new Set();
+    const blockedOrigins = new Set();
+    let workers = 0;
+    if (kind === 'backend') {
+      page.on('worker', () => workers++);
+      await page.route('**/*', route => {
+        const request = new URL(route.request().url());
+        if (request.origin === new URL(url).origin) {
+          requests.add(request.pathname);
+          return route.continue();
+        }
+        blockedOrigins.add(request.origin);
+        return route.abort();
+      });
+    }
     await page.goto(location);
     assert.equal(await page.locator('#map').evaluate(node => node.localName), renderer === 'R1' ? 'svg' : 'canvas');
-    if (kind === 'control' || kind === 'control-1440') await control(page);
+    if (kind === 'backend') {
+      let phases;
+      const start = performance.now();
+      try {
+        phases = await load(page, name);
+      } catch (error) {
+        if (!String(error).includes(`Error: ${renderer}:`)) throw error;
+        emit({action: 'backend', available: false, error: String(error), requests: [...requests]});
+      }
+      if (phases) {
+        const attributes = await page.evaluate(() => window.lab.contextAttributes());
+        const [id, expected, target] = arrivalTarget();
+        assert.equal(name, 'MEDIUM', 'The backend probe uses the MEDIUM default-LOD anchor');
+        assert.equal(expected.type, 'point');
+        const {x, y} = await coordinates(page, id, target);
+        const clip = {x: Math.floor(x) - 2, y: Math.floor(y) - 2, width: 5, height: 5};
+        const anchorPixels = matchingPixels(decode(await page.screenshot({clip})), [37, 79, 120]);
+        const firstGraphicWallMs = performance.now() - start;
+        assert.ok(anchorPixels > 0);
+        const exact = await pick(page, ...arrivalTarget());
+        assert.equal(workers, 0);
+        emit({action: 'backend', available: true, attributes, phases, firstGraphicWallMs, anchorPixels, exact,
+          requests: [...requests], blockedOrigins: [...blockedOrigins], workers});
+        if (renderer === 'R4' && profile === 'DEV') {
+          // A locally fulfilled document tests Chromium's origin policy without reaching an external host.
+          const insecure = 'http://netmap-lab.invalid/';
+          await page.route(insecure, route => route.fulfill({contentType: 'text/html', body: '<!doctype html><title>Origin probe</title>'}));
+          await page.goto(insecure);
+          const origin = await page.evaluate(() => ({url: location.href, secureContext: isSecureContext, navigatorGpu: Boolean(navigator.gpu)}));
+          assert.deepEqual(origin, {url: insecure, secureContext: false, navigatorGpu: false});
+          emit({action: 'http-origin-policy', ...origin});
+        }
+      }
+    } else if (kind === 'control' || kind === 'control-1440') await control(page);
     else {
       const blank = await metrics(cdp);
       const blankMemory = kind === 'series' ? await memory(browser) : null;
       await load(page, name);
       emit({action: 'graphics-context', attributes: await page.evaluate(() => window.lab.contextAttributes())});
-      if (kind === 'motion') {
+      if (kind === 'motion' || kind === 'motion-repeat') {
         await pick(page, ...arrivalTarget());
         await runMotion(page, cdp, sys);
-        await screenshot(page, 'motion');
+        await screenshot(page, kind);
       } else if (kind === 'controls') {
         await controls(page);
       } else if (kind === 'trace') {
         await trace(page, cdp);
+        if (renderer === 'R3' || renderer === 'R4') {
+          emit({action: 'gpu-memory-point', counters: await gpuMemoryPoint(sys)});
+        }
       } else {
         const loadedMemory = await memory(browser);
         const snapshots = {};

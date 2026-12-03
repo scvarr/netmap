@@ -1,0 +1,12 @@
+✔ an empty socket masks the body without fabricating a canonical selection (0.62ms)
+✔ neighboring members never inherit a label or hit from the gap (0.1044ms)
+✔ selection overlay follows only the exact visible channel (13.4759ms)
+✔ continuations with the same endpoints have separate hit areas and exact source refs (1.8976ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 85.4827

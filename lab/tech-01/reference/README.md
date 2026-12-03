@@ -1,8 +1,14 @@
 # Воспроизведение reference · TECH-01
 
+## GPU-серии LAB-03C.1
+
+Порядок запуска, проверка меток Docker и команды анализа описаны в [отчёте LAB-03C.1](../results/LAB-03C1/REPORT.md). Соберите зависимость стенда командой `npm ci --prefix lab/tech-01/reference` до публикации. Vite и Playwright используются из существующего frontend lockfile. На запущенном стенде выбор `?renderer=R3` включает WebGL2, `?renderer=R4` включает WebGPU. При отказе графического API приложение сообщает причину в поле статуса.
+
 ## Парные серии LAB-03B
 
 Из корня репозитория запустите в PowerShell 7 с активным сеансом Windows и установленным по frontend lockfile Playwright Chromium.
+
+При запуске LAB-03B из ветки с LAB-03C.1 сначала выполните `npm ci --prefix lab/tech-01/reference` для сборки общего стенда.
 
 ```powershell
 $out = 'lab/tech-01/results/LAB-03B-replay'

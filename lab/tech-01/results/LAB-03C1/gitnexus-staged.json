@@ -1,0 +1,1123 @@
+{
+  "summary": {
+    "changed_count": 98,
+    "affected_count": 30,
+    "changed_files": 135,
+    "risk_level": "critical",
+    "documentation_sections": 15
+  },
+  "changed_symbols": [
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:mode",
+      "name": "mode",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:gpuMode",
+      "name": "gpuMode",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:canvasMode",
+      "name": "canvasMode",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/app.mjs:gpuInit",
+      "name": "gpuInit",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/app.mjs:load",
+      "name": "load",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:load.fn@159:17.gpuModule@162:22",
+      "name": "gpuModule",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:load.fn@159:17.adapter@165:14",
+      "name": "adapter",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:load.fn@159:17.phases@165:23",
+      "name": "phases",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/app.mjs:load.stale@168:37",
+      "name": "stale",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/app.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:gpuMemoryPoint",
+      "name": "gpuMemoryPoint",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:screenshot",
+      "name": "screenshot",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:requests",
+      "name": "requests",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:blockedOrigins",
+      "name": "blockedOrigins",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:workers",
+      "name": "workers",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/browser.mjs:fn@505:24",
+      "name": "fn_505_24",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:phases",
+      "name": "phases",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:attributes",
+      "name": "attributes",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:clip",
+      "name": "clip",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:height",
+      "name": "height",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:width",
+      "name": "width",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:x",
+      "name": "x",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/browser.mjs:y",
+      "name": "y",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:anchorPixels",
+      "name": "anchorPixels",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:firstGraphicWallMs",
+      "name": "firstGraphicWallMs",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:exact",
+      "name": "exact",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:insecure",
+      "name": "insecure",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/browser.mjs:origin",
+      "name": "origin",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/browser.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/compare-pixi.mjs:bytes",
+      "name": "bytes",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/compare-pixi.mjs:rows",
+      "name": "rows",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:backends",
+      "name": "backends",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:controlPanes",
+      "name": "controlPanes",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:counts",
+      "name": "counts",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:raster",
+      "name": "raster",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:scenes",
+      "name": "scenes",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/compare-pixi.mjs:verify",
+      "name": "verify",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/compare-pixi.mjs:verify.verifyPick@19:2",
+      "name": "verifyPick",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/compare-pixi.mjs:verify.fn@28:18",
+      "name": "fn_28_18",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:available",
+      "name": "available",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:probe",
+      "name": "probe",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:cell",
+      "name": "cell",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:series",
+      "name": "series",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:levels",
+      "name": "levels",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:reference",
+      "name": "reference",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:records",
+      "name": "records",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/compare-pixi.mjs:pane",
+      "name": "pane",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:bounds",
+      "name": "bounds",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:files",
+      "name": "files",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:candidate",
+      "name": "candidate",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:firstRow",
+      "name": "firstRow",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/compare-pixi.mjs:rows",
+      "name": "rows",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/compare-pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:paint",
+      "name": "paint",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.body",
+      "name": "body",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.panel",
+      "name": "panel",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.board",
+      "name": "board",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.anchor",
+      "name": "anchor",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.optic",
+      "name": "optic",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.socket",
+      "name": "socket",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.route",
+      "name": "route",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.continuation",
+      "name": "continuation",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.portal",
+      "name": "portal",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.cable",
+      "name": "cable",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:paint.selection",
+      "name": "selection",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:dashedLine",
+      "name": "dashedLine",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:dashedLine.remaining@19:2",
+      "name": "remaining",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:dashedLine.dy@21:4",
+      "name": "dy",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:dashedLine.nextY@27:6",
+      "name": "nextY",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:geometry",
+      "name": "geometry",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:font",
+      "name": "font",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:labelTexture",
+      "name": "labelTexture",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:labelTexture.surface@61:2",
+      "name": "surface",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:labelTexture.texture@72:2",
+      "name": "texture",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:labelTexture.left@73:19",
+      "name": "left",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:labelTexture.texture@73:10",
+      "name": "texture",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:labelTexture.top@73:25",
+      "name": "top",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:timeCalls",
+      "name": "timeCalls",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:software",
+      "name": "software",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer",
+      "name": "pixiRenderer",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer.timed@87:2",
+      "name": "timed",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:pixiRenderer.canvas@96:19",
+      "name": "canvas",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:pixiRenderer.height@96:46",
+      "name": "height",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:pixiRenderer.resolution@96:67",
+      "name": "resolution",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:pixiRenderer.width@96:27",
+      "name": "width",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:pixiRenderer.antialias@97:24",
+      "name": "antialias",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:pixiRenderer.backgroundAlpha@97:4",
+      "name": "backgroundAlpha",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:pixiRenderer.eventFeatures@97:41",
+      "name": "eventFeatures",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:pixiRenderer.accessibilityOptions@98:4",
+      "name": "accessibilityOptions",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:pixiRenderer.attributes@100:2",
+      "name": "attributes",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/pixi.mjs:pixiRenderer.selectionScale@144:2",
+      "name": "selectionScale",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer.submit@146:2",
+      "name": "submit",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer.contextAttributes@158:4",
+      "name": "contextAttributes",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Method:lab/tech-01/reference/pixi.mjs:pixiRenderer.render@159:4#1",
+      "name": "render",
+      "type": "Method",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer.render@159:4.fn@162:31",
+      "name": "fn_162_31",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Function:lab/tech-01/reference/pixi.mjs:pixiRenderer.render@159:4.fn@177:26",
+      "name": "fn_177_26",
+      "type": "Function",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Method:lab/tech-01/reference/pixi.mjs:pixiRenderer.camera@183:4#1",
+      "name": "camera",
+      "type": "Method",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Method:lab/tech-01/reference/pixi.mjs:pixiRenderer.selection@191:4#1",
+      "name": "selection",
+      "type": "Method",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Property:lab/tech-01/reference/pixi.mjs:pixiRenderer.submit@196:4",
+      "name": "submit",
+      "type": "Property",
+      "filePath": "lab/tech-01/reference/pixi.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize.mjs:gpuPhases",
+      "name": "gpuPhases",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize.mjs",
+      "change_type": "touched"
+    },
+    {
+      "id": "Const:lab/tech-01/reference/summarize.mjs:sceneVersions",
+      "name": "sceneVersions",
+      "type": "Const",
+      "filePath": "lab/tech-01/reference/summarize.mjs",
+      "change_type": "touched"
+    }
+  ],
+  "affected_processes": [
+    {
+      "id": "proc_919a01803fa0_trace",
+      "name": "Trace → Load",
+      "process_type": "cross_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_816e93407f4f_trace",
+      "name": "Trace → Exact",
+      "process_type": "cross_community",
+      "step_count": 7,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_d09432b4f972_fn_219_23",
+      "name": "Fn_219_23 → SelectionOverlay",
+      "process_type": "intra_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_080fd777f00a_trace",
+      "name": "Trace → Timed",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        },
+        {
+          "symbol": "timed",
+          "step": 6
+        },
+        {
+          "symbol": "pixiRenderer",
+          "step": 4
+        },
+        {
+          "symbol": "timeCalls",
+          "step": 5
+        }
+      ]
+    },
+    {
+      "id": "proc_227ff3751a57_trace",
+      "name": "Trace → Center",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_c6e6dc3adb1d_trace",
+      "name": "Trace → Elbow",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_bf76635367e0_trace",
+      "name": "Trace → Path",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_6d6d8eac3f3e_trace",
+      "name": "Trace → Point",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_b52b6b794a0d_fn_231_30",
+      "name": "Fn_231_30 → Submit",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "submit",
+          "step": 5
+        }
+      ]
+    },
+    {
+      "id": "proc_dab91c4bf57f_trace",
+      "name": "Trace → Measure",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_0284a16b0a3d_fn_162_31",
+      "name": "Fn_162_31 → DashedLine",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "fn_162_31",
+          "step": 1
+        },
+        {
+          "symbol": "geometry",
+          "step": 2
+        },
+        {
+          "symbol": "dashedLine",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_3e4a9e526b6a_fn_219_23",
+      "name": "Fn_219_23 → Exact",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_e72a5465f1d0_fn_219_23",
+      "name": "Fn_219_23 → Reset",
+      "process_type": "intra_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_3239bed2d684_fn_219_23",
+      "name": "Fn_219_23 → Key",
+      "process_type": "cross_community",
+      "step_count": 6,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_75540b306904_fn_219_23",
+      "name": "Fn_219_23 → Timed",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        },
+        {
+          "symbol": "timed",
+          "step": 5
+        },
+        {
+          "symbol": "pixiRenderer",
+          "step": 3
+        },
+        {
+          "symbol": "timeCalls",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_f3578bca48ab_fn_219_23",
+      "name": "Fn_219_23 → Center",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_3b3c46aa78c7_fn_219_23",
+      "name": "Fn_219_23 → Elbow",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_bf72265c6c9a_fn_219_23",
+      "name": "Fn_219_23 → Path",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_a0053cdd7636_fn_219_23",
+      "name": "Fn_219_23 → Point",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_a5edc477d9a2_trace",
+      "name": "Trace → Submit",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        },
+        {
+          "symbol": "submit",
+          "step": 5
+        },
+        {
+          "symbol": "pixiRenderer",
+          "step": 4
+        }
+      ]
+    },
+    {
+      "id": "proc_d2b56fa0af8e_fn_219_23",
+      "name": "Fn_219_23 → Lod",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_cc41675706b4_fn_219_23",
+      "name": "Fn_219_23 → Visible",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_1cc63513389f_fn_219_23",
+      "name": "Fn_219_23 → Measure",
+      "process_type": "cross_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_6ff71dccc326_fn_219_23",
+      "name": "Fn_219_23 → $",
+      "process_type": "intra_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_e4dd7ae88daa_selection",
+      "name": "Selection → DashedLine",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "selection",
+          "step": 1
+        },
+        {
+          "symbol": "geometry",
+          "step": 2
+        },
+        {
+          "symbol": "dashedLine",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_dd1790e77d11_trace",
+      "name": "Trace → Reset",
+      "process_type": "cross_community",
+      "step_count": 5,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_6a84e81c58e8_fn_162_31",
+      "name": "Fn_162_31 → Timed",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "fn_162_31",
+          "step": 1
+        },
+        {
+          "symbol": "timed",
+          "step": 3
+        },
+        {
+          "symbol": "labelTexture",
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "proc_c3a40a1cc20d_fn_219_23",
+      "name": "Fn_219_23 → Submit",
+      "process_type": "intra_community",
+      "step_count": 4,
+      "changed_steps": [
+        {
+          "symbol": "load",
+          "step": 2
+        },
+        {
+          "symbol": "submit",
+          "step": 4
+        },
+        {
+          "symbol": "pixiRenderer",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_873ec4af690c_select",
+      "name": "Select → Submit",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "submit",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "proc_0885baf546a3_fn_71_28",
+      "name": "Fn_71_28 → Submit",
+      "process_type": "intra_community",
+      "step_count": 3,
+      "changed_steps": [
+        {
+          "symbol": "submit",
+          "step": 3
+        }
+      ]
+    }
+  ]
+}

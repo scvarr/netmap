@@ -1,0 +1,91 @@
+NAME                                     STATUS              CONFIG FILES
+atlas                                    exited(1)           E:\Atlas\docker-compose.yaml
+netmap                                   running(3)          E:\Projects\netmap\compose.yaml
+netmap-ccap-base-proof                   exited(2)           C:\Users\infarh\AppData\Local\Temp\netmap-c-cap-01-03a-baseline\compose.test.yaml
+netmap-ccap0103a                         exited(1)           E:\Projects\netmap\compose.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-ccap0103a.compose.yaml
+netmap-ccap0103b                         exited(1)           E:\Projects\netmap\compose.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-ccap0103b.compose.yaml
+netmap-ccap0104a                         exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-ccap0104b                         exited(1)           E:\Projects\netmap\compose.test.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-ccap0104b.compose.yaml
+netmap-g1-corrective-01                  exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-g1-verify-01                      exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-01a                    exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-01b                    exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-01b-corrective         exited(1)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-01b-corrective-tests   exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-l1-optical-baseline               exited(1)           C:\Users\infarh\AppData\Local\Temp\netmap-l1-optical-baseline\compose.test.yaml
+netmap-l1-optical-browser                exited(1)           E:\Projects\netmap\compose.test.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-l1-optical-browser.compose.yaml
+netmap-l1-optical-s2                     exited(1)           E:\Projects\netmap\compose.test.yaml,C:\Users\infarh\AppData\Local\Temp\netmap-l1-optical-s2.compose.yaml
+netmap-l1-trace-perf-01                  exited(1)           E:\Projects\netmap\compose.test.yaml
+netmap-mod03b1                           exited(1)           E:\Projects\netmap\compose.test.yaml
+netmap-mod03b2c                          exited(2)           E:\Projects\netmap\compose.test.yaml
+netmap-mod03c3                           exited(1)           E:\Projects\netmap\compose.test.yaml
+netmap-tech-01                           exited(3)           E:\Projects\netmap\compose.perf.yaml,E:\Projects\netmap\lab\tech-01\compose.lab-01.yaml,E:\Projects\netmap\lab\tech-01\compose.inventory.yaml
+neuroliq                                 exited(1)           E:\Projects\neuroliq\compose.yaml
+postgres                                 exited(1)           E:\Projects\SemiGraph\infra\postgres\docker-compose.yml
+proto-zero                               exited(7)           E:\Projects\proto-zero\proto-zero\docker-compose.white.yml
+servicecatalog                           exited(2)           E:\Projects\ServiceCatalog\compose.yaml
+utopia                                   exited(2)           E:\utopia\docker-compose.yml
+netmap-tech-01-perf-frontend-1 acf4ef53c259 netmap-tech-01
+netmap-tech-01-perf-backend-1 eecb96f36ffc netmap-tech-01
+netmap-tech-01-perf-db-1 fa36cc51ef9f netmap-tech-01
+netmap-g1-corrective-01-test-backend-1 d457d2294b16 netmap-g1-corrective-01
+netmap-g1-corrective-01-test-db-1 67258641a45a netmap-g1-corrective-01
+netmap-g1-verify-01-test-backend-1 57db4c19ef8b netmap-g1-verify-01
+netmap-g1-verify-01-test-db-1 e7efea834cf0 netmap-g1-verify-01
+netmap-frontend-1 92ad39488903 netmap
+netmap-backend-1 4aa91c9b4222 netmap
+netmap-l1-optical-01b-corrective-tests-test-backend-1 882adfb0333e netmap-l1-optical-01b-corrective-tests
+netmap-l1-optical-01b-corrective-tests-test-db-1 691f94071fa1 netmap-l1-optical-01b-corrective-tests
+netmap-l1-optical-01b-corrective-test-db-1 06462f206374 netmap-l1-optical-01b-corrective
+netmap-l1-optical-01b-test-backend-1 44acae319fc2 netmap-l1-optical-01b
+netmap-l1-optical-01b-test-db-1 e969844cacd4 netmap-l1-optical-01b
+netmap-l1-optical-s2-test-db-1 9f13d1b71c8f netmap-l1-optical-s2
+netmap-l1-optical-01a-test-backend-1 7c9d806494c1 netmap-l1-optical-01a
+netmap-l1-optical-baseline-test-db-1 103032a1aebe netmap-l1-optical-baseline
+netmap-l1-optical-browser-test-db-1 1723b8fa4e0f netmap-l1-optical-browser
+netmap-l1-optical-01a-test-db-1 16410f99f294 netmap-l1-optical-01a
+netmap-l1-trace-perf-01-test-db-1 eaf9c3e5749f netmap-l1-trace-perf-01
+netmap-ccap0104b-test-db-1 b463f2925769 netmap-ccap0104b
+netmap-ccap0104a-test-backend-1 9b80c307e78a netmap-ccap0104a
+netmap-ccap0104a-test-db-1 97b6bce34dba netmap-ccap0104a
+netmap-ccap0103b-db-1 074053b5eb13 netmap-ccap0103b
+netmap-ccap-base-proof-test-backend-1 523f21228983 netmap-ccap-base-proof
+netmap-ccap-base-proof-test-db-1 a471815c7719 netmap-ccap-base-proof
+netmap-ccap0103a-db-1 92d114a06534 netmap-ccap0103a
+netmap-mod03c3-test-db-1 c94e5bd18e4d netmap-mod03c3
+netmap-mod03b2c-test-backend-1 a8ea6e1c50f8 netmap-mod03b2c
+netmap-mod03b2c-test-db-1 b0b9ab2672f4 netmap-mod03b2c
+netmap-mod03b1-test-db-1 dab42855afe9 netmap-mod03b1
+netmap-db-1 3ba952234204 netmap
+neuroliq-graph-lab-1 941c638ce0b9 neuroliq
+utopia-atlas-test c5aa0e39b2ae
+utopia-app-1 f63d57e005ca utopia
+utopia-db-1 f5874c02cc84 utopia
+atlas-arcadedb 17510ac7c7cd atlas
+proto-zero-observer-1 de301dace491 proto-zero
+proto-zero-white-1 750ad56c494a proto-zero
+proto-zero-world-1 087333a5ec62 proto-zero
+proto-zero-grafana-1 ee5d15adf145 proto-zero
+proto-zero-prometheus-1 d30e3a630528 proto-zero
+proto-zero-receptor-init-1 f2cbdddc1b48 proto-zero
+proto-zero-lock-white-1 3bfba8acd340 proto-zero
+servicecatalog-web-1 fc9868b47d25 servicecatalog
+servicecatalog-db-1 0109d9237369 servicecatalog
+semigraph-postgres 2c2691d5f832 postgres
+oh-agent-server-5Nj9H1S0tcGx1coYAP8wfb 139961aaed15
+oh-agent-server-2Y8NPJtUTMb1HyDaIgPSir ba245a9afcac
+47bbf78a7fa4659428cee478fa84d8bfe8da6d313582d3e25bc86a7d1e6ec555
+559c7923556039dfeb5796c93726537aac7058545180bbf35712dd86d8c56e14
+netmap-ccap0103a_postgres_data netmap-ccap0103a
+netmap-ccap0103b_postgres_data netmap-ccap0103b
+netmap-tech-01_lab_pgdata netmap-tech-01
+netmap_postgres_data netmap
+postgres_semigraph_pg_data postgres
+proto-zero_grafana-storage proto-zero
+proto-zero_prometheus-data proto-zero
+proto-zero_pz-io proto-zero
+proto-zero_pz-lock proto-zero
+proto-zero_pz-receptor proto-zero
+servicecatalog_postgres_data servicecatalog
+utopia_dbdata utopia
+netmap-tech-01_default netmap-tech-01

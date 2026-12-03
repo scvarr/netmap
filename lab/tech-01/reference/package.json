@@ -1,0 +1,8 @@
+{
+  "name": "netmap-tech-01-reference",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pixi.js": "8.18.1"
+  }
+}

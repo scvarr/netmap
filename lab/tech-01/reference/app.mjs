@@ -5,7 +5,9 @@ import { renderer as canvasRenderer } from './canvas.mjs';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const canvasMode = params.get('renderer') === 'R2';
+const mode = params.get('renderer');
+const gpuMode = ['R3', 'R4'].includes(mode);
+const canvasMode = mode === 'R2' || gpuMode;
 const renderer = canvasMode ? canvasRenderer : svgRenderer;
 let map = $('map');
 if (canvasMode) {
@@ -13,7 +15,7 @@ if (canvasMode) {
   for (const {name, value} of map.attributes) canvas.setAttribute(name, value);
   map.replaceWith(canvas);
   map = canvas;
-  document.title = document.querySelector('h1').textContent = 'TECH-01 · Canvas 2D reference';
+  document.title = document.querySelector('h1').textContent = gpuMode ? `TECH-01 · PixiJS ${mode} reference` : 'TECH-01 · Canvas 2D reference';
 }
 const areas = {SMALL: 0, MEDIUM: 1, PORT_HEAVY: 2, AB: 2, ABC: 2, ABCD: 2};
 /** @satisfies {Record<'ru' | 'en', Record<'area' | 'reveal' | 'reset' | 'filter' | 'table' | 'note' | 'save' | 'ready' | 'hidden', string>>} */ const messages = {
@@ -49,6 +51,7 @@ let face = 'FRONT', temporary = false, revision = 0, committed = 0, layoutCount 
 let camera = {x: 0, y: 0, zoom: 1, scale: 1};
 let baseScale = 1;
 let timing = {};
+let gpuInit;
 const motionSubmission = {count: 0, ms: 0};
 const tasks = [];
 new PerformanceObserver(list => tasks.push(...list.getEntries().map(e => e.toJSON())))
@@ -149,7 +152,23 @@ async function load(name, mode = 'B', source) {
   if (response && !response.ok) throw Error(`Fixture HTTP ${response.status}`);
   const raw = source === undefined ? await response.text() : await source;
   if (ticket !== revision) return {stale: true};
-  timing = {start, receive: performance.now() - start};
+  let gpuDraw;
+  let gpuPhases;
+  if (!gpuMode || draw) timing = {start, receive: performance.now() - start};
+  else {
+    const receive = performance.now() - start;
+    gpuInit ??= (async () => {
+      const beforeImport = performance.now();
+      const {pixiRenderer} = await import('./pixi.mjs');
+      const phases = {gpuModule: performance.now() - beforeImport};
+      const adapter = await pixiRenderer(map, params.get('renderer'), phases,
+        (key, ms) => { timing[key] = (timing[key] ?? 0) + ms; });
+      return {adapter, phases};
+    })();
+    ({adapter: gpuDraw, phases: gpuPhases} = await gpuInit);
+    if (ticket !== revision) return {stale: true};
+    timing = {start, receive, ...gpuPhases};
+  }
   const parsed = typeof raw === 'string' ? phase('parse', () => JSON.parse(raw)) : raw;
   scene = mode === 'A' ? parsed : prepare(parsed, (stage, ms) => { timing[stage] = ms; });
   layoutCount += Number(mode === 'B');
@@ -163,8 +182,11 @@ async function load(name, mode = 'B', source) {
   pointerApplied = undefined;
   select(null, false);
   phase('cameraSetup', reset);
-  draw?.dispose?.();
-  draw = phase('rendererInit', () => renderer(map));
+  if (gpuMode) draw ??= gpuDraw;
+  else {
+    draw?.dispose?.();
+    draw = phase('rendererInit', () => renderer(map));
+  }
   view();
   $('status').value = messages[language].ready;
   committed++;

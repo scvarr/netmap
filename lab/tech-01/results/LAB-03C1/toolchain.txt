@@ -1,0 +1,4 @@
+v24.19.0
+11.17.0
+28.4.0
+Docker Compose version v2.39.4-desktop.1

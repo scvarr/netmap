@@ -18,7 +18,7 @@ const distribution = (values, min = 50) => {
 };
 const delta = stamps => stamps.slice(1).map((value, i) => value - stamps[i]);
 const summaries = {};
-for (const file of files.filter(name => /^(R[012]-|control-browser).*\.jsonl$/.test(name))) {
+for (const file of files.filter(name => /^(R[0-4]-|control-browser).*\.jsonl$/.test(name) && !name.endsWith('-backend.jsonl'))) {
   const records = rows(file);
   const items = Object.groupBy(records.filter(row => row.action), row => row.action);
   const requests = records.flatMap(row => row.requests ?? []);
@@ -79,6 +79,11 @@ for (const file of files.filter(name => /^(R[012]-|control-browser).*\.jsonl$/.t
       result.formMs = stat(row => row.formMs);
       result.areaMs = stat(row => row.areaMs);
       result.extraPrepareLayoutMs = stat(row => row.rebuild?.layout);
+      if (valid[0].rebuild) result.extraRebuildMs = stat(row => row.rebuild?.structureAt - row.rebuild?.start);
+      const gpuPhases = [...new Set(valid.flatMap(row => Object.keys(row.rebuild ?? {}).filter(key => key.startsWith('gpu'))))];
+      if (gpuPhases.length) {
+        result.extraRebuildGpuPhasesMs = Object.fromEntries(gpuPhases.map(key => [key, stat(row => row.rebuild?.[key])]));
+      }
     }
     actions[action] = result;
   }
@@ -103,6 +108,6 @@ for (const file of files.filter(name => name.startsWith('trace-') && name.endsWi
     durationMs: distribution(group.map(event => event.dur / 1000)),
   }]));
 }
-const sceneVersions = [...new Set(files.filter(file => /^R[12]-.*\.jsonl$/.test(file))
+const sceneVersions = [...new Set(files.filter(file => /^R[1-4]-.*\.jsonl$/.test(file))
   .flatMap(file => rows(file).map(row => row.sceneVersion)).filter(Boolean))];
 console.log(JSON.stringify({sceneVersions, series: summaries, traces, presentedFrames: null, gpuUtilization: null}, null, 2));

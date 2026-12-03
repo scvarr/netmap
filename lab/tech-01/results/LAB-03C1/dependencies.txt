@@ -1,0 +1,13 @@
+netmap-tech-01-reference@ E:\Projects\netmap\lab\tech-01\reference
+└─┬ pixi.js@8.18.1
+  ├── @pixi/colord@2.9.6
+  ├── @types/earcut@3.0.0
+  ├── @webgpu/types@0.1.74
+  ├── @xmldom/xmldom@0.8.15
+  ├── earcut@3.2.4
+  ├── eventemitter3@5.0.4
+  ├─┬ gifuct-js@2.1.2
+  │ └── js-binary-schema-parser@2.0.3
+  ├── ismobilejs@1.1.1
+  ├── parse-svg-path@0.1.2
+  └── tiny-lru@11.4.7
