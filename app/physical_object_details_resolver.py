@@ -1,5 +1,6 @@
 import re
 import uuid
+from collections import defaultdict
 
 from sqlalchemy import and_, select
 
@@ -17,15 +18,24 @@ class ConfiguredPhysicalObjectDetailsResolver:
         self.repository = repository
 
     def resolve(self, physical_object_id: uuid.UUID) -> PhysicalObjectDetailsDocument:
-        self.repository.require_physical_objects([physical_object_id])
+        object_scope = self.repository.require_physical_objects([physical_object_id])
         catalog = DeviceCatalog(self.repository.session)
-        all_points = self.repository.get_all_connection_point_records()
-        points = tuple(point for point in all_points if point.physical_object_id == physical_object_id)
+        incident = self.repository.get_physical_connection_member_records(object_ids=object_scope)
+        members_by_point = defaultdict(list)
+        for member in incident:
+            members_by_point[member.point_a_id].append(member)
+            members_by_point[member.point_b_id].append(member)
+        endpoint_ids = set(members_by_point)
+        peer_point_ids = {
+            point_id
+            for member in incident
+            for point_id, object_id in ((member.point_a_id, member.object_a_id), (member.point_b_id, member.object_b_id))
+            if object_id != physical_object_id
+        }
+        read_points = self.repository.get_physical_read_points(object_scope, peer_point_ids=peer_point_ids)
+        points = tuple(point for point in read_points if point.physical_object_id == physical_object_id)
         point_ids = {point.point_id for point in points}
-        members = self.repository.get_physical_connection_member_records()
-        incident = tuple(member for member in members if point_ids & {member.point_a_id, member.point_b_id})
-        point_by_id = {point.point_id: point for point in all_points}
-        endpoint_ids = {endpoint for member in incident for endpoint in (member.point_a_id, member.point_b_id)}
+        point_by_id = {point.point_id: point for point in read_points}
         cables_by_connection = {
             cable.connection_id: cable
             for cable in self.repository.session.scalars(select(Cable).where(Cable.connection_id.in_({member.connection_id for member in incident})))
@@ -45,7 +55,7 @@ class ConfiguredPhysicalObjectDetailsResolver:
         designations = point_member_designations(self.repository.session, endpoint_ids | point_ids)
         details = [
             self._point_details(
-                point, point_aliases.get(point.point_id), incident, point_by_id,
+                point, point_aliases.get(point.point_id), members_by_point[point.point_id], point_by_id,
                 point_aliases, object_aliases, bindings_by_point[point.point_id],
                 interface_aliases, slots.get(point.point_id), cables_by_connection,
                 canonical_aliases.get(point.point_id), built_in, designations,
@@ -55,12 +65,11 @@ class ConfiguredPhysicalObjectDetailsResolver:
         for detail in details:
             detail.panel_context = contexts.get(detail.connection_point_ref.entity_id)
         details.sort(key=lambda value: self._natural_key(value.ordering_key))
-        owners = tuple(owner for owner in self.repository.get_network_interface_physical_owners() if owner.physical_object_id == physical_object_id)
+        owners = self.repository.get_physical_read_owners(object_scope)
         object_alias = object_aliases.get(physical_object_id)
         return PhysicalObjectDetailsDocument(physical_object=PhysicalObjectDetails(source_ref=self._ref("PhysicalObject", physical_object_id), label=self._label(object_alias, "PhysicalObject", physical_object_id), label_source=None if object_alias else "TECHNICAL_FALLBACK", class_=(object_class.value if object_class else None)), blueprint_provenance=provenance, panels=panels, connection_points=details, owned_interface_count=len(owners), gaps=[], warnings=[])
 
-    def _point_details(self, point, alias, incident, point_by_id, point_aliases, object_aliases, bindings, interface_aliases, slot, cables_by_connection, canonical_alias, built_in, designations):
-        point_members = [member for member in incident if point.point_id in (member.point_a_id, member.point_b_id)]
+    def _point_details(self, point, alias, point_members, point_by_id, point_aliases, object_aliases, bindings, interface_aliases, slot, cables_by_connection, canonical_alias, built_in, designations):
         refs = [self._ref("ConnectionPoint", point.point_id)]
         if alias and alias.metadata_id: refs.append(self._ref("EntityMetadata", alias.metadata_id))
         direct_bindings = []

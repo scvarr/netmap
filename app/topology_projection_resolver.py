@@ -16,7 +16,6 @@ from app.models import Cable
 from app.physical_map_presentation import physical_map_presentations
 from app.repository import (
     CanonicalRepository,
-    ConnectionPointRecord,
     L1AdjacencyEdge,
     NetworkInterfacePhysicalOwnerRecord,
     PhysicalConnectionMemberRecord,
@@ -166,33 +165,33 @@ class ConfiguredTopologyProjectionResolver:
         owners_by_object: dict[
             uuid.UUID, list[NetworkInterfacePhysicalOwnerRecord]
         ] = {}
-        for owner in self.repository.get_network_interface_physical_owners():
-            if owner.physical_object_id in selected_object_ids:
-                owners_by_object.setdefault(owner.physical_object_id, []).append(owner)
+        object_scope = explicit_ids or None
+        for owner in self.repository.get_physical_read_owners(object_scope):
+            owners_by_object.setdefault(owner.physical_object_id, []).append(owner)
 
-        all_points = self.repository.get_all_connection_point_records()
-        connection_members = self.repository.get_physical_connection_member_records()
+        local_points = self.repository.get_physical_read_points(object_scope)
+        connection_members = self.repository.get_physical_connection_member_records(object_ids=object_scope)
+        cables = select(Cable)
+        if object_scope is not None:
+            cables = cables.where(Cable.connection_id.in_({member.connection_id for member in connection_members}))
         cables_by_connection = {
             cable.connection_id: cable
-            for cable in self.repository.session.scalars(select(Cable))
+            for cable in self.repository.session.scalars(cables)
         }
         continuations = []
         if request.include_cable_continuations and explicit_ids:
             continuations = self._off_map_continuations(
                 selected_object_ids,
-                all_points,
                 connection_members,
                 cables_by_connection,
             )
 
         points_by_object: dict[uuid.UUID, list] = {}
-        for point in all_points:
-            if point.physical_object_id not in selected_object_ids:
-                continue
+        for point in local_points:
             points_by_object.setdefault(point.physical_object_id, []).append(point)
 
         point_aliases = EndpointNames(self.repository.session).connection_points(
-            [point.point_id for point in all_points if point.physical_object_id in selected_object_ids]
+            [point.point_id for point in local_points]
         )
         designations = point_member_designations(self.repository.session, {
             point.point_id for points in points_by_object.values() for point in points
@@ -283,7 +282,6 @@ class ConfiguredTopologyProjectionResolver:
     def _off_map_continuations(
         self,
         selected_object_ids: set[uuid.UUID],
-        all_points: tuple[ConnectionPointRecord, ...],
         connection_members: tuple[PhysicalConnectionMemberRecord, ...],
         cables_by_connection: dict[uuid.UUID, Cable],
     ) -> list[L1OffMapContinuation]:

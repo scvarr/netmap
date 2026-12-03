@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address, ip_network
 
@@ -1312,8 +1313,37 @@ class CanonicalRepository:
         records = self.get_connection_point_records(list(point_ids))
         return tuple(records[point_id] for point_id in point_ids)
 
+    def get_physical_read_points(
+        self, object_ids: Collection[uuid.UUID] | None, *,
+        peer_point_ids: Collection[uuid.UUID] = (),
+    ) -> tuple[ConnectionPointRecord, ...]:
+        statement = (
+            select(ConnectionPoint, PhysicalObject.id)
+            .outerjoin(PhysicalObject, PhysicalObject.id == ConnectionPoint.physical_object_id)
+            .order_by(ConnectionPoint.id)
+        )
+        if object_ids is not None:
+            scope = ConnectionPoint.physical_object_id.in_(object_ids)
+            if peer_point_ids:
+                scope = or_(scope, ConnectionPoint.id.in_(peer_point_ids))
+            statement = statement.where(scope)
+        records = []
+        for point, owner_id in self.session.execute(statement):
+            if point.cardinality < 1:
+                raise ModelError(
+                    "ConnectionPoint cardinality must be at least 1",
+                    {"point_id": str(point.id), "cardinality": point.cardinality},
+                )
+            if owner_id is None:
+                raise ModelError(
+                    "ConnectionPoint refers to a missing PhysicalObject",
+                    {"point_id": str(point.id)},
+                )
+            records.append(ConnectionPointRecord(point.id, point.physical_object_id, point.cardinality))
+        return tuple(records)
+
     def get_physical_connection_member_records(
-        self,
+        self, *, object_ids: Collection[uuid.UUID] | None = None,
     ) -> tuple[PhysicalConnectionMemberRecord, ...]:
         point_a = aliased(ConnectionPoint)
         point_b = aliased(ConnectionPoint)
@@ -1325,16 +1355,31 @@ class CanonicalRepository:
             .group_by(ConnectionMember.connection_id)
             .subquery()
         )
-        rows = self.session.execute(
-            select(
-                Connection,
-                ConnectionMember,
-                point_a,
-                point_b,
-                member_counts.c.member_count,
+        if object_ids is None:
+            statement = (
+                select(Connection, ConnectionMember, point_a, point_b, member_counts.c.member_count)
+                .join(ConnectionMember, ConnectionMember.connection_id == Connection.id)
+                .join(member_counts, member_counts.c.connection_id == Connection.id)
             )
-            .join(ConnectionMember, ConnectionMember.connection_id == Connection.id)
-            .join(member_counts, member_counts.c.connection_id == Connection.id)
+        else:
+            if not object_ids:
+                return ()
+            local_points = select(ConnectionPoint.id).where(
+                ConnectionPoint.physical_object_id.in_(object_ids)
+            ).cte("local_points")
+            incident = (
+                select(Connection.id).join(local_points, local_points.c.id == Connection.point_a_id)
+                .union(select(Connection.id).join(local_points, local_points.c.id == Connection.point_b_id))
+                .subquery()
+            )
+            statement = (
+                select(Connection, ConnectionMember, point_a, point_b,
+                       func.count(ConnectionMember.id).over(partition_by=Connection.id))
+                .join(incident, incident.c.id == Connection.id)
+                .outerjoin(ConnectionMember, ConnectionMember.connection_id == Connection.id)
+            )
+        rows = self.session.execute(
+            statement
             .join(point_a, point_a.id == Connection.point_a_id)
             .join(point_b, point_b.id == Connection.point_b_id)
             .order_by(Connection.id, ConnectionMember.index, ConnectionMember.id)
@@ -1372,6 +1417,36 @@ class CanonicalRepository:
                     member_index=member.index,
                 )
             )
+        return tuple(records)
+
+    def get_physical_read_owners(
+        self, object_ids: Collection[uuid.UUID] | None,
+    ) -> tuple[NetworkInterfacePhysicalOwnerRecord, ...]:
+        relation = NetworkInterfacePhysicalOwner
+        statement = (
+            select(relation, NetworkInterface.id, PhysicalObject.id)
+            .outerjoin(NetworkInterface, NetworkInterface.id == relation.interface_id)
+            .outerjoin(PhysicalObject, PhysicalObject.id == relation.physical_object_id)
+            .order_by(relation.interface_id, relation.id)
+        )
+        if object_ids is not None:
+            statement = statement.where(relation.physical_object_id.in_(object_ids))
+        records = []
+        seen_interfaces = set()
+        for owner, interface_id, object_id in self.session.execute(statement):
+            if owner.interface_id in seen_interfaces:
+                raise ModelError(
+                    "NetworkInterface has multiple physical owners",
+                    {"interface_id": str(owner.interface_id)},
+                )
+            seen_interfaces.add(owner.interface_id)
+            if interface_id is None or object_id is None:
+                missing = "NetworkInterface" if interface_id is None else "PhysicalObject"
+                raise ModelError(
+                    f"NetworkInterfacePhysicalOwner refers to a missing {missing}",
+                    {"owner_relation_id": str(owner.id)},
+                )
+            records.append(NetworkInterfacePhysicalOwnerRecord(owner.id, interface_id, object_id))
         return tuple(records)
 
     def get_network_interface_physical_owners(

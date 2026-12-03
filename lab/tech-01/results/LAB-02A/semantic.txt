@@ -1,0 +1,6 @@
+SMALL exact JSON: l2, map-focus, missing-details, missing-projection, no-continuations, object-a, projection-focus, unbounded
+SCOPED exact JSON: map-focus, object-a, projection-focus
+PORT_HEAVY exact JSON: map-focus, object-a, projection-focus
+CONTROL exact JSON: details-669b8561-69eb-5bb2-ad89-f70fe0bd8d68, details-8647525f-89f0-5883-8e95-d7cd8ca6d7e0, details-f388cfa2-5445-5ae6-b5fc-444ba095738f, details-fd0f2157-b109-55d9-9eed-a2cfc48331db
+CONTROL exact JSON: AB, ABC, ABCD and 32 ordered trace transitions
+LARGE fixture oracle: 32 details points, 25 exact cable pairs, 16 internal members, FOCUS membership and definition anchors

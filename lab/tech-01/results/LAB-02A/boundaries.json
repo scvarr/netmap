@@ -1,0 +1,8 @@
+{
+  "empty_and_invalid": "passed",
+  "large_global": {
+    "expected_limit": "sending query and params failed: number of parameters must be between 0 and 65535",
+    "sql_prefix": "SELECT entity_metadata.id, entity_metadata.physical_object_id, entity_metadata.network_interface_id, entity_metadata.connection_point_id, entity_metadata.key, e",
+    "elapsed_ms": 4715.289090003353
+  }
+}
