@@ -4,7 +4,7 @@
 
 ## Текущая работа
 
-LAB-03: контракт принят пользователем, реализация не начата. Следующий срез — [LAB-03A](03a-reference.md). Общий [контракт LAB-03](03-renderers.md). После A — отдельное согласование запуска B, затем C, последовательно с external review каждого diff. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
+LAB-03: контракт принят пользователем. LAB-03A IMPLEMENTED, внешний review **CHANGES REQUESTED** на SHA `2b0be965f7f1d2faf7014281e6157c2181068c5c`: [REV-01](03a-review.md). Следующий шаг — ограниченный corrective LAB-03A; B/C не начинать. Общий [контракт LAB-03](03-renderers.md). После A — отдельное согласование запуска B, затем C, последовательно с external review каждого diff. [LAB-00: действующие профили и методика](00-launch.md) — адресно по оглавлению. [DEC-04](../g2-decomposition/04-workbench.md) §2/6 и [целевой контракт проекции в main](https://github.com/scvarr/netmap/blob/main/docs/contracts/06-projection.md) — границы графики. Не повторять весь аудит или DEC.
 
 ## Принятые результаты (история по ссылкам, не обязательный reading list)
 
