@@ -90,6 +90,33 @@ it.each([false, true])('qualifies both selectors from panel context and preserve
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('loads the catalog on demand, ignores a superseded request, and retries on failure', async () => {
+  let finishOld!: (document: typeof inventory) => void;
+  const loadCatalogInventory = vi.fn()
+    .mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(inventory);
+  const source = { loadCatalogInventory };
+  const bar = (scope: string) => <TraceCommandBar catalogInventoryDataSource={source}
+    traceScopeKey={scope} traceArtifact={null} selectedBranchId={null}
+    onSelectedBranchId={() => {}} onTraceArtifact={() => {}} />;
+  const view = render(bar('A'));
+  expect(loadCatalogInventory).not.toHaveBeenCalled();
+  await openTrace();
+  expect(screen.getByRole('status')).toHaveTextContent('Загружаем оборудование');
+  const firstSignal: AbortSignal = loadCatalogInventory.mock.calls[0][0];
+  view.rerender(bar('B'));
+  expect(firstSignal.aborted).toBe(true);
+  await screen.findByRole('alert');
+  await act(async () => finishOld(inventory));
+  expect(screen.queryByRole('option', { name: 'PC3' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+  await within(screen.getByLabelText('Откуда')).findByRole('option', { name: 'PC3' });
+  await userEvent.click(screen.getByRole('button', { name: 'Свернуть' }));
+  await openTrace();
+  expect(loadCatalogInventory).toHaveBeenCalledTimes(3);
+});
+
 it.each(['member', 'group', 'interface'] as const)(
   'drops a late %s response after a topology revision', async mode => {
     const user = userEvent.setup();

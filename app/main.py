@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from sqlalchemy import text
+from sqlalchemy import exists, select, text
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
@@ -25,7 +25,7 @@ from app.interface_resolver import InterfacePhysicalResolver
 from app.l2_resolver import L2ReachabilityResolver
 from app.l2_catalog import L2Catalog, L2ForwardingContextBindingInput
 from app.l3_resolver import SelectedTableRouteDecisionResolver
-from app.models import Cable, MapViewKey
+from app.models import Cable, MapViewKey, PhysicalObject
 from app.l3_reachability_resolver import ConfiguredL3ReachabilityResolver
 from app.location_catalog import LocationCatalog
 from app.next_hop_resolver import SelectedTableNextHopResolver
@@ -215,6 +215,11 @@ async def import_current_workspace(request: Request, session: Session = Depends(
 )
 def get_catalog_inventory(session: Session = Depends(get_session)) -> CatalogInventoryDocument:
     return CatalogInventoryResolver(CanonicalRepository(session)).resolve()
+
+
+@app.get("/v1/catalog/equipment-exists")
+def catalog_equipment_exists(session: Session = Depends(get_session)) -> bool:
+    return bool(session.scalar(select(exists().where(PhysicalObject.id.is_not(None)))))
 
 
 def _saved_map_document(detail) -> dict[str, object]:

@@ -9,6 +9,18 @@ def device(name: str) -> tuple[str, str]:
     document = build_device(client, name)
     return document["device"]["source_ref"]["entity_id"], document["interfaces"][0]["interface_ref"]["entity_id"]
 
+
+def test_equipment_presence_distinguishes_empty_and_populated_catalogs():
+    empty = client.get('/v1/catalog/equipment-exists')
+    assert empty.status_code == 200
+    assert empty.json() is False
+
+    device('SW1')
+
+    populated = client.get('/v1/catalog/equipment-exists')
+    assert populated.status_code == 200
+    assert populated.json() is True
+
 def test_inventory_authoritatively_separates_equipment_from_canonical_cables():
     source_object, source_interface = device('SW1')
     target_object, target_interface = device('FW1')

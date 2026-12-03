@@ -1,0 +1,962 @@
+
+> netmap-frontend@0.1.0 test
+> vitest run src/pages/MapPage.savedMaps.test.tsx src/pages/MapPage.contextMenu.test.tsx
+
+
+ RUN  v4.1.10 C:/Users/infarh/AppData/Local/Temp/netmap-lab02c-base-e878b1e3d2134f1c9aef6bf72a519b7b/frontend
+
+stderr | src/pages/MapPage.savedMaps.test.tsx > MapPage SavedMap scope > keeps a reachable artifact and selected branch across Logical to Physical without another trace request
+An error occurred in the <MapPageContent> component.
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries.
+
+
+ ❯ src/pages/MapPage.savedMaps.test.tsx (67 tests | 3 failed) 2981ms
+     × gives face priority only to a confirmed branch of the current trace 26ms
+     × clears a selected trace branch when changing variant or leaving physical view 18ms
+     × keeps a reachable artifact and selected branch across Logical to Physical without another trace request 38ms
+ ❯ src/pages/MapPage.contextMenu.test.tsx (15 tests | 3 failed) 3782ms
+     × keeps copied Blueprint width session-local and applies it through the existing position write 1034ms
+     × opens a bounded size dialog that validates, cancels, and applies 1078ms
+     × uses the existing same-Blueprint operation 1031ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/MapPage.contextMenu.test.tsx > MapPage UX.7 context menu > keeps copied Blueprint width session-local and applies it through the existing position write
+AssertionError: expected "vi.fn()" to be called with arguments: [ Array(7) ]
+
+Number of calls: 0
+
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"map-page"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Основные элементы карты"[39m
+          [33mclass[39m=[32m"map-page__toolbar topology-mode-switch"[39m
+        [36m>[39m
+          [36m<label>[39m
+            [36m<span>[39m
+              [0mКарты[0m
+              [0m:[0m
+            [36m</span>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"map-toolbar-dropdown"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"listbox"[39m
+                [33maria-label[39m=[32m"Карты"[39m
+                [33mclass[39m=[32m"map-toolbar-dropdown__trigger map-page__select"[39m
+                [33mtype[39m=[32m"button"[39m
+                [33mvalue[39m=[32m"map"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mMap[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                [36m>[39m
+                  [0m⌄[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</label>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0m+ [0m
+            [0mНовая карта[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mУдалить карту[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mЛогическая[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mФизическая[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Поиск объекта"[39m
+          [33mclass[39m=[32m"map-object-search nodrag nopan nowheel"[39m
+          [33mstyle[39m=[32m"left: 16px; top: 16px;"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"map-object-search__handle"[39m
+          [36m>[39m
+            [0mПоиск объекта[0m
+          [36m</h2>[39m
+          [36m<label>[39m
+            [36m<input[39m
+              [33maria-label[39m=[32m"Поиск объекта"[39m
+              [33mplaceholder[39m=[32m"Имя объекта"[39m
+              [33mtype[39m=[32m"search"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+          [36m</label>[39m
+        [36m</section>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"map-page__errors"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mrole[39m=[32m"alert"[39m
+          [36m>[39m
+            [0mНе удалось применить размер на карте.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+        [36m<section[39m
+          [33mclass[39m=[32m"map-page__first-run-assistance"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mСоздайте первое оборудование[0m
+          [36m</h2>[39m
+          [36m<p>[39m
+            [0mНачните с первого объекта сети. Если для него ещё нет необходимых шаблонов, NetMap подскажет следующие шаги.[0m
+          [36m</p>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"primary-action"[39m
+            [33mdata-discover[39m=[32m"true"[39m
+            [33mhref[39m=[32m"/infrastructure/objects/new"[39m
+          [36m>[39m
+            [0mСоздать первое оборудование[0m
+          [36m</a>[39m
+        [36m</section>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33mclass[39m=[32m"trace-command__open"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mТрассировка[0m
+        [36m</button>[39m
+        [36m<section[39m
+          [33mclass[39m=[32m"map-page__canvas"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mdata-testid[39m=[32m"canvas"[39m
+          [36m>[39m
+            [36m<button>[39m
+              [0mobject menu[0m
+            [36m</button>[39m
+            [36m<button>[39m
+              [0mcable menu[0m
+            [36m</button>[39m
+            [36m<button>[39m
+              [0mport menu[0m
+            [36m</button>[39m
+            [36m<button>[39m
+              [0mempty menu[0m
+            [36m</button>[39m
+            [36m<output[39m
+              [33mdata-testid[39m=[32m"trace-faces"[39m
+            [36m>[39m
+              [0mfalse[0m
+            [36m</output>[39m
+            [36m<output[39m
+              [33mdata-testid[39m=[32m"selected-node"[39m
+            [36m>[39m
+              [0mobject-node[0m
+            [36m</output>[39m
+            [36m<output[39m
+              [33mdata-testid[39m=[32m"projected-member"[39m
+            [36m/>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<aside[39m
+          [33maria-label[39m=[32m"Быстрый инспектор"[39m
+          [33mclass[39m=[32m"quick-inspector"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Закрыть инспектор"[39m
+            [33mclass[39m=[32m"quick-inspector__close"[39m
+          [36m>[39m
+            [0m×[0m
+          [36m</button>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"eyebrow"[39m
+          [36m>[39m
+            [0mКОММУТАТОР[0m
+          [36m</span>[39m
+          [36m<h2>[39m
+            [0mObject[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"quick-inspector__facts"[39m
+          [36m>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mПорты[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m1[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mПодключено[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m0[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mСвободно[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m1[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mИнтерфейсы[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m0[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"quick-inspector__primary"[39m
+            [33mdata-discover[39m=[32m"true"[39m
+            [33mhref[39m=[32m"/infrastructure/objects/object"[39m
+          [36m>[39m
+            [0mОткрыть объект[0m
+          [36m</a>[39m
+          [36m<details[39m
+            [33mclass[39m=[32m"quick-inspector__technical"[39m
+          [36m>[39m
+            [36m<summary>[39m
+              [0mТехнические сведения[0m
+            [36m</summary>[39m
+            [36m<dl>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mОбъект[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mobject[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mИдентификатор элемента схемы[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mobject-node[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mТип[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mPHYSICAL_OBJECT[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+            [36m</dl>[39m
+          [36m</details>[39m
+        [36m</aside>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ src/pages/MapPage.contextMenu.test.tsx:106:510
+
+ ❯ runWithExpensiveErrorDiagnosticsDisabled E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/pages/MapPage.contextMenu.test.tsx > MapPage UX.7 context menu > opens a bounded size dialog that validates, cancels, and applies
+AssertionError: expected "vi.fn()" to be called with arguments: [ Array(7) ]
+
+Number of calls: 0
+
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"map-page"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Основные элементы карты"[39m
+          [33mclass[39m=[32m"map-page__toolbar topology-mode-switch"[39m
+        [36m>[39m
+          [36m<label>[39m
+            [36m<span>[39m
+              [0mКарты[0m
+              [0m:[0m
+            [36m</span>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"map-toolbar-dropdown"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"listbox"[39m
+                [33maria-label[39m=[32m"Карты"[39m
+                [33mclass[39m=[32m"map-toolbar-dropdown__trigger map-page__select"[39m
+                [33mtype[39m=[32m"button"[39m
+                [33mvalue[39m=[32m"map"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mMap[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                [36m>[39m
+                  [0m⌄[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</label>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0m+ [0m
+            [0mНовая карта[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mУдалить карту[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mЛогическая[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mФизическая[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Поиск объекта"[39m
+          [33mclass[39m=[32m"map-object-search nodrag nopan nowheel"[39m
+          [33mstyle[39m=[32m"left: 16px; top: 16px;"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"map-object-search__handle"[39m
+          [36m>[39m
+            [0mПоиск объекта[0m
+          [36m</h2>[39m
+          [36m<label>[39m
+            [36m<input[39m
+              [33maria-label[39m=[32m"Поиск объекта"[39m
+              [33mplaceholder[39m=[32m"Имя объекта"[39m
+              [33mtype[39m=[32m"search"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+          [36m</label>[39m
+        [36m</section>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Размер на карте"[39m
+          [33maria-modal[39m=[32m"true"[39m
+          [33mclass[39m=[32m"map-dialog"[39m
+          [33mrole[39m=[32m"dialog"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"map-dialog__surface"[39m
+          [36m>[39m
+            [36m<h2>[39m
+              [0mРазмер на карте[0m
+            [36m</h2>[39m
+            [36m<label>[39m
+              [0mШирина[0m
+              [36m<input[39m
+                [33mmin[39m=[32m"1"[39m
+                [33mstep[39m=[32m"1"[39m
+                [33mtype[39m=[32m"number"[39m
+                [33mvalue[39m=[32m"240"[39m
+              [36m/>[39m
+            [36m</label>[39m
+            [36m<p[39m
+              [33mrole[39m=[32m"alert"[39m
+            [36m>[39m
+              [0mНе удалось применить размер на карте.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"map-dialog__actions"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mОтмена[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mПрименить[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"map-page__errors"[39m
+        [36m/>[39m
+        [36m<section[39m
+          [33mclass[39m=[32m"map-page__first-run-assistance"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mСоздайте первое оборудование[0m
+          [36m</h2>[39m
+          [36m<p>[39m
+            [0mНачните с первого объекта сети. Если для него ещё нет необходимых шаблонов, NetMap подскажет следующие шаги.[0m
+          [36m</p>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"primary-action"[39m
+            [33mdata-discover[39m=[32m"true"[39m
+            [33mhref[39m=[32m"/infrastructure/objects/new"[39m
+          [36m>[39m
+            [0mСоздать первое оборудование[0m
+          [36m</a>[39m
+        [36m</section>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33mclass[39m=[32m"trace-command__open"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mТрассировка[0m
+        [36m</button>[39m
+        [36m<section[39m
+          [33mclass[39m=[32m"map-page__canvas"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mdata-testid[39m=[32m"canvas"[39m
+          [36m>[39m
+            [36m<button>[39m
+              [0mobject menu[0m
+            [36m</button>[39m
+            [36m<button>[39m
+              [0mcable menu[0m
+            [36m</button>[39m
+            [36m<button>[39m
+              [0mport menu[0m
+            [36m</button>[39m
+            [36m<button>[39m
+              [0mempty menu[0m
+            [36m</button>[39m
+            [36m<output[39m
+              [33mdata-testid[39m=[32m"trace-faces"[39m
+            [36m>[39m
+              [0mfalse[0m
+            [36m</output>[39m
+            [36m<output[39m
+              [33mdata-testid[39m=[32m"selected-node"[39m
+            [36m>[39m
+              [0mobject-node[0m
+            [36m</output>[39m
+            [36m<output[39m
+              [33mdata-testid[39m=[32m"projected-member"[39m
+            [36m/>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<aside[39m
+          [33maria-label[39m=[32m"Быстрый инспектор"[39m
+          [33mclass[39m=[32m"quick-inspector"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Закрыть инспектор"[39m
+            [33mclass[39m=[32m"quick-inspector__close"[39m
+          [36m>[39m
+            [0m×[0m
+          [36m</button>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"eyebrow"[39m
+          [36m>[39m
+            [0mКОММУТАТОР[0m
+          [36m</span>[39m
+          [36m<h2>[39m
+            [0mObject[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"quick-inspector__facts"[39m
+          [36m>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mПорты[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m1[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mПодключено[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m0[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mСвободно[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m1[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mИнтерфейсы[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m0[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"quick-inspector__primary"[39m
+            [33mdata-discover[39m=[32m"true"[39m
+            [33mhref[39m=[32m"/infrastructure/objects/object"[39m
+          [36m>[39m
+            [0mОткрыть объект[0m
+          [36m</a>[39m
+          [36m<details[39m
+            [33mclass[39m=[32m"quick-inspector__technical"[39m
+          [36m>[39m
+            [36m<summary>[39m
+              [0mТехнические сведения[0m
+            [36m</summary>[39m
+            [36m<dl>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mОбъект[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mobject[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mИдентификатор элемента схемы[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mobject-node[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mТип[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mPHYSICAL_OBJECT[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+            [36m</dl>[39m
+          [36m</details>[39m
+        [36m</aside>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ src/pages/MapPage.contextMenu.test.tsx:107:1100
+
+ ❯ runWithExpensiveErrorDiagnosticsDisabled E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/pages/MapPage.contextMenu.test.tsx > MapPage UX.7 context menu > uses the existing same-Blueprint operation
+AssertionError: expected "vi.fn()" to be called with arguments: [ Array(7) ]
+
+Number of calls: 0
+
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"map-page"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Основные элементы карты"[39m
+          [33mclass[39m=[32m"map-page__toolbar topology-mode-switch"[39m
+        [36m>[39m
+          [36m<label>[39m
+            [36m<span>[39m
+              [0mКарты[0m
+              [0m:[0m
+            [36m</span>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"map-toolbar-dropdown"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"listbox"[39m
+                [33maria-label[39m=[32m"Карты"[39m
+                [33mclass[39m=[32m"map-toolbar-dropdown__trigger map-page__select"[39m
+                [33mtype[39m=[32m"button"[39m
+                [33mvalue[39m=[32m"map"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mMap[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                [36m>[39m
+                  [0m⌄[0m
+                [36m</span>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</label>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0m+ [0m
+            [0mНовая карта[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mУдалить карту[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mЛогическая[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mФизическая[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Поиск объекта"[39m
+          [33mclass[39m=[32m"map-object-search nodrag nopan nowheel"[39m
+          [33mstyle[39m=[32m"left: 16px; top: 16px;"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"map-object-search__handle"[39m
+          [36m>[39m
+            [0mПоиск объекта[0m
+          [36m</h2>[39m
+          [36m<label>[39m
+            [36m<input[39m
+              [33maria-label[39m=[32m"Поиск объекта"[39m
+              [33mplaceholder[39m=[32m"Имя объекта"[39m
+              [33mtype[39m=[32m"search"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+          [36m</label>[39m
+        [36m</section>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"map-page__errors"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mrole[39m=[32m"alert"[39m
+          [36m>[39m
+            [0mНе удалось применить размер на карте.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+        [36m<section[39m
+          [33mclass[39m=[32m"map-page__first-run-assistance"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mСоздайте первое оборудование[0m
+          [36m</h2>[39m
+          [36m<p>[39m
+            [0mНачните с первого объекта сети. Если для него ещё нет необходимых шаблонов, NetMap подскажет следующие шаги.[0m
+          [36m</p>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"primary-action"[39m
+            [33mdata-discover[39m=[32m"true"[39m
+            [33mhref[39m=[32m"/infrastructure/objects/new"[39m
+          [36m>[39m
+            [0mСоздать первое оборудование[0m
+          [36m</a>[39m
+        [36m</section>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33mclass[39m=[32m"trace-command__open"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mТрассировка[0m
+        [36m</button>[39m
+        [36m<section[39m
+          [33mclass[39m=[32m"map-page__canvas"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mdata-testid[39m=[32m"canvas"[39m
+          [36m>[39m
+            [36m<button>[39m
+              [0mobject menu[0m
+            [36m</button>[39m
+            [36m<button>[39m
+              [0mcable menu[0m
+            [36m</button>[39m
+            [36m<button>[39m
+              [0mport menu[0m
+            [36m</button>[39m
+            [36m<button>[39m
+              [0mempty menu[0m
+            [36m</button>[39m
+            [36m<output[39m
+              [33mdata-testid[39m=[32m"trace-faces"[39m
+            [36m>[39m
+              [0mfalse[0m
+            [36m</output>[39m
+            [36m<output[39m
+              [33mdata-testid[39m=[32m"selected-node"[39m
+            [36m>[39m
+              [0mobject-node[0m
+            [36m</output>[39m
+            [36m<output[39m
+              [33mdata-testid[39m=[32m"projected-member"[39m
+            [36m/>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+        [36m<aside[39m
+          [33maria-label[39m=[32m"Быстрый инспектор"[39m
+          [33mclass[39m=[32m"quick-inspector"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Закрыть инспектор"[39m
+            [33mclass[39m=[32m"quick-inspector__close"[39m
+          [36m>[39m
+            [0m×[0m
+          [36m</button>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"eyebrow"[39m
+          [36m>[39m
+            [0mКОММУТАТОР[0m
+          [36m</span>[39m
+          [36m<h2>[39m
+            [0mObject[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"quick-inspector__facts"[39m
+          [36m>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mПорты[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m1[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mПодключено[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m0[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mСвободно[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m1[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<span>[39m
+                [0mИнтерфейсы[0m
+              [36m</span>[39m
+              [36m<strong>[39m
+                [0m0[0m
+              [36m</strong>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"quick-inspector__primary"[39m
+            [33mdata-discover[39m=[32m"true"[39m
+            [33mhref[39m=[32m"/infrastructure/objects/object"[39m
+          [36m>[39m
+            [0mОткрыть объект[0m
+          [36m</a>[39m
+          [36m<details[39m
+            [33mclass[39m=[32m"quick-inspector__technical"[39m
+          [36m>[39m
+            [36m<summary>[39m
+              [0mТехнические сведения[0m
+            [36m</summary>[39m
+            [36m<dl>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mОбъект[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mobject[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mИдентификатор элемента схемы[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mobject-node[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mТип[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mPHYSICAL_OBJECT[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+            [36m</dl>[39m
+          [36m</details>[39m
+        [36m</aside>[39m
+      [36m</main>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ src/pages/MapPage.contextMenu.test.tsx:108:348
+
+ ❯ runWithExpensiveErrorDiagnosticsDisabled E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/pages/MapPage.savedMaps.test.tsx > MapPage SavedMap scope > gives face priority only to a confirmed branch of the current trace
+TypeError: Cannot read properties of undefined (reading 'map')
+ ❯ physicalTraceOverlayFor src/topology/interfacePhysicalTraceOverlay.ts:36:45
+     34|   if (!artifact || !document || document.layer !== 'L1') return overla…
+     35|
+     36|   const traceEdges = new Map(artifact.edges.map((edge) => [edge.id, ed…
+       |                                             ^
+     37|   const traceNodes = new Map(artifact.nodes.map((node) => [node.id, no…
+     38|   const evidence: PhysicalTraceEvidenceRef[] = [];
+ ❯ src/pages/MapPage.tsx:1634:69
+ ❯ updateMemo E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:8795:19
+ ❯ Object.useMemo E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:26484:18
+ ❯ process.env.NODE_ENV.exports.useMemo E:/Projects/netmap/frontend/node_modules/react/cjs/react.development.js:1251:34
+ ❯ MapPageContent src/pages/MapPage.tsx:1633:24
+ ❯ Object.react_stack_bottom_frame E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:25904:20
+ ❯ renderWithHooks E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:7662:22
+ ❯ updateFunctionComponent E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:10166:19
+ ❯ beginWork E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  src/pages/MapPage.savedMaps.test.tsx > MapPage SavedMap scope > clears a selected trace branch when changing variant or leaving physical view
+TypeError: Cannot read properties of undefined (reading 'find')
+ ❯ physicalTraceOverlayFor src/topology/interfacePhysicalTraceOverlay.ts:40:33
+     38|   const evidence: PhysicalTraceEvidenceRef[] = [];
+     39|   const branch = artifact.verdict === 'REACHABLE' ? artifact.branches.…
+     40|   const cycle = artifact.cycles.find(item => item.cycle_id === selecte…
+       |                                 ^
+     41|   const selected = branch ?? cycle;
+     42|   if (!selected) return overlay;
+ ❯ src/pages/MapPage.tsx:1634:69
+ ❯ updateMemo E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:8795:19
+ ❯ Object.useMemo E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:26484:18
+ ❯ process.env.NODE_ENV.exports.useMemo E:/Projects/netmap/frontend/node_modules/react/cjs/react.development.js:1251:34
+ ❯ MapPageContent src/pages/MapPage.tsx:1633:24
+ ❯ Object.react_stack_bottom_frame E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:25904:20
+ ❯ renderWithHooks E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:7662:22
+ ❯ updateFunctionComponent E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:10166:19
+ ❯ beginWork E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  src/pages/MapPage.savedMaps.test.tsx > MapPage SavedMap scope > keeps a reachable artifact and selected branch across Logical to Physical without another trace request
+TestingLibraryElementError: Unable to find an element by: [data-testid="trace-logical"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ Object.getElementError E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ E:/Projects/netmap/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/pages/MapPage.savedMaps.test.tsx:400:976
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 2 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: Cannot read properties of undefined (reading '0')
+ ❯ Object.onTraceArtifact src/pages/MapPage.tsx:2036:86
+    2034|               }
+    2035|               setTraceArtifact(artifact);
+    2036|               setSelectedTraceBranchId(artifact?.branches[0]?.branch_i…
+       |                                                                                      ^
+    2037|               if ((artifact.verdict === "REACHABLE" || artifact.cycles…
+    2038|                 setTraceViewNotice(t("map.tracePhysical"));
+ ❯ onClick src/pages/MapPage.savedMaps.test.tsx:16:34
+ ❯ executeDispatch E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:19116:9
+ ❯ runWithFiberInDEV E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:874:13
+ ❯ processDispatchQueue E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:19166:19
+ ❯ E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:19767:9
+ ❯ batchedUpdates$1 E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:3255:40
+ ❯ dispatchEventForPluginEventSystem E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:19320:7
+ ❯ dispatchEvent E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:23585:11
+ ❯ dispatchDiscreteEvent E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:23553:11
+
+This error originated in "src/pages/MapPage.savedMaps.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The latest test that might've caused the error is "gives face priority only to a confirmed branch of the current trace". It might mean one of the following:
+- The error was thrown, while Vitest was running this test.
+- If the error occurred after the test had been completed, this was the last documented test before it was thrown.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: Cannot read properties of undefined (reading 'find')
+ ❯ physicalTraceOverlayFor src/topology/interfacePhysicalTraceOverlay.ts:40:33
+     38|   const evidence: PhysicalTraceEvidenceRef[] = [];
+     39|   const branch = artifact.verdict === 'REACHABLE' ? artifact.branches.…
+     40|   const cycle = artifact.cycles.find(item => item.cycle_id === selecte…
+       |                                 ^
+     41|   const selected = branch ?? cycle;
+     42|   if (!selected) return overlay;
+ ❯ src/pages/MapPage.tsx:1634:69
+ ❯ updateMemo E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:8795:19
+ ❯ Object.useMemo E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:26484:18
+ ❯ process.env.NODE_ENV.exports.useMemo E:/Projects/netmap/frontend/node_modules/react/cjs/react.development.js:1251:34
+ ❯ MapPageContent src/pages/MapPage.tsx:1633:24
+ ❯ Object.react_stack_bottom_frame E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:25904:20
+ ❯ renderWithHooks E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:7662:22
+ ❯ updateFunctionComponent E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:10166:19
+ ❯ beginWork E:/Projects/netmap/frontend/node_modules/react-dom/cjs/react-dom-client.development.js:11778:18
+
+This error originated in "src/pages/MapPage.savedMaps.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The latest test that might've caused the error is "keeps a reachable artifact and selected branch across Logical to Physical without another trace request". It might mean one of the following:
+- The error was thrown, while Vitest was running this test.
+- If the error occurred after the test had been completed, this was the last documented test before it was thrown.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  2 failed (2)
+      Tests  6 failed | 76 passed (82)
+     Errors  2 errors
+   Start at  16:14:46
+   Duration  5.26s (transform 721ms, setup 230ms, import 1.44s, tests 6.76s, environment 1.06s)

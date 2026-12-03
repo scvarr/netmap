@@ -52,14 +52,15 @@ async function open() {
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (url.origin !== baseURL || !url.pathname.startsWith('/api/')) return;
-    records.requests.push({ path: url.pathname, method: request.method(),
-      layer: url.pathname.endsWith('/projection') ? request.postDataJSON()?.layer : undefined });
+    const projection = url.pathname.endsWith('/projection') ? request.postDataJSON() : undefined;
+    records.requests.push({ path: url.pathname + url.search, method: request.method(),
+      layer: projection?.layer, scopeSize: projection?.scope?.include_entities?.length });
   });
   page.on('response', (response) => {
     const url = new URL(response.url());
     if (url.origin !== baseURL || !url.pathname.startsWith('/api/')) return;
     const request = response.request();
-    const entry = { path: url.pathname, method: request.method(), status: response.status(), timing: request.timing() };
+    const entry = { path: url.pathname + url.search, method: request.method(), status: response.status(), timing: request.timing() };
     if (url.pathname.endsWith('/projection')) {
       const requestBody = request.postDataJSON();
       entry.layer = requestBody.layer;
@@ -154,6 +155,34 @@ async function screenshot(page, suffix) {
   }).catch((error) => emit({ action: 'screenshot', error: String(error) }));
 }
 
+async function diagnose(page, phase, action) {
+  const cdp = await page.context().newCDPSession(page);
+  const traceEvents = [];
+  const traceNames = new Set(['RunTask', 'FunctionCall', 'EvaluateScript', 'V8.CompileCode', 'Layout',
+    'UpdateLayoutTree', 'PrePaint', 'Paint', 'RasterTask', 'CompositeLayers', 'EventDispatch', 'ParseHTML']);
+  await cdp.send('Profiler.enable');
+  cdp.on('Tracing.dataCollected', ({ value }) => {
+    for (const event of value) {
+      if (traceNames.has(event.name) && event.ph === 'X') {
+        traceEvents.push({ name: event.name, ts: event.ts, dur: event.dur, pid: event.pid, tid: event.tid });
+      }
+    }
+  });
+  await cdp.send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline', transferMode: 'ReportEvents' });
+  await cdp.send('Profiler.start');
+  try {
+    return await action();
+  } finally {
+    const cpu = await cdp.send('Profiler.stop');
+    for (const node of cpu.profile.nodes) node.callFrame.url = diagnosticUrl(node.callFrame.url);
+    const complete = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
+    await cdp.send('Tracing.end');
+    await complete;
+    emit({ action: 'cpu-profile', phase, profileData: cpu.profile, traceEvents });
+    await cdp.detach();
+  }
+}
+
 async function browserMemory() {
   const cdp = await browser.newBrowserCDPSession();
   try {
@@ -193,6 +222,28 @@ try {
         return { readyFromNavigationMs, ...await readPage(page) };
       });
       if (await page.locator(mapNodes).count()) await screenshot(page, 'reload');
+    } else if (scenario === 'ui-cpu') {
+      const table = page.locator('.catalog-table tbody');
+      const uniqueLabel = `LAB-${fixture.seed}-0000`;
+      await run(page, 'table-open-diagnostic', 0, 'diagnostic', () => diagnose(page, 'table-open', async () => {
+        await page.goto('/infrastructure/objects', { waitUntil: 'domcontentloaded' });
+        await table.getByText(uniqueLabel, { exact: true }).waitFor();
+        return { rows: await table.locator('tr').count(), ...await readPage(page) };
+      }));
+      await run(page, 'table-filter-diagnostic', 0, 'diagnostic', () => diagnose(page, 'table-filter', async () => {
+        await page.locator('.catalog-controls input').first().fill(uniqueLabel);
+        await page.waitForFunction(() => document.querySelectorAll('.catalog-table tbody tr').length === 1);
+        if (!(await table.getByText(uniqueLabel, { exact: true }).isVisible())) throw new Error('Wrong filtered object');
+        return readPage(page);
+      }));
+      await run(page, 'form-open-diagnostic', 0, 'diagnostic', () => diagnose(page, 'form-open', async () => {
+        await page.locator('a[href="/infrastructure/objects/new"]').click();
+        await page.locator('.create-blueprint-table tbody button').first().click();
+        const name = page.locator('.blueprint-create-form input').first();
+        await name.fill('LAB-02C draft');
+        if (await name.inputValue() !== 'LAB-02C draft') throw new Error('Form lost draft');
+        return readPage(page);
+      }));
     } else if (scenario === 'ui' || scenario === 'ui-form') {
       const loadCatalog = async () => {
         await page.goto('/infrastructure/objects', { waitUntil: 'domcontentloaded', timeout });
@@ -253,33 +304,14 @@ try {
     } else {
       if (scenario === 'motion' || scenario === 'cpu') emit({ action: 'memory', phase: 'blank', processes: await browserMemory() });
       const boot = await run(page, 'initial-scene', 0, 'setup', async () => {
-        const cdp = scenario === 'cpu' ? await page.context().newCDPSession(page) : null;
-        const traceEvents = [];
-        const traceNames = new Set(['RunTask', 'FunctionCall', 'EvaluateScript', 'V8.CompileCode', 'Layout',
-          'UpdateLayoutTree', 'PrePaint', 'Paint', 'RasterTask', 'CompositeLayers', 'EventDispatch', 'ParseHTML']);
-        if (cdp) {
-          await cdp.send('Profiler.enable');
-          cdp.on('Tracing.dataCollected', ({ value }) => {
-            for (const event of value) {
-              if (traceNames.has(event.name) && event.ph === 'X') {
-                traceEvents.push({ name: event.name, ts: event.ts, dur: event.dur, pid: event.pid, tid: event.tid });
-              }
-            }
-          });
-          await cdp.send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline', transferMode: 'ReportEvents' });
-          await cdp.send('Profiler.start');
-        }
-        await page.goto(map, { waitUntil: 'domcontentloaded', timeout });
-        const readyFromNavigationMs = await ready(page);
-        if (cdp) {
-          const cpu = await cdp.send('Profiler.stop');
-          for (const node of cpu.profile.nodes) node.callFrame.url = diagnosticUrl(node.callFrame.url);
-          const complete = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
-          await cdp.send('Tracing.end');
-          await complete;
-          emit({ action: 'cpu-profile', profileData: cpu.profile, traceEvents });
-          await cdp.detach();
-        }
+        const initialNavigation = async () => {
+          await page.goto(map, { waitUntil: 'domcontentloaded', timeout });
+          return ready(page);
+        };
+        const readyFromNavigationMs = scenario === 'cpu'
+          ? await diagnose(page, 'map-open', initialNavigation)
+          : await initialNavigation();
+        if (scenario === 'client-paths') await page.waitForLoadState('networkidle');
         const result = await readPage(page);
         result.readyFromNavigationMs = readyFromNavigationMs;
         result.onscreenAnchors = await page.evaluate(() => Array.from(document.querySelectorAll('span[data-connection-point-id]')).filter((anchor) => {
@@ -295,7 +327,89 @@ try {
       if (boot === null) throw new Error('Scene failed setup');
       if (scenario === 'motion' || scenario === 'cpu') emit({ action: 'memory', phase: 'loaded', processes: await browserMemory() });
       await screenshot(page, scenario);
-      if (scenario === 'input') {
+      if (scenario === 'presence') {
+        const saved = await page.request.post('/api/v1/maps', { data: { name: 'LAB-02C empty map' } });
+        if (!saved.ok()) throw new Error(`Create empty map: HTTP ${saved.status()}`);
+        const { map_ref: { entity_id: mapId } } = await saved.json();
+        const target = `/map?map=${mapId}&view=physical`;
+        try {
+          for (const phase of ['nonempty', 'empty-response', 'error-response']) {
+            await run(page, 'first-run', 0, phase, async () => {
+              const routePattern = '**/api/v1/catalog/equipment-exists';
+              if (phase !== 'nonempty') {
+                await page.route(routePattern, route => route.fulfill(phase === 'empty-response'
+                  ? { json: false } : { status: 503, json: { detail: 'Lab probe' } }));
+              }
+              try {
+                const [response] = await Promise.all([
+                  page.waitForResponse(item => item.url().endsWith('/equipment-exists')),
+                  page.goto(target, { waitUntil: 'domcontentloaded' }),
+                ]);
+                const value = await response.json();
+                if (phase === 'nonempty' && value !== true) throw new Error('Expected seeded equipment');
+                const cta = page.getByRole('link', { name: 'Создать первое оборудование' });
+                if (phase === 'empty-response') await cta.waitFor();
+                await page.waitForLoadState('networkidle');
+                const shown = await cta.isVisible();
+                if (shown !== (phase === 'empty-response')) throw new Error('Unexpected first-run CTA');
+                await screenshot(page, phase);
+                return { status: response.status(), value, shown, ...await readPage(page) };
+              } finally {
+                await page.unroute(routePattern);
+              }
+            });
+          }
+        } finally {
+          const removed = await page.request.delete(`/api/v1/maps/${mapId}`);
+          if (!removed.ok()) throw new Error(`Remove empty map: HTTP ${removed.status()}`);
+        }
+      } else if (scenario === 'client-paths') {
+        const trace = page.getByRole('button', { name: 'Трассировка', exact: true });
+        for (const phase of ['first', 'reopen']) {
+          await run(page, 'trace-picker', 0, phase, async () => {
+            await trace.click();
+            const source = page.getByLabel('Откуда', { exact: true });
+            await source.locator('option').nth(1).waitFor({ state: 'attached' });
+            const options = await source.locator('option').evaluateAll(items => items.slice(1).map(item => item.value));
+            const outside = options.find(id => !fixture.focus_objects.includes(id));
+            if (scope === 'FOCUS' && !outside) throw new Error('No equipment outside the map');
+            if (outside) await source.selectOption(outside);
+            await page.waitForLoadState('networkidle');
+            const observed = { equipment: options.length, selected: await source.inputValue(), ...await readPage(page) };
+            await screenshot(page, `trace-${phase}`);
+            await page.getByRole('button', { name: 'Свернуть', exact: true }).click();
+            return observed;
+          });
+        }
+        for (const [label, mode] of [['Логическая', 'logical'], ['Физическая', 'physical']]) {
+          await run(page, 'switch-view', 0, mode, async () => {
+            const layer = mode === 'logical' ? 'L2' : 'L1';
+            const [projection] = await Promise.all([
+              page.waitForResponse(response => response.url().endsWith('/projection') &&
+                response.request().postDataJSON().layer === layer &&
+                response.request().postDataJSON().scope?.include_entities?.length === fixture.memberships[scope]),
+              page.getByRole('button', { name: label, exact: true }).click(),
+            ]);
+            if (!projection.ok()) throw new Error(`Projection HTTP ${projection.status()}`);
+            await projection.finished();
+            await page.waitForURL(new RegExp(`view=${mode}`));
+            if (mode === 'physical') await ready(page);
+            await page.waitForLoadState('networkidle');
+            return readPage(page);
+          });
+        }
+        if (scope === 'FOCUS' && fixture.profile === 'SMALL') {
+          await run(page, 'switch-map', 0, 'physical', async () => {
+            await page.locator('.map-toolbar-dropdown button').first().click();
+            await page.getByRole('option', { name: /OVERVIEW/ }).click();
+            await page.waitForURL(url => url.searchParams.get('map') === fixture.maps.OVERVIEW);
+            await page.waitForFunction(count =>
+              document.querySelectorAll('.react-flow__node:has([data-connection-point-id])').length === count,
+              fixture.memberships.OVERVIEW);
+            return readPage(page);
+          });
+        }
+      } else if (scenario === 'input') {
         const exactPort = page.locator(portSelector(fixture.focus_points[0]));
         await repeat(page, 'exact-pointer-target', 100, async () => {
           const box = await exactPort.boundingBox();
@@ -408,14 +522,23 @@ try {
             }
             const evidence = await page.evaluate(() => {
               window.labMotionObserver.disconnect();
+              const pane = document.querySelector('.react-flow__pane').getBoundingClientRect();
+              const intersects = element => {
+                const rect = element.getBoundingClientRect();
+                return rect.right >= pane.left && rect.left <= pane.right &&
+                  rect.bottom >= pane.top && rect.top <= pane.bottom;
+              };
+              const count = selector => Array.from(document.querySelectorAll(selector)).filter(intersects).length;
               return { frames: window.labFrames, cameraChanges: window.labCameraChanges,
-                layoutRecalculations: performance.getEntriesByName('netmap:layout-duration').length - window.labMotionLayoutStart };
+                layoutRecalculations: performance.getEntriesByName('netmap:layout-duration').length - window.labMotionLayoutStart,
+                viewportIntersection: { nodes: count('.react-flow__node:has([data-connection-point-id])'),
+                  anchors: count('span[data-connection-point-id]'), routes: count('path[data-route-segment]') } };
             });
             if (!evidence.cameraChanges) throw new Error('Pan and zoom did not change the camera');
             return { ...evidence, ...await readPage(page) };
           });
         }
-      } else {
+      } else if (scenario !== 'cpu') {
         const first = page.locator(mapNodes).first();
         await run(page, 'select-physical-node', 0, 'probe', async () => {
           await first.click({ position: { x: 10, y: 10 } });

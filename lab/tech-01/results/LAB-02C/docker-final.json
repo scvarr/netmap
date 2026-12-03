@@ -1,0 +1,37 @@
+{
+  "projects": [
+    {
+      "Name": "netmap",
+      "Status": "running(3)",
+      "ConfigFiles": "E:\\Projects\\netmap\\compose.yaml"
+    },
+    {
+      "Name": "netmap-tech-01",
+      "Status": "exited(3)",
+      "ConfigFiles": "E:\\Projects\\netmap\\compose.perf.yaml,E:\\Projects\\netmap\\lab\\tech-01\\compose.lab-01.yaml,E:\\Projects\\netmap\\lab\\tech-01\\compose.inventory.yaml"
+    }
+  ],
+  "lab": [
+    "0ef81ea0106f netmap-tech-01-perf-frontend-1 Exited (0) 1 second ago netmap-tech-01",
+    "6ed72676fc15 netmap-tech-01-perf-backend-1 Exited (0) Less than a second ago netmap-tech-01",
+    "fa36cc51ef9f netmap-tech-01-perf-db-1 Exited (0) Less than a second ago netmap-tech-01"
+  ],
+  "user": [
+    "92ad39488903 netmap-frontend-1 Up 6 days (healthy)",
+    "4aa91c9b4222 netmap-backend-1 Up 6 days (healthy)",
+    "3ba952234204 netmap-db-1 Up 6 days (healthy)"
+  ],
+  "volumes": [
+    "netmap-tech-01_lab_pgdata local"
+  ],
+  "databaseMount": {
+    "Type": "volume",
+    "Name": "netmap-tech-01_lab_pgdata",
+    "Source": "/var/lib/docker/volumes/netmap-tech-01_lab_pgdata/_data",
+    "Destination": "/var/lib/postgresql/data",
+    "Driver": "local",
+    "Mode": "rw",
+    "RW": true,
+    "Propagation": ""
+  }
+}

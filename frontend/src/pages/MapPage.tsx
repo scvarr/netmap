@@ -258,8 +258,7 @@ function MapPageContent({
   const addIntent = mapId ? params.get("add") : null;
   const viewMode = view(params.get("view"));
   const [maps, setMaps] = useState<SavedMapSummary[] | null>(null);
-  const [catalogInventory, setCatalogInventory] =
-    useState<CatalogInventoryDocument | null>(null);
+  const [emptyCatalogMapId, setEmptyCatalogMapId] = useState<string | null>(null);
   const [map, setMap] = useState<SavedMap | null>(null);
   const [faceBusy, setFaceBusy] = useState(false);
   const [locations, setLocations] = useState<LocationDocument[] | null>(null);
@@ -270,8 +269,6 @@ function MapPageContent({
   const [sceneDocument, setSceneDocument] = useState<LoadedSceneDocument | null>(
     null,
   );
-  const [logicalDocument, setLogicalDocument] =
-    useState<TopologyProjectionDocument | null>(null);
   const [traceArtifact, setTraceArtifact] =
     useState<PhysicalObjectL1TraceArtifact | null>(null);
   const [exactTrace, setExactTrace] = useState<Pick<ExactMemberTrace, 'edges' | 'optical_diagnostics'> | null>(null);
@@ -405,16 +402,19 @@ function MapPageContent({
   const textAnnotationOperationActive = Boolean(textAnnotationEdit || textAnnotationDeletion);
   const physicalAnnotationMode = annotationMode && !legacy && Boolean(activeMap) && viewMode === "physical";
   useLayoutEffect(() => { if (physicalAnnotationMode) clearTrace(); }, [physicalAnnotationMode, clearTrace]);
+  const firstRunMapId = activeMap && !ids.length ? mapId : null;
   useEffect(() => {
-    let active = true;
-    setCatalogInventory(null);
-    if (!catalogInventoryDataSource || !maps?.length) return () => { active = false; };
-    void catalogInventoryDataSource.loadCatalogInventory().then(
-      (inventory) => { if (active) setCatalogInventory(inventory); },
-      () => { /* Do not infer an empty inventory from a failed request. */ },
+    setEmptyCatalogMapId(null);
+    if (!firstRunMapId || !catalogInventoryDataSource?.hasEquipment) return;
+    const controller = new AbortController();
+    void catalogInventoryDataSource.hasEquipment(controller.signal).then(
+      (exists) => {
+        if (!exists && !controller.signal.aborted) setEmptyCatalogMapId(firstRunMapId);
+      },
+      () => { /* Presence is unknown. */ },
     );
-    return () => { active = false; };
-  }, [catalogInventoryDataSource, maps?.length]);
+    return () => controller.abort();
+  }, [catalogInventoryDataSource, firstRunMapId, canonicalDeleteRevision]);
   const objectSearchResults = useMemo(() => {
     const query = objectSearch.trim().toLocaleLowerCase();
     if (viewMode !== "physical" || !query) return [];
@@ -658,30 +658,6 @@ function MapPageContent({
     placementMembershipKey,
     presentationSceneKey,
     canonicalDeleteRevision,
-    savedMapDataSource,
-    viewMode,
-  ]);
-
-  useEffect(() => {
-    if (
-      savedMapDataSource
-        ? !hasLoadedMap || ids.length === 0
-        : viewMode === "logical"
-    )
-      return;
-    let active = true;
-    void dataSource.loadProjection(projectionRequestFor("logical")).then(
-      (next) => active && setLogicalDocument(next),
-      () => active && setLogicalDocument(null),
-    );
-    return () => {
-      active = false;
-    };
-  }, [
-    dataSource,
-    hasLoadedMap,
-    ids.length,
-    mapId,
     savedMapDataSource,
     viewMode,
   ]);
@@ -1551,10 +1527,7 @@ function MapPageContent({
     if (!activeMap || !savedMapDataSource || !mapId || currentTraceScope.current !== traceScope) return;
     const request = ++mapDetailRequest.current;
     const variant = activeMap.active_variant_ref.entity_id;
-    const [detail, inventory] = await Promise.all([
-      savedMapDataSource.loadMap(mapId, variant),
-      catalogInventoryDataSource?.loadCatalogInventory(),
-    ]);
+    const detail = await savedMapDataSource.loadMap(mapId, variant);
     const next = await dataSource.loadProjection(projectionRequestFor(
       'physical', detail.placements.map(item => item.physical_object_ref.entity_id), true,
     ));
@@ -1563,7 +1536,6 @@ function MapPageContent({
       throw new Error('Map refresh was superseded');
     }
     setMap(detail);
-    if (inventory) setCatalogInventory(inventory);
     setSceneDocument({ sceneKey: presentationSceneKey, document: next });
     setSelection(null);
   };
@@ -1992,7 +1964,7 @@ function MapPageContent({
           <button type="button" className="primary-action" onClick={() => setCreating(true)}>{t("map.create")}</button>
         </section>
       )}
-      {!legacy && maps?.length && catalogInventory?.equipment.length === 0 && (
+      {firstRunMapId && emptyCatalogMapId === firstRunMapId && (
         <section className="map-page__first-run-assistance">
           <h2>{t("map.firstRun.title")}</h2>
           <p>{t("map.firstRun.body")}</p>

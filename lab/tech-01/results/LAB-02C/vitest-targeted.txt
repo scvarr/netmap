@@ -1,0 +1,12 @@
+
+> netmap-frontend@0.1.0 test
+> vitest run src/components/TraceCommandBar.test.tsx src/pages/MapPage.savedMaps.test.tsx src/topology/apiCatalogInventoryDataSource.test.ts -t TraceCommandBar|refinement|ordering|qualifies|drops a late|loads the catalog on demand|first-run|first-map state|infer empty equipment|requests L2 only|ApiCatalogInventoryDataSource
+
+
+ RUN  v4.1.10 E:/Projects/netmap/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  23 passed | 62 skipped (85)
+   Start at  16:21:26
+   Duration  6.03s (transform 633ms, setup 394ms, import 1.11s, tests 5.05s, environment 1.79s)

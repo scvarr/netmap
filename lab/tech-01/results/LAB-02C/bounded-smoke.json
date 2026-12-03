@@ -1,0 +1,6 @@
+{
+  "path": "/lab/inventory/equipment",
+  "hasNextCursor": true,
+  "returned": 100,
+  "method": "POST"
+}

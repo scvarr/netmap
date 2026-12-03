@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { CatalogInventoryDataSource, CatalogInventoryEquipmentItem } from '../topology/catalogInventoryTypes';
 import type { ConnectionPointDetails, PhysicalObjectDetailsDataSource } from '../topology/physicalObjectDetailsTypes';
 import type { PhysicalObjectL1TraceArtifact, PhysicalObjectL1TraceDataSource, PhysicalObjectL1TraceQuery } from '../topology/physicalObjectL1TraceTypes';
@@ -54,7 +54,11 @@ export function TraceCommandBar({ catalogInventoryDataSource, physicalObjectDeta
   const [mode, setMode] = useState<'object' | 'member' | 'group' | 'interface'>('object');
   const objectRequest = useRef(0);
   const [expanded, setExpanded] = useState(false);
-  const [equipment, setEquipment] = useState<CatalogInventoryEquipmentItem[] | null>(null);
+  const inventoryScope = useMemo(() => ({ source: catalogInventoryDataSource, traceScopeKey }), [catalogInventoryDataSource, traceScopeKey]);
+  const [inventory, setInventory] = useState<{ scope: typeof inventoryScope; equipment: CatalogInventoryEquipmentItem[] } | null>(null);
+  const equipment = inventory?.scope === inventoryScope ? inventory.equipment : null;
+  const [inventoryFailed, setInventoryFailed] = useState(false);
+  const [inventoryRetry, setInventoryRetry] = useState(0);
   const [sourceId, setSourceId] = useState(''); const [destinationId, setDestinationId] = useState('');
   const [sourcePortId, setSourcePortId] = useState(''); const [destinationPortId, setDestinationPortId] = useState('');
   const [sourcePorts, setSourcePorts] = useState<EndpointPortState>(emptyPorts); const [destinationPorts, setDestinationPorts] = useState<EndpointPortState>(emptyPorts);
@@ -66,7 +70,17 @@ export function TraceCommandBar({ catalogInventoryDataSource, physicalObjectDeta
     return () => { objectRequest.current += 1; };
   }, [traceScopeKey]);
 
-  useEffect(() => { if (!catalogInventoryDataSource) return; let active = true; void Promise.resolve(catalogInventoryDataSource.loadCatalogInventory()).then((document) => active && document && setEquipment(sortedEquipment(document.equipment)), (reason) => active && setMessage(reason instanceof Error ? reason.message : t('trace.inventoryLoadFailed'))); return () => { active = false; }; }, [catalogInventoryDataSource, t]);
+  useEffect(() => {
+    if (!expanded || equipment || !inventoryScope.source) return;
+    const controller = new AbortController();
+    setInventoryFailed(false);
+    void inventoryScope.source.loadCatalogInventory(controller.signal).then((document) => {
+      if (!controller.signal.aborted) setInventory({ scope: inventoryScope, equipment: sortedEquipment(document.equipment) });
+    }, () => {
+      if (!controller.signal.aborted) setInventoryFailed(true);
+    });
+    return () => controller.abort();
+  }, [expanded, equipment, inventoryScope, inventoryRetry]);
   useEffect(() => { if (!sourceId || !physicalObjectDetailsDataSource) { setSourcePorts(emptyPorts()); return; } let active = true; setSourcePorts({ objectId: sourceId, ports: [], error: null }); void physicalObjectDetailsDataSource.loadPhysicalObjectDetails(sourceId).then((document) => active && setSourcePorts({ objectId: sourceId, ports: document.connection_points, error: null }), (reason) => active && setSourcePorts({ objectId: sourceId, ports: [], error: reason instanceof Error ? reason.message : t('canvas.layoutFailed') })); return () => { active = false; }; }, [physicalObjectDetailsDataSource, sourceId, t]);
   useEffect(() => { if (!destinationId || !physicalObjectDetailsDataSource) { setDestinationPorts(emptyPorts()); return; } let active = true; setDestinationPorts({ objectId: destinationId, ports: [], error: null }); void physicalObjectDetailsDataSource.loadPhysicalObjectDetails(destinationId).then((document) => active && setDestinationPorts({ objectId: destinationId, ports: document.connection_points, error: null }), (reason) => active && setDestinationPorts({ objectId: destinationId, ports: [], error: reason instanceof Error ? reason.message : t('canvas.layoutFailed') })); return () => { active = false; }; }, [destinationId, physicalObjectDetailsDataSource, t]);
   const clearObject = () => {
@@ -103,7 +117,13 @@ export function TraceCommandBar({ catalogInventoryDataSource, physicalObjectDeta
     setLoading(false);
     onExactEvidence?.(null);
     setExpanded(false);
-  }}>{t('trace.collapse')}</button></header>{physicalObjectDetailsDataSource && onExactEvidence && <label className="trace-command__mode">
+  }}>{t('trace.collapse')}</button></header>
+  {!equipment && (inventoryFailed
+    ? <p role="alert">{t('trace.inventoryLoadFailed')} <button type="button" onClick={() => setInventoryRetry(retry => retry + 1)}>{t('action.retry')}</button></p>
+    : catalogInventoryDataSource
+      ? <p role="status">{t('insert.loading')}</p>
+      : <p role="alert">{t('trace.datasourceUnavailable')}</p>)}
+  {physicalObjectDetailsDataSource && onExactEvidence && <label className="trace-command__mode">
     {t('trace.mode')}
     <select aria-label={t('trace.mode')} value={mode} onChange={event => {
       clearObject();

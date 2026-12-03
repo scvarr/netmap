@@ -27,8 +27,16 @@ export const parseCatalogInventoryDocument = (value: unknown): CatalogInventoryD
 
 export class ApiCatalogInventoryDataSource implements CatalogInventoryDataSource {
   constructor(private readonly endpoint = DEFAULT_ENDPOINT) {}
-  async loadCatalogInventory(): Promise<CatalogInventoryDocument> {
-    const response = await fetch(this.endpoint);
+  async hasEquipment(signal: AbortSignal): Promise<boolean> {
+    const response = await fetch('/api/v1/catalog/equipment-exists', { signal, cache: 'no-store' });
+    if (!response.ok) throw new Error(`Equipment presence request failed with status ${response.status}.`);
+    const value: unknown = await response.json();
+    if (typeof value !== 'boolean') malformed('equipment presence must be a boolean.');
+    return value as boolean;
+  }
+
+  async loadCatalogInventory(signal?: AbortSignal): Promise<CatalogInventoryDocument> {
+    const response = await (signal ? fetch(this.endpoint, { signal }) : fetch(this.endpoint));
     const body: unknown = await response.json();
     if (!response.ok) throw new Error(`Catalog inventory request failed with status ${response.status}.`);
     return parseCatalogInventoryDocument(body);

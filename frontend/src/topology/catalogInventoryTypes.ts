@@ -6,4 +6,7 @@ export interface CatalogInventoryEquipmentItem { physical_object_ref: Projection
 export interface CatalogInventoryCableEndpoint { remote_physical_object_ref: ProjectionSourceRef; remote_physical_object_label: string; remote_connection_point_ref: ProjectionSourceRef; remote_connection_point_label: string; evidence_refs: ProjectionSourceRef[] }
 export interface CatalogInventoryCableItem { cable_ref: ProjectionSourceRef; connection_ref: ProjectionSourceRef; label: string; label_source?: 'TECHNICAL_FALLBACK'; resolution: 'RESOLVED'; endpoint_a: CatalogInventoryCableEndpoint; endpoint_b: CatalogInventoryCableEndpoint; gaps: string[]; warnings: string[] }
 export interface CatalogInventoryDocument { schema_version: '1.0'; equipment: CatalogInventoryEquipmentItem[]; cables: CatalogInventoryCableItem[]; gaps: string[]; warnings: string[] }
-export interface CatalogInventoryDataSource { loadCatalogInventory(): Promise<CatalogInventoryDocument> }
+export interface CatalogInventoryDataSource {
+  loadCatalogInventory(signal?: AbortSignal): Promise<CatalogInventoryDocument>;
+  hasEquipment?(signal: AbortSignal): Promise<boolean>;
+}

@@ -8,6 +8,7 @@ const baseURL = 'http://127.0.0.1:15101';
 const browser = await chromium.launch({ headless: false });
 const output = join(directory, 'control-browser.jsonl');
 const emit = row => appendFileSync(output, JSON.stringify(row) + '\n');
+const clientControl = process.env.LAB_CLIENT_CONTROL === '1';
 
 try {
   const context = await browser.newContext({ baseURL, viewport: { width: 1920, height: 1080 }, locale: 'ru-RU' });
@@ -80,9 +81,115 @@ try {
         expect(selection.selectedSource).toBe(fixture.optic_point);
         emit({ label, trial, ok: true, structuralObservedMs, geometry, selection,
           wiringPanel: await page.locator('.map-wiring-panel').innerText() });
+        if (clientControl && label === 'AB' && trial === 0) {
+          const panel = page.locator('.map-wiring-panel');
+          await panel.getByRole('button', { name: 'Отмена' }).click();
+          const connect = page.locator('.map-utility-panel__content button').filter({ hasText: /Соединить/ });
+          for (let index = 0; index < 105; index++) {
+            try {
+              await connect.click();
+              await page.evaluate(id => {
+                document.addEventListener('pointerdown', event => {
+                  const start = performance.now();
+                  const hit = event.target.closest('span[data-connection-point-id]')?.dataset.connectionPointId;
+                  const anchor = document.querySelector(`span[data-connection-point-id="${id}"]`);
+                  const observer = new MutationObserver(() => {
+                    if (!anchor.classList.contains('blueprint-map-node__port--wiring-source')) return;
+                    window.labAppliedSelection = { hit, selected: anchor.dataset.connectionPointId, ms: performance.now() - start };
+                    observer.disconnect();
+                  });
+                  observer.observe(anchor, { attributes: true, attributeFilter: ['class'] });
+                }, { once: true, capture: true });
+                window.labAppliedSelection = null;
+              }, fixture.optic_point);
+              await marker.click();
+              await expect(panel).toContainText('CTRL panel 00');
+              await page.waitForFunction(() => window.labAppliedSelection !== null);
+              const applied = await page.evaluate(() => window.labAppliedSelection);
+              expect(applied.selected).toBe(fixture.optic_point);
+              emit({ action: 'applied-exact-selection', index, phase: index < 5 ? 'warmup' : 'measured', ok: true, ...applied });
+              await panel.getByRole('button', { name: 'Отмена' }).click();
+            } catch (error) {
+              emit({ action: 'applied-exact-selection', index, ok: false, error: String(error) });
+              break;
+            }
+          }
+        }
       } catch (error) {
         emit({ label, trial, ok: false, error: String(error) });
         throw error;
+      }
+    }
+  }
+  if (clientControl) {
+    const ab = fixture.maps.AB;
+    await page.goto(`/map?map=${ab.id}&variant=${ab.variant}&view=physical`, { waitUntil: 'domcontentloaded' });
+    const nodes = page.getByTestId('blueprint-map-node');
+    await expect(nodes).toHaveCount(ab.members.length);
+    try {
+      await page.getByRole('button', { name: 'Логическая', exact: true }).click();
+      await page.waitForURL(url => url.searchParams.get('view') === 'logical');
+      const start = await page.evaluate(() => performance.now());
+      await page.getByRole('button', { name: 'Трассировка', exact: true }).click();
+      await page.getByLabel('Режим трассировки').selectOption('member');
+      await page.getByLabel('Откуда', { exact: true }).selectOption(ab.members[0]);
+      await page.getByLabel('Куда', { exact: true }).selectOption(fixture.maps.ABC.members[2]);
+      const from = { point_id: fixture.route[0].from, member_index: 1 };
+      const to = { point_id: fixture.route[3].to, member_index: 1 };
+      await page.getByLabel('Канал источника').selectOption(`${from.point_id}:1`);
+      await page.getByLabel('Канал назначения').selectOption(`${to.point_id}:1`);
+      const [response] = await Promise.all([
+        page.waitForResponse(item => item.url().endsWith('/v1/traces/l1')),
+        page.getByRole('button', { name: 'Трассировать', exact: true }).click(),
+      ]);
+      expect(response.ok()).toBe(true);
+      expect(response.request().postDataJSON()).toEqual({ from, to });
+      const result = await response.json();
+      expect(result.verdict).toBe('REACHABLE');
+      expect(result.edges).toHaveLength(4);
+      for (const [index, edge] of result.edges.entries()) {
+        expect(edge.evidence_refs).toEqual(expect.arrayContaining([
+          expect.objectContaining({ entity_type: 'ConnectionMember', entity_id: fixture.route[index].member }),
+        ]));
+      }
+      await page.waitForURL(url => url.searchParams.get('view') === 'physical');
+      await expect(page.getByRole('region', { name: 'Результат трассировки L1' })).toContainText('Физический L1-путь доказан');
+      const ms = await page.evaluate(t0 => performance.now() - t0, start);
+      await page.screenshot({ path: join(directory, 'control-trace.png') });
+      emit({ action: 'trace-off-map', ok: true, ms, from, to,
+        verdict: result.verdict, evidence: result.edges.map(edge => edge.evidence_refs) });
+      await page.getByRole('button', { name: 'Свернуть', exact: true }).click();
+    } catch (error) {
+      emit({ action: 'trace-off-map', ok: false, error: String(error) });
+      if (await page.getByRole('button', { name: 'Свернуть', exact: true }).isVisible()) {
+        await page.getByRole('button', { name: 'Свернуть', exact: true }).click();
+      }
+    }
+    for (const [label, expected] of [['ABC', 3], ['ABCD', 4]]) {
+      try {
+        const name = fixture.maps[label].labels.at(-1);
+        const pane = page.locator('.react-flow__pane');
+        await pane.click({ button: 'right', position: { x: 24, y: 120 } });
+        await page.getByRole('menuitem', { name: /Добавить на карту/ }).click();
+        await page.getByLabel('Поиск оборудования').fill(name);
+        const selection = page.getByRole('button', { name, exact: true });
+        await selection.waitFor();
+        const start = await page.evaluate(() => performance.now());
+        await selection.click();
+        await expect(nodes).toHaveCount(expected);
+        await expect(nodes.filter({ hasText: name })).toHaveCount(1);
+        await expect(page.locator('.off-map-continuation')).toHaveCount(1);
+        const result = await page.evaluate(startTime => ({
+          ms: performance.now() - startTime,
+          layout: performance.getEntriesByName('netmap:layout-duration').filter(e => e.startTime >= startTime).map(e => e.toJSON()),
+          paths: Array.from(document.querySelectorAll('path[data-route-segment]'), path => path.getAttribute('data-cable-ids')),
+          continuations: Array.from(document.querySelectorAll('.off-map-continuation'), element => element.getAttribute('aria-label')),
+        }), start);
+        expect(new URL(page.url()).searchParams.get('map')).toBe(ab.id);
+        emit({ action: 'membership-mutation', label, expected, ok: true, ...result });
+      } catch (error) {
+        emit({ action: 'membership-mutation', label, expected, ok: false, error: String(error) });
+        break;
       }
     }
   }

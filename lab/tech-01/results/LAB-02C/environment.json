@@ -1,0 +1,34 @@
+{
+  "acquired": "2026-12-03T16:08:33.7721479+03:00",
+  "branch": "lab/tech-01",
+  "base": "273720fb2704d26d2d0623b70c9891a4247b76f5",
+  "host": {
+    "Caption": "Майкрософт Windows 10 Pro",
+    "Version": "10.0.19045",
+    "BuildNumber": "19045"
+  },
+  "cpu": {
+    "Name": "Intel(R) Core(TM) i7-14700KF",
+    "NumberOfCores": 20,
+    "NumberOfLogicalProcessors": 28
+  },
+  "ramBytes": 34177908736,
+  "docker": "28.4.0",
+  "compose": "2.39.4-desktop.1",
+  "limits": [
+    "/netmap-tech-01-perf-db-1 2000000000 4718592000",
+    "/netmap-tech-01-perf-backend-1 1750000000 3040870400",
+    "/netmap-tech-01-perf-frontend-1 250000000 209715200"
+  ],
+  "userContainers": [
+    "92ad39488903 netmap-frontend-1 Up 6 days (healthy)",
+    "4aa91c9b4222 netmap-backend-1 Up 6 days (healthy)",
+    "3ba952234204 netmap-db-1 Up 6 days (healthy)"
+  ],
+  "laboratoryVolume": {
+    "com.docker.compose.config-hash": "7da6993f74c280d87aeb9e6d3dc04c0643abddb859e573b6058e79a9006818ad",
+    "com.docker.compose.project": "netmap-tech-01",
+    "com.docker.compose.version": "2.39.4",
+    "com.docker.compose.volume": "lab_pgdata"
+  }
+}
