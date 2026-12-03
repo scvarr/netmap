@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-12-03T14:12:32.2360940+03:00",
+  "projects": [
+    {
+      "Name": "netmap",
+      "Status": "running(3)",
+      "ConfigFiles": "E:\\Projects\\netmap\\compose.yaml"
+    },
+    {
+      "Name": "netmap-tech-01",
+      "Status": "exited(3)",
+      "ConfigFiles": "E:\\Projects\\netmap\\compose.perf.yaml,E:\\Projects\\netmap\\lab\\tech-01\\compose.lab-01.yaml,E:\\Projects\\netmap\\lab\\tech-01\\compose.inventory.yaml"
+    }
+  ],
+  "labState": [
+    "netmap-tech-01-perf-backend-1 Exited (0) Less than a second ago netmap-tech-01",
+    "netmap-tech-01-perf-frontend-1 Exited (0) 2 hours ago netmap-tech-01",
+    "netmap-tech-01-perf-db-1 Exited (0) Less than a second ago netmap-tech-01"
+  ],
+  "labVolume": "netmap-tech-01_lab_pgdata {\"com.docker.compose.config-hash\":\"7da6993f74c280d87aeb9e6d3dc04c0643abddb859e573b6058e79a9006818ad\",\"com.docker.compose.project\":\"netmap-tech-01\",\"com.docker.compose.version\":\"2.39.4\",\"com.docker.compose.volume\":\"lab_pgdata\"}",
+  "userContainers": [
+    "92ad39488903 netmap-frontend-1",
+    "4aa91c9b4222 netmap-backend-1",
+    "3ba952234204 netmap-db-1"
+  ]
+}

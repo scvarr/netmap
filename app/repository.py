@@ -1306,13 +1306,6 @@ class CanonicalRepository:
             self.session.scalars(select(PhysicalObject.id).order_by(PhysicalObject.id))
         )
 
-    def get_all_connection_point_records(self) -> tuple[ConnectionPointRecord, ...]:
-        point_ids = tuple(
-            self.session.scalars(select(ConnectionPoint.id).order_by(ConnectionPoint.id))
-        )
-        records = self.get_connection_point_records(list(point_ids))
-        return tuple(records[point_id] for point_id in point_ids)
-
     def get_physical_read_points(
         self, object_ids: Collection[uuid.UUID] | None, *,
         peer_point_ids: Collection[uuid.UUID] = (),
@@ -1344,7 +1337,10 @@ class CanonicalRepository:
 
     def get_physical_connection_member_records(
         self, *, object_ids: Collection[uuid.UUID] | None = None,
+        connection_ids: Collection[uuid.UUID] | None = None,
     ) -> tuple[PhysicalConnectionMemberRecord, ...]:
+        if object_ids is not None and connection_ids is not None:
+            raise ValueError("Select either physical objects or connections")
         point_a = aliased(ConnectionPoint)
         point_b = aliased(ConnectionPoint)
         member_counts = (
@@ -1355,29 +1351,32 @@ class CanonicalRepository:
             .group_by(ConnectionMember.connection_id)
             .subquery()
         )
-        if object_ids is None:
+        if object_ids is None and connection_ids is None:
             statement = (
                 select(Connection, ConnectionMember, point_a, point_b, member_counts.c.member_count)
                 .join(ConnectionMember, ConnectionMember.connection_id == Connection.id)
                 .join(member_counts, member_counts.c.connection_id == Connection.id)
             )
         else:
-            if not object_ids:
+            if not (object_ids or connection_ids):
                 return ()
-            local_points = select(ConnectionPoint.id).where(
-                ConnectionPoint.physical_object_id.in_(object_ids)
-            ).cte("local_points")
-            incident = (
-                select(Connection.id).join(local_points, local_points.c.id == Connection.point_a_id)
-                .union(select(Connection.id).join(local_points, local_points.c.id == Connection.point_b_id))
-                .subquery()
-            )
             statement = (
                 select(Connection, ConnectionMember, point_a, point_b,
                        func.count(ConnectionMember.id).over(partition_by=Connection.id))
-                .join(incident, incident.c.id == Connection.id)
-                .outerjoin(ConnectionMember, ConnectionMember.connection_id == Connection.id)
             )
+            if connection_ids is not None:
+                statement = statement.where(Connection.id.in_(connection_ids))
+            else:
+                local_points = select(ConnectionPoint.id).where(
+                    ConnectionPoint.physical_object_id.in_(object_ids)
+                ).cte("local_points")
+                incident = (
+                    select(Connection.id).join(local_points, local_points.c.id == Connection.point_a_id)
+                    .union(select(Connection.id).join(local_points, local_points.c.id == Connection.point_b_id))
+                    .subquery()
+                )
+                statement = statement.join(incident, incident.c.id == Connection.id)
+            statement = statement.outerjoin(ConnectionMember, ConnectionMember.connection_id == Connection.id)
         rows = self.session.execute(
             statement
             .join(point_a, point_a.id == Connection.point_a_id)

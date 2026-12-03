@@ -2,7 +2,7 @@
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import and_, select
+from sqlalchemy import Select, and_, select
 
 from app.device_catalog import DeviceCatalog, DisplayAliasRecord
 from app.models import (ModuleEndpointMapping, ModuleEndpointDefinition,
@@ -24,6 +24,8 @@ def module_endpoint_contexts(session, *, connection_point_ids=None, network_inte
     if not endpoints:
         return []
     config_ids = {installation.configuration_id for _, _, installation in endpoints}
+    if isinstance(connection_point_ids, Select):
+        config_ids = query.with_only_columns(ModuleInstallation.configuration_id, maintain_column_froms=True)
     installations = {installation.id: (installation, places) for installation, places in session.execute(
         select(ModuleInstallation, ModuleTemplateRevision.module_places)
         .join(ModuleTemplateRevision, ModuleTemplateRevision.id == ModuleInstallation.module_revision_id)

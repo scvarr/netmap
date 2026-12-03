@@ -146,7 +146,7 @@ def bulk_write(client, case, fixture):
     return result
 
 
-def diagnostic(case, name, fixture):
+def diagnostic(case, name, fixture, *, extended=False, resolver_target=None):
     resolver_ms = []
     validation_ms = []
     render_ms = []
@@ -162,6 +162,8 @@ def diagnostic(case, name, fixture):
         start, statement, params = cursor_started.pop(id(cursor))
         value = sql_shapes.setdefault(statement, {"count": 0, "cursor_ms": 0., "params": params})
         value["count"] += 1
+        if extended:
+            value["rows_returned"] = value.get("rows_returned", 0) + max(cursor.rowcount, 0)
         value["cursor_ms"] += (time.perf_counter() - start) * 1000
 
     def instrument(original, timings=resolver_ms, cpu=False):
@@ -184,7 +186,7 @@ def diagnostic(case, name, fixture):
         finally:
             validation_ms.append((time.perf_counter() - start) * 1000)
 
-    target = {
+    target = resolver_target or {
         "inventory": (CatalogInventoryResolver, "resolve"),
         "object-a": (ConfiguredPhysicalObjectDetailsResolver, "resolve"),
         "object-b": (ConfiguredPhysicalObjectDetailsResolver, "resolve"),
@@ -215,24 +217,35 @@ def diagnostic(case, name, fixture):
         response = client.request(method, path, json=body)
         app_ms = (time.perf_counter() - start) * 1000
         data = response.json()
-    top_sql = sorted(sql_shapes.items(), key=lambda row: row[1]["cursor_ms"], reverse=True)[:5]
+    top_sql = sorted(sql_shapes.items(), key=lambda row: row[1]["cursor_ms"], reverse=True)
+    if not extended:
+        top_sql = top_sql[:5]
     plans = []
     with engine.connect() as conn:
         for statement, info in top_sql:
             try:
                 plan = conn.exec_driver_sql("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement, info["params"]).scalar()
-                plans.append({"sql": statement[:600], "count": info["count"], "cursor_ms": info["cursor_ms"], "plan": compact_plan(plan)})
+                shape = {"sql": statement[:600], "count": info["count"], "cursor_ms": info["cursor_ms"], "plan": compact_plan(plan)}
+                if extended:
+                    shape.update(sql=compact_plan(statement), rows_returned=info["rows_returned"],
+                                 parameter_count=len(info["params"]))
+                plans.append(shape)
             except Exception as error:
                 plans.append({"sql": statement[:600], "error": str(error)[:600]})
                 conn.rollback()
     cpu_profile = None
-    if target and response.is_success and (name != "inventory" or app_ms < 1500):
+    orm_profile = None
+    if target and response.is_success and (extended or name != "inventory" or app_ms < 1500):
         cls, attr = target
         with TestClient(app) as client, patch.object(cls, attr, instrument(getattr(cls, attr), cpu=True)):
             client.request(method, path, json=body)
         output = io.StringIO()
         pstats.Stats(profiler, stream=output).strip_dirs().sort_stats("cumulative").print_stats(18)
         cpu_profile = output.getvalue()
+        if extended:
+            output = io.StringIO()
+            pstats.Stats(profiler, stream=output).strip_dirs().sort_stats("cumulative").print_stats(r"loading\.py", 12)
+            orm_profile = output.getvalue()
     evidence = data if name in ("exact", "group", "bulk-preview") else None
     if name == "bulk-preview":
         evidence = {key: value for key, value in data.items() if key != "token"}
@@ -247,6 +260,8 @@ def diagnostic(case, name, fixture):
             "sql_shapes": len(sql_shapes), "counts": dict(counts),
             "diagnostic_ms": {key: value * 1000 for key, value in elapsed.items() if key != "sql_started"},
             "plans": plans, "cpu_profile": cpu_profile, "artifact_sha256": stable_artifact(data), "evidence": evidence,
+            **({"orm_profile": orm_profile, "sql_rows_returned": sum(info["rows_returned"] for info in sql_shapes.values()),
+                "bytes": len(response.content)} if extended else {}),
             "inventory": inventory,
             "distinct_single_members": len(member_reads) if name in ("exact", "group") else None,
             "repeated_single_member_reads": [{"id": point, "member": member, "reads": count}

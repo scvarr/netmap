@@ -1,0 +1,331 @@
+{
+  "seed": 42,
+  "fixture_rows_sha256": "36ca3104f8764c9d1d4eab6513908f0335562721536b1bb89a14ce164ce03e20",
+  "maps": {
+    "AB": {
+      "id": "61a31ec1-0bcb-5cfa-ad24-8f9c2d8cae81",
+      "variant": "a7cb5b22-38d7-557e-b8b4-387d54a60504",
+      "members": [
+        "fd0f2157-b109-55d9-9eed-a2cfc48331db",
+        "f388cfa2-5445-5ae6-b5fc-444ba095738f"
+      ],
+      "labels": [
+        "CTRL panel 00",
+        "CTRL panel 01"
+      ],
+      "racks": [
+        "4868757f-f821-5e2e-96a6-aea664f8a70a",
+        "1b35de58-c13b-5be8-ac79-60dcca9656b4"
+      ],
+      "boundary": {
+        "connection": "f5709b42-050c-5e5b-b1b0-8bc7eb5beed8",
+        "member": "ce213d40-2daa-5eaa-ba82-fc38f33cfa95",
+        "cable": "fb271608-8f12-55f5-8e7a-39337f63855d",
+        "from": "cee7a1a1-facf-50bd-b163-06e4dbcd8321",
+        "to": "cbaf0ab3-cdb4-5a64-8282-cc0b5e425d87"
+      },
+      "remote_object": "8647525f-89f0-5883-8e95-d7cd8ca6d7e0"
+    },
+    "ABC": {
+      "id": "fc301758-8a27-5e1e-9d66-f7f5e84421fe",
+      "variant": "c23eb51f-d378-5d85-91a1-9e7fb4823607",
+      "members": [
+        "fd0f2157-b109-55d9-9eed-a2cfc48331db",
+        "f388cfa2-5445-5ae6-b5fc-444ba095738f",
+        "8647525f-89f0-5883-8e95-d7cd8ca6d7e0"
+      ],
+      "labels": [
+        "CTRL panel 00",
+        "CTRL panel 01",
+        "CTRL panel 02"
+      ],
+      "racks": [
+        "4868757f-f821-5e2e-96a6-aea664f8a70a",
+        "1b35de58-c13b-5be8-ac79-60dcca9656b4",
+        "5ca68aa5-113e-5e47-a5ba-eb709056c2ad"
+      ],
+      "boundary": {
+        "connection": "5d431f33-35f3-571e-95ff-d52ea9b707c9",
+        "member": "132cfc9e-9762-526b-9b82-73a77109b719",
+        "cable": "5224e963-cef2-5bb6-ab78-cf81c1aaa414",
+        "from": "19cb641c-0080-5cc9-8bd6-2e360267d73b",
+        "to": "0178cb2c-d25b-5af8-ab91-ec5c5d0a59bd"
+      },
+      "remote_object": "82a7da8a-de43-5603-8072-6388891fe14e"
+    },
+    "ABCD": {
+      "id": "1fc32ebc-dd8b-5c32-bad4-08570a117f7b",
+      "variant": "c38fad93-fbd1-5f0c-bc13-6393398fef90",
+      "members": [
+        "fd0f2157-b109-55d9-9eed-a2cfc48331db",
+        "f388cfa2-5445-5ae6-b5fc-444ba095738f",
+        "8647525f-89f0-5883-8e95-d7cd8ca6d7e0",
+        "669b8561-69eb-5bb2-ad89-f70fe0bd8d68"
+      ],
+      "labels": [
+        "CTRL panel 00",
+        "CTRL panel 01",
+        "CTRL panel 02",
+        "CTRL panel 17"
+      ],
+      "racks": [
+        "4868757f-f821-5e2e-96a6-aea664f8a70a",
+        "1b35de58-c13b-5be8-ac79-60dcca9656b4",
+        "5ca68aa5-113e-5e47-a5ba-eb709056c2ad",
+        "519d4a0c-3760-55fe-ac18-767d1702174e"
+      ],
+      "boundary": {
+        "connection": "5d431f33-35f3-571e-95ff-d52ea9b707c9",
+        "member": "132cfc9e-9762-526b-9b82-73a77109b719",
+        "cable": "5224e963-cef2-5bb6-ab78-cf81c1aaa414",
+        "from": "19cb641c-0080-5cc9-8bd6-2e360267d73b",
+        "to": "0178cb2c-d25b-5af8-ab91-ec5c5d0a59bd"
+      },
+      "remote_object": "82a7da8a-de43-5603-8072-6388891fe14e"
+    }
+  },
+  "route": [
+    {
+      "connection": "db4b1faa-70ca-5cde-bdb3-a993502bf93b",
+      "member": "bcb2e00a-62a3-5a77-a3ee-ed6aad449f16",
+      "cable": "114d95cd-c06f-5298-8a31-b25f56317d14",
+      "from": "656e3c0b-f7b7-5e54-9f93-6f077436856d",
+      "to": "c636692b-6218-52b7-b58c-7a23e532563b"
+    },
+    {
+      "connection": "ce41bddf-3b12-5225-9a01-863007f4f829",
+      "member": "c73dd485-9c2d-5c2b-86aa-6a1933e69dad",
+      "cable": null,
+      "from": "c636692b-6218-52b7-b58c-7a23e532563b",
+      "to": "cee7a1a1-facf-50bd-b163-06e4dbcd8321"
+    },
+    {
+      "connection": "f5709b42-050c-5e5b-b1b0-8bc7eb5beed8",
+      "member": "ce213d40-2daa-5eaa-ba82-fc38f33cfa95",
+      "cable": "fb271608-8f12-55f5-8e7a-39337f63855d",
+      "from": "cee7a1a1-facf-50bd-b163-06e4dbcd8321",
+      "to": "cbaf0ab3-cdb4-5a64-8282-cc0b5e425d87"
+    },
+    {
+      "connection": "10ef902b-bc74-5298-913e-e2a9324919a1",
+      "member": "925e47f3-c35f-53a8-b4d3-5df79cbd45a4",
+      "cable": null,
+      "from": "cbaf0ab3-cdb4-5a64-8282-cc0b5e425d87",
+      "to": "19cb641c-0080-5cc9-8bd6-2e360267d73b"
+    },
+    {
+      "connection": "5d431f33-35f3-571e-95ff-d52ea9b707c9",
+      "member": "132cfc9e-9762-526b-9b82-73a77109b719",
+      "cable": "5224e963-cef2-5bb6-ab78-cf81c1aaa414",
+      "from": "19cb641c-0080-5cc9-8bd6-2e360267d73b",
+      "to": "0178cb2c-d25b-5af8-ab91-ec5c5d0a59bd"
+    },
+    {
+      "connection": "aee5b4d5-0730-5d66-9cb8-f9a5840b3186",
+      "member": "1667ab19-1836-5b37-92be-48e764f89adf",
+      "cable": null,
+      "from": "0178cb2c-d25b-5af8-ab91-ec5c5d0a59bd",
+      "to": "31810f0b-450b-5dda-913d-2c7b4beb374e"
+    },
+    {
+      "connection": "f8301ba5-1969-5a91-9799-01d3c2da3fc5",
+      "member": "77891afc-0b94-55a8-902b-c05ada56b1d5",
+      "cable": "fb98ff8c-b53d-5bdb-bb9f-72bac06e4aa6",
+      "from": "31810f0b-450b-5dda-913d-2c7b4beb374e",
+      "to": "6e3899c6-f3a4-5edd-a89c-3ea4d74a41db"
+    },
+    {
+      "connection": "53951b00-9eba-58e2-aa46-042d7d9c089c",
+      "member": "8232afca-53f5-5e46-945c-ac43835037da",
+      "cable": null,
+      "from": "6e3899c6-f3a4-5edd-a89c-3ea4d74a41db",
+      "to": "ceefd917-1cae-5e8c-a29f-65c06f0119d5"
+    },
+    {
+      "connection": "2287443e-87cb-5ce0-8aac-4dfe81e9062e",
+      "member": "3c0965d9-bd6b-5e58-bf33-320dc1b49826",
+      "cable": "256a9b90-e769-5b25-96f0-0d97cddf6e3f",
+      "from": "ceefd917-1cae-5e8c-a29f-65c06f0119d5",
+      "to": "ba83039d-963b-52c7-9b97-7aa4229c1bb3"
+    },
+    {
+      "connection": "0a0b191f-4678-54a5-95b3-bc77c3d4298d",
+      "member": "5047551e-dce9-597f-8cbc-2e9ca0cbc7a6",
+      "cable": null,
+      "from": "ba83039d-963b-52c7-9b97-7aa4229c1bb3",
+      "to": "42cfab01-5d64-5fa8-9fa1-555c1fef8a31"
+    },
+    {
+      "connection": "0b8d5b17-46a0-5e54-bdde-df88ffad610d",
+      "member": "04856cfd-5041-5ea3-8286-4a3138cce0a1",
+      "cable": "bbf742fa-ed44-5306-93c9-cf8526a95dfa",
+      "from": "42cfab01-5d64-5fa8-9fa1-555c1fef8a31",
+      "to": "600f04bc-baf0-5a29-ba48-0cb64032e862"
+    },
+    {
+      "connection": "3e8ded9c-bdc4-549c-bb6f-687f237605df",
+      "member": "c8051cf7-2e1d-5efc-8a24-62ac765198e7",
+      "cable": null,
+      "from": "600f04bc-baf0-5a29-ba48-0cb64032e862",
+      "to": "f28a57ff-0c6e-556a-9237-4ad6edcb2909"
+    },
+    {
+      "connection": "438beb0f-3bba-5a41-9898-1ebfe6124f78",
+      "member": "008be10a-9e84-5247-bafd-1a924ffd9290",
+      "cable": "3a5e4578-e217-58fd-91f7-730f7300a5db",
+      "from": "f28a57ff-0c6e-556a-9237-4ad6edcb2909",
+      "to": "fa2fc21e-e18c-5eb6-93db-3bc8df686082"
+    },
+    {
+      "connection": "0936a1ef-9600-5ae0-bf57-42495295c771",
+      "member": "635fda81-ce82-59ca-8fcc-6418148755de",
+      "cable": null,
+      "from": "fa2fc21e-e18c-5eb6-93db-3bc8df686082",
+      "to": "a42c977b-2fd7-5109-9cc2-082539e201cb"
+    },
+    {
+      "connection": "c3aa4873-c5c6-5c86-988c-44d54fb909c8",
+      "member": "4f2b4028-af33-53a0-a39b-e48f064e3687",
+      "cable": "fd8004f8-5585-585f-9b4a-29f432647137",
+      "from": "a42c977b-2fd7-5109-9cc2-082539e201cb",
+      "to": "fe01c86f-3545-5125-aa5a-6a71aec0b01b"
+    },
+    {
+      "connection": "566d435e-144d-566c-80c8-ca3991a05dd0",
+      "member": "4c714c54-7823-5dbe-bc3c-171798c7bb46",
+      "cable": null,
+      "from": "fe01c86f-3545-5125-aa5a-6a71aec0b01b",
+      "to": "391a8170-42c8-534d-94df-50a7223438e3"
+    },
+    {
+      "connection": "f522e87a-a434-55de-8595-bebee40ef3da",
+      "member": "bf809534-4c1f-52e1-897c-5dd5a2c36dca",
+      "cable": "a2c02233-4aa7-55f5-b2d4-a71f9963d8f3",
+      "from": "391a8170-42c8-534d-94df-50a7223438e3",
+      "to": "5d35f7ac-8b39-5158-a84a-165f613b4405"
+    },
+    {
+      "connection": "cc0d362d-7eba-5bc4-a3b1-dfbf6be7cdfa",
+      "member": "4167a661-4aff-5577-9923-9a9a335a9cc6",
+      "cable": null,
+      "from": "5d35f7ac-8b39-5158-a84a-165f613b4405",
+      "to": "3acfa156-3a83-567e-aa47-df0eead7d13f"
+    },
+    {
+      "connection": "89146875-2c79-5883-8d8c-41737ac94073",
+      "member": "ca1cef02-4e4f-5027-a11b-4dac215fa94f",
+      "cable": "224ae4a2-9921-5782-98cb-14869879f3c9",
+      "from": "3acfa156-3a83-567e-aa47-df0eead7d13f",
+      "to": "ea0efcb7-5639-501c-8205-e78d1679fbee"
+    },
+    {
+      "connection": "68975d41-c837-5a95-b9a1-55ae582a9d8b",
+      "member": "041aa826-a2ef-5e49-88ab-723f1ba5a33e",
+      "cable": null,
+      "from": "ea0efcb7-5639-501c-8205-e78d1679fbee",
+      "to": "64759b01-5ef0-5148-aa6e-0a722f2c940e"
+    },
+    {
+      "connection": "3455f982-efd7-5e86-ab18-7a6af600b8d1",
+      "member": "abd9adca-4f4d-59f4-856d-2648d616032b",
+      "cable": "bf7d8188-7d9b-576f-b3ba-a93f3037fec7",
+      "from": "64759b01-5ef0-5148-aa6e-0a722f2c940e",
+      "to": "3801e242-9159-5692-9944-ca729ffe11f0"
+    },
+    {
+      "connection": "d7edd95d-cf43-548d-968f-3249b0a38449",
+      "member": "a3342c79-409f-54a4-bf5a-edf394963a84",
+      "cable": null,
+      "from": "3801e242-9159-5692-9944-ca729ffe11f0",
+      "to": "79ef30e4-48b0-5a50-925a-69a9a2907d05"
+    },
+    {
+      "connection": "b8ecb20b-8ece-583a-acfb-598b79fb1ed5",
+      "member": "66c54a61-25a1-520a-a2fc-a34d61b2c4d2",
+      "cable": "c8bd654c-18d3-5ff7-a93a-2ce00ce7b6ea",
+      "from": "79ef30e4-48b0-5a50-925a-69a9a2907d05",
+      "to": "198537f3-246a-557a-992a-b1cc3cfe576a"
+    },
+    {
+      "connection": "f38e5a4e-a156-5058-b004-bb5a0f3ffcbb",
+      "member": "574fe5b4-029b-5923-8820-0cf452239125",
+      "cable": null,
+      "from": "198537f3-246a-557a-992a-b1cc3cfe576a",
+      "to": "6c1ddef5-bea2-507a-9cc2-5c3c8a0137b9"
+    },
+    {
+      "connection": "94d3ded6-85b0-5d20-9ab4-c2b35b1917e2",
+      "member": "5dc2cc2c-6d2f-5bf1-b1dc-ca6e7e89fe52",
+      "cable": "9d461461-6bc6-568a-9c53-5696392cd3d3",
+      "from": "6c1ddef5-bea2-507a-9cc2-5c3c8a0137b9",
+      "to": "15743fc0-238b-5429-a330-bfce8fe822ab"
+    },
+    {
+      "connection": "cb357b5a-2830-5d48-b2a3-2f970e5eb041",
+      "member": "1ee36b64-5620-5baa-bcac-ba6e8b6ceb2c",
+      "cable": null,
+      "from": "15743fc0-238b-5429-a330-bfce8fe822ab",
+      "to": "b21ce65a-745c-5b38-b685-99656aba1e1a"
+    },
+    {
+      "connection": "288766c5-0752-5e0d-82ba-09933e4e506d",
+      "member": "f13793c3-7b35-58b7-a4f9-aa3ae3561948",
+      "cable": "c9446013-f12c-56a0-9669-7729f2c4717d",
+      "from": "b21ce65a-745c-5b38-b685-99656aba1e1a",
+      "to": "48de4fbe-2a74-517b-b4ee-0e16dc6a1911"
+    },
+    {
+      "connection": "543f9dd1-2a2b-5138-aaee-2ac5cdff886a",
+      "member": "44601392-7c5c-51af-9afe-3280e803588e",
+      "cable": null,
+      "from": "48de4fbe-2a74-517b-b4ee-0e16dc6a1911",
+      "to": "086cbc53-0c4c-552f-a2c6-aaab55fb1c55"
+    },
+    {
+      "connection": "574c821b-89b9-5827-887a-192d03bacd2b",
+      "member": "61de934d-f2cc-5f99-aa5c-5158834b51e0",
+      "cable": "a13f671e-5867-5772-b102-c9e2c11ec915",
+      "from": "086cbc53-0c4c-552f-a2c6-aaab55fb1c55",
+      "to": "a5116e1f-6d2c-5d01-828c-b0d1f12a4734"
+    },
+    {
+      "connection": "5077d8d4-d9e0-55fd-b596-5d52e6458d97",
+      "member": "8343c06d-524c-5b59-a77a-0ea9a7cbae90",
+      "cable": null,
+      "from": "a5116e1f-6d2c-5d01-828c-b0d1f12a4734",
+      "to": "9a8fb581-dc09-5471-84b9-a725a7a3a766"
+    },
+    {
+      "connection": "04d4c29e-00bf-5793-902c-f373a09e80f8",
+      "member": "86605736-c7f1-50b5-b3b2-94ef78f01159",
+      "cable": "e45f730f-d6f0-5596-8781-56e4fbf6d0bb",
+      "from": "9a8fb581-dc09-5471-84b9-a725a7a3a766",
+      "to": "fcdab935-e2d6-5e7d-9166-9316284fedb1"
+    },
+    {
+      "connection": "4e757385-b87f-572b-9379-6328581ca06b",
+      "member": "390412d2-741f-5c98-8d29-055180c32f0f",
+      "cable": null,
+      "from": "fcdab935-e2d6-5e7d-9166-9316284fedb1",
+      "to": "dbc35677-8757-525c-9601-97628c7a4e26"
+    }
+  ],
+  "optic_point": "0f1d262a-8557-5365-83de-477817b5f39a",
+  "optic_installation": "01b67d21-4e4c-5fb4-83ee-071892f0c4c6",
+  "board_installation": "1ecc81f8-cc91-5c16-85ed-b4f240d37d52",
+  "board_orientation": "VERTICAL",
+  "board_layout": {
+    "panel_key": "upper",
+    "x": 0.8310086206896552,
+    "y": 0.08,
+    "width": 0.08798275862068965,
+    "height": 0.84
+  },
+  "optic_layout": {
+    "panel_key": "upper",
+    "x": 0.39875,
+    "y": 0.35,
+    "width": 0.20249999999999999,
+    "height": 0.3
+  }
+}

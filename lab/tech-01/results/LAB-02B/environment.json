@@ -1,0 +1,21 @@
+{
+  "measuredAt": "2026-12-03T14:00:07.8806099+03:00",
+  "branch": "lab/tech-01",
+  "base": "6ef164148976da817badc688c9b7fa477c58d013",
+  "docker": "28.4.0",
+  "compose": "2.39.4-desktop.1",
+  "limits": [
+    "/netmap-tech-01-perf-backend-1 1750000000 3040870400",
+    "/netmap-tech-01-perf-db-1 2000000000 4718592000",
+    "/netmap-tech-01-perf-frontend-1 250000000 209715200"
+  ],
+  "userContainers": [
+    "92ad39488903 netmap-frontend-1",
+    "4aa91c9b4222 netmap-backend-1",
+    "3ba952234204 netmap-db-1"
+  ],
+  "volumes": [
+    "netmap-tech-01_lab_pgdata {\"com.docker.compose.config-hash\":\"7da6993f74c280d87aeb9e6d3dc04c0643abddb859e573b6058e79a9006818ad\",\"com.docker.compose.project\":\"netmap-tech-01\",\"com.docker.compose.version\":\"2.39.4\",\"com.docker.compose.volume\":\"lab_pgdata\"}",
+    "netmap_postgres_data {\"com.docker.compose.config-hash\":\"cd406401686a28ad12a6c187376d4353c6128b3a8e3ceddd580ba5fb942bcbc4\",\"com.docker.compose.project\":\"netmap\",\"com.docker.compose.version\":\"2.39.4\",\"com.docker.compose.volume\":\"postgres_data\"}"
+  ]
+}

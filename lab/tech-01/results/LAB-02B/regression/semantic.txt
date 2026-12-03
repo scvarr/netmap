@@ -1,0 +1,10 @@
+SMALL: LAB-02A response JSON matches (l2, map-focus, missing-details, missing-projection, no-continuations, object-a, projection-focus, unbounded)
+SCOPED: LAB-02A response JSON matches (map-focus, object-a, projection-focus)
+PORT_HEAVY: LAB-02A response JSON matches (map-focus, object-a, projection-focus)
+LARGE: LAB-02A response JSON matches (map-focus, object-a, projection-focus)
+CONTROL: LAB-02A response JSON matches (details-669b8561-69eb-5bb2-ad89-f70fe0bd8d68, details-8647525f-89f0-5883-8e95-d7cd8ca6d7e0, details-f388cfa2-5445-5ae6-b5fc-444ba095738f, details-fd0f2157-b109-55d9-9eed-a2cfc48331db)
+CONTROL: AB/ABC/ABCD and ordered exact trace match LAB-02A
+SMALL: LAB-02A SQL shapes, counts and returned rows match
+SCOPED: LAB-02A SQL shapes, counts and returned rows match
+PORT_HEAVY: LAB-02A SQL shapes, counts and returned rows match
+LARGE: LAB-02A SQL shapes, counts and returned rows match

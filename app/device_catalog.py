@@ -1,7 +1,7 @@
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.errors import ValidationError
@@ -175,7 +175,7 @@ class DeviceCatalog:
         )
 
     def physical_object_display_aliases(
-        self, entity_ids: list[uuid.UUID]
+        self, entity_ids: list[uuid.UUID] | Select
     ) -> dict[uuid.UUID, DisplayAliasRecord]:
         return self._display_aliases(PhysicalObject, entity_ids)
 
@@ -185,21 +185,20 @@ class DeviceCatalog:
         return self._display_aliases(NetworkInterface, entity_ids)
 
     def connection_point_display_aliases(
-        self, entity_ids: list[uuid.UUID]
+        self, entity_ids: list[uuid.UUID] | Select
     ) -> dict[uuid.UUID, DisplayAliasRecord]:
         return self._display_aliases(ConnectionPoint, entity_ids)
 
     def physical_object_classes(
-        self, entity_ids: list[uuid.UUID]
+        self, entity_ids: list[uuid.UUID] | Select
     ) -> dict[uuid.UUID, PhysicalObjectClassRecord]:
-        unique_ids = tuple(sorted(set(entity_ids), key=str))
-        if not unique_ids:
+        if not isinstance(entity_ids, Select) and not entity_ids:
             return {}
         rows = tuple(
             self.session.scalars(
                 select(EntityMetadata)
                 .where(
-                    EntityMetadata.physical_object_id.in_(unique_ids),
+                    EntityMetadata.physical_object_id.in_(self._metadata_scope(entity_ids)),
                     EntityMetadata.key == PHYSICAL_OBJECT_CLASS_KEY,
                 )
                 .order_by(EntityMetadata.physical_object_id, EntityMetadata.id)
@@ -302,10 +301,9 @@ class DeviceCatalog:
     def _display_aliases(
         self,
         entity_type: type[PhysicalObject] | type[NetworkInterface] | type[ConnectionPoint],
-        entity_ids: list[uuid.UUID],
+        entity_ids: list[uuid.UUID] | Select,
     ) -> dict[uuid.UUID, DisplayAliasRecord]:
-        unique_ids = tuple(sorted(set(entity_ids), key=str))
-        if not unique_ids:
+        if not isinstance(entity_ids, Select) and not entity_ids:
             return {}
         target_column = {
             PhysicalObject: EntityMetadata.physical_object_id,
@@ -316,7 +314,7 @@ class DeviceCatalog:
             self.session.scalars(
                 select(EntityMetadata)
                 .where(
-                    target_column.in_(unique_ids),
+                    target_column.in_(self._metadata_scope(entity_ids)),
                     EntityMetadata.key == DISPLAY_ALIAS_KEY,
                 )
                 .order_by(target_column, EntityMetadata.id)
@@ -331,3 +329,9 @@ class DeviceCatalog:
                 or row.connection_point_id
             ) is not None
         }
+
+    @staticmethod
+    def _metadata_scope(entity_ids: list[uuid.UUID] | Select):
+        if isinstance(entity_ids, Select):
+            return entity_ids
+        return tuple(sorted(set(entity_ids), key=str))

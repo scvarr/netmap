@@ -1,0 +1,7 @@
+SMALL/SCOPED: identical local results 57d7bac356201afca48489cdd13fafe704dd41c4cf1b19ba093ce7a58c09db76
+SMALL: 7 HTTP series, fixed SQL counts and verified pages {'equipment': 1, 'cables': 6, 'equipment-search': 1, 'cable-search': 1}
+MEDIUM: 7 HTTP series, fixed SQL counts and verified pages {'equipment': 6, 'cables': 62, 'equipment-search': 6, 'cable-search': 1}
+PORT_HEAVY: 7 HTTP series, fixed SQL counts and verified pages {'equipment': 3, 'cables': 62, 'equipment-search': 3, 'cable-search': 1}
+LARGE: 7 HTTP series, fixed SQL counts and verified pages {'equipment': 41, 'cables': 492, 'equipment-search': 41, 'cable-search': 1}
+SCOPED: 7 HTTP series, fixed SQL counts and verified pages {'equipment': 7, 'cables': 52, 'equipment-search': 7, 'cable-search': 1}
+CONTROL: exact boundary cable and both peer endpoints fb271608-8f12-55f5-8e7a-39337f63855d

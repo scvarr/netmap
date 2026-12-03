@@ -1,0 +1,472 @@
+{
+  "fixture_rows_sha256": "231029b930897ccf34c59c96df06ef224d9200688ab994a17cf44fe25607b766",
+  "details": {
+    "calls": 29,
+    "rows": 297,
+    "shapes": {
+      "SELECT physical_objects.id FROM physical_objects WHERE physical_objects.id IN (?)": {
+        "calls": 2,
+        "rows": [
+          1,
+          1
+        ]
+      },
+      "WITH local_points AS (SELECT connection_points.id AS id FROM connection_points WHERE connection_points.physical_object_id IN (?)) SELECT connections.id, connections.point_a_id, connections.point_b_id, connections.cardinality, connection_members.id AS id_1, connection_members.connection_id, connection_members.index, connection_members.point_a_member, connection_members.point_b_member, connection_points_1.id AS id_2, connection_points_1.physical_object_id, connection_points_1.cardinality AS cardinality_1, connection_points_2.id AS id_3, connection_points_2.physical_object_id AS physical_object_id_1, connection_points_2.cardinality AS cardinality_2, count(connection_members.id) OVER (PARTITION BY connections.id) AS anon_1 FROM connections JOIN (SELECT connections.id AS id FROM connections JOIN local_points ON local_points.id = connections.point_a_id UNION SELECT connections.id AS id FROM connections JOIN local_points ON local_points.id = connections.point_b_id) AS anon_2 ON anon_2.id = connections.id LEFT OUTER JOIN connection_members ON connection_members.connection_id = connections.id JOIN connection_points AS connection_points_1 ON connection_points_1.id = connections.point_a_id JOIN connection_points AS connection_points_2 ON connection_points_2.id = connections.point_b_id ORDER BY connections.id, connection_members.index, connection_members.id": {
+        "calls": 1,
+        "rows": [
+          27
+        ]
+      },
+      "SELECT connection_points.id, connection_points.physical_object_id, connection_points.cardinality, physical_objects.id AS id_1 FROM connection_points LEFT OUTER JOIN physical_objects ON physical_objects.id = connection_points.physical_object_id WHERE connection_points.physical_object_id IN (?) OR connection_points.id IN (?\u2026) ORDER BY connection_points.id": {
+        "calls": 1,
+        "rows": [
+          47
+        ]
+      },
+      "SELECT cables.id, cables.connection_id, cables.label, cables.fiber_type FROM cables WHERE cables.connection_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          23
+        ]
+      },
+      "SELECT entity_metadata.id, entity_metadata.physical_object_id, entity_metadata.network_interface_id, entity_metadata.connection_point_id, entity_metadata.key, entity_metadata.value FROM entity_metadata WHERE entity_metadata.connection_point_id IN (?\u2026) AND entity_metadata.key = ? ORDER BY entity_metadata.connection_point_id, entity_metadata.id": {
+        "calls": 2,
+        "rows": [
+          0,
+          0
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.connection_point_id, built_in_endpoint_definitions.display_name FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id JOIN object_configurations ON object_configurations.id = built_in_endpoint_mappings.configuration_id AND object_configurations.base_revision_id = built_in_endpoint_definitions.base_revision_id WHERE built_in_endpoint_mappings.connection_point_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          47
+        ]
+      },
+      "SELECT module_endpoint_mappings.id, module_endpoint_mappings.installation_id, module_endpoint_mappings.definition_id, module_endpoint_mappings.connection_point_id, module_endpoint_mappings.network_interface_id, module_endpoint_definitions.port_type_id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.module_revision_id, module_endpoint_definitions.definition_key, module_endpoint_definitions.order_index, module_endpoint_definitions.display_name, module_endpoint_definitions.kind, module_installations.id AS id_2, module_installations.configuration_id, module_installations.parent_installation_id, module_installations.module_revision_id AS module_revision_id_1, module_installations.bay_key, module_installations.orientation, module_installations.layout FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN module_installations ON module_installations.id = module_endpoint_mappings.installation_id WHERE module_endpoint_mappings.connection_point_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT entity_metadata.id, entity_metadata.physical_object_id, entity_metadata.network_interface_id, entity_metadata.connection_point_id, entity_metadata.key, entity_metadata.value FROM entity_metadata WHERE entity_metadata.physical_object_id IN (?\u2026) AND entity_metadata.key = ? ORDER BY entity_metadata.physical_object_id, entity_metadata.id": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT entity_metadata.id, entity_metadata.physical_object_id, entity_metadata.network_interface_id, entity_metadata.connection_point_id, entity_metadata.key, entity_metadata.value FROM entity_metadata WHERE entity_metadata.physical_object_id IN (?) AND entity_metadata.key = ? ORDER BY entity_metadata.physical_object_id, entity_metadata.id": {
+        "calls": 1,
+        "rows": [
+          1
+        ]
+      },
+      "SELECT interface_physical_bindings.id, interface_physical_bindings.interface_id, interface_physical_bindings.point_id, interface_physical_bindings.point_member FROM interface_physical_bindings WHERE interface_physical_bindings.point_id IN (?\u2026) ORDER BY interface_physical_bindings.point_id, interface_physical_bindings.id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.network_interface_id, built_in_endpoint_definitions.display_name FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id JOIN object_configurations ON object_configurations.id = built_in_endpoint_mappings.configuration_id AND object_configurations.base_revision_id = built_in_endpoint_definitions.base_revision_id WHERE built_in_endpoint_mappings.network_interface_id IN (NULL) AND (1 != 1)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT module_endpoint_mappings.id, module_endpoint_mappings.installation_id, module_endpoint_mappings.definition_id, module_endpoint_mappings.connection_point_id, module_endpoint_mappings.network_interface_id, module_endpoint_definitions.port_type_id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.module_revision_id, module_endpoint_definitions.definition_key, module_endpoint_definitions.order_index, module_endpoint_definitions.display_name, module_endpoint_definitions.kind, module_installations.id AS id_2, module_installations.configuration_id, module_installations.parent_installation_id, module_installations.module_revision_id AS module_revision_id_1, module_installations.bay_key, module_installations.orientation, module_installations.layout FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN module_installations ON module_installations.id = module_endpoint_mappings.installation_id WHERE module_endpoint_mappings.network_interface_id IN (NULL) AND (1 != 1)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.connection_point_id, built_in_endpoint_definitions.port_type_id, built_in_endpoint_definitions.id, built_in_endpoint_definitions.base_revision_id, built_in_endpoint_definitions.slot_key, built_in_endpoint_definitions.display_name, built_in_endpoint_definitions.kind, built_in_endpoint_definitions.cardinality, built_in_endpoint_definitions.panel_key, built_in_endpoint_definitions.position_x, built_in_endpoint_definitions.position_y, presentation_panels.id AS id_1, presentation_panels.base_revision_id AS base_revision_id_1, presentation_panels.panel_key AS panel_key_1, presentation_panels.face, presentation_panels.panel_number, presentation_panels.display_name AS display_name_1, presentation_panels.x, presentation_panels.y, presentation_panels.width, presentation_panels.height FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id JOIN object_configurations ON object_configurations.id = built_in_endpoint_mappings.configuration_id AND object_configurations.base_revision_id = built_in_endpoint_definitions.base_revision_id JOIN presentation_panels ON presentation_panels.base_revision_id = object_configurations.base_revision_id AND presentation_panels.panel_key = built_in_endpoint_definitions.panel_key WHERE built_in_endpoint_mappings.connection_point_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          47
+        ]
+      },
+      "SELECT object_configurations.id, object_configurations.base_revision_id, object_configurations.physical_object_id, base_template_revisions.id AS id_1, base_template_revisions.template_id, base_template_revisions.version_number, base_template_revisions.name, base_template_revisions.default_physical_object_class, base_template_revisions.body_kind, base_template_revisions.width, base_template_revisions.height, base_template_revisions.fill_color, base_templates.id AS id_2, base_templates.name AS name_1 FROM object_configurations JOIN base_template_revisions ON base_template_revisions.id = object_configurations.base_revision_id JOIN base_templates ON base_templates.id = base_template_revisions.template_id WHERE object_configurations.physical_object_id = ?": {
+        "calls": 1,
+        "rows": [
+          1
+        ]
+      },
+      "SELECT presentation_panels.id, presentation_panels.base_revision_id, presentation_panels.panel_key, presentation_panels.face, presentation_panels.panel_number, presentation_panels.display_name, presentation_panels.x, presentation_panels.y, presentation_panels.width, presentation_panels.height FROM presentation_panels WHERE presentation_panels.base_revision_id = ? ORDER BY presentation_panels.panel_number": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT object_configurations.id, object_configurations.base_revision_id, object_configurations.physical_object_id FROM object_configurations WHERE object_configurations.physical_object_id = ?": {
+        "calls": 1,
+        "rows": [
+          1
+        ]
+      },
+      "SELECT module_installations.id, module_installations.configuration_id, module_installations.parent_installation_id, module_installations.module_revision_id, module_installations.bay_key, module_installations.orientation, module_installations.layout FROM module_installations WHERE module_installations.configuration_id IN (?) ORDER BY module_installations.id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT hardware_interface_associations.id, hardware_interface_associations.interface_id, hardware_interface_associations.physical_object_id, hardware_interface_associations.configuration_id, hardware_interface_associations.parent_installation_id, hardware_interface_associations.bay_key, hardware_interface_associations.hardware_interface_key FROM hardware_interface_associations WHERE hardware_interface_associations.configuration_id IN (?)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT module_template_revisions.id, module_template_revisions.template_id, module_template_revisions.version_number, module_template_revisions.name, module_template_revisions.mount_kind, module_template_revisions.module_port_type_id, module_template_revisions.module_bay_type_id, module_template_revisions.geometry, module_template_revisions.module_places, module_template_revisions.internal_links, module_template_revisions.transceiver, module_templates.id AS id_1, module_templates.name AS name_1 FROM module_template_revisions JOIN module_templates ON module_templates.id = module_template_revisions.template_id WHERE module_template_revisions.id IN (NULL) AND (1 != 1)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT module_endpoint_mappings.id, module_endpoint_mappings.installation_id, module_endpoint_mappings.definition_id, module_endpoint_mappings.connection_point_id, module_endpoint_mappings.network_interface_id, module_endpoint_definitions.port_type_id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.module_revision_id, module_endpoint_definitions.definition_key, module_endpoint_definitions.order_index, module_endpoint_definitions.display_name, module_endpoint_definitions.kind, connection_points.cardinality, port_types.members FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN connection_points ON connection_points.id = module_endpoint_mappings.connection_point_id JOIN port_types ON port_types.id = module_endpoint_definitions.port_type_id WHERE module_endpoint_mappings.installation_id IN (NULL) AND (1 != 1) ORDER BY module_endpoint_definitions.order_index": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT presentation_panels.id, presentation_panels.base_revision_id, presentation_panels.panel_key, presentation_panels.face, presentation_panels.panel_number, presentation_panels.display_name, presentation_panels.x, presentation_panels.y, presentation_panels.width, presentation_panels.height FROM presentation_panels WHERE presentation_panels.base_revision_id IN (?)": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT module_bays.id, module_bays.base_revision_id, module_bays.bay_key, module_bays.hardware_interface_key, module_bays.display_name, module_bays.mount_kind, module_bays.module_port_type_id, module_bays.module_bay_type_id, module_bays.panel_key, module_bays.kind, module_bays.x, module_bays.y, module_bays.width, module_bays.height FROM module_bays WHERE module_bays.base_revision_id IN (?) ORDER BY module_bays.bay_key": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT connection_points.id, connection_points.physical_object_id, connection_points.cardinality FROM connection_points WHERE connection_points.id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          47
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.connection_point_id, object_configurations.physical_object_id, built_in_endpoint_mappings.id, built_in_endpoint_definitions.id AS id_1, built_in_endpoint_definitions.port_type_id, built_in_endpoint_definitions.cardinality FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id JOIN object_configurations ON object_configurations.id = built_in_endpoint_mappings.configuration_id WHERE built_in_endpoint_mappings.connection_point_id IN (?\u2026) AND object_configurations.base_revision_id = built_in_endpoint_definitions.base_revision_id": {
+        "calls": 1,
+        "rows": [
+          47
+        ]
+      },
+      "SELECT module_endpoint_mappings.connection_point_id, object_configurations.physical_object_id, module_endpoint_mappings.id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.port_type_id FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN module_installations ON module_installations.id = module_endpoint_mappings.installation_id JOIN object_configurations ON object_configurations.id = module_installations.configuration_id WHERE module_endpoint_mappings.connection_point_id IN (?\u2026) AND module_installations.module_revision_id = module_endpoint_definitions.module_revision_id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT port_types.id, port_types.name, port_types.description, port_types.color, port_types.is_active, port_types.medium, port_types.members, port_types.compatibility_mode FROM port_types WHERE port_types.id IN (?)": {
+        "calls": 1,
+        "rows": [
+          1
+        ]
+      },
+      "SELECT network_interface_physical_owners.id, network_interface_physical_owners.interface_id, network_interface_physical_owners.physical_object_id, network_interfaces.id AS id_1, physical_objects.id AS id_2 FROM network_interface_physical_owners LEFT OUTER JOIN network_interfaces ON network_interfaces.id = network_interface_physical_owners.interface_id LEFT OUTER JOIN physical_objects ON physical_objects.id = network_interface_physical_owners.physical_object_id WHERE network_interface_physical_owners.physical_object_id IN (?) ORDER BY network_interface_physical_owners.interface_id, network_interface_physical_owners.id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      }
+    }
+  },
+  "focus_one": {
+    "calls": 28,
+    "rows": 227,
+    "shapes": {
+      "SELECT physical_objects.id FROM physical_objects WHERE physical_objects.id IN (?)": {
+        "calls": 1,
+        "rows": [
+          1
+        ]
+      },
+      "SELECT network_interface_physical_owners.id, network_interface_physical_owners.interface_id, network_interface_physical_owners.physical_object_id, network_interfaces.id AS id_1, physical_objects.id AS id_2 FROM network_interface_physical_owners LEFT OUTER JOIN network_interfaces ON network_interfaces.id = network_interface_physical_owners.interface_id LEFT OUTER JOIN physical_objects ON physical_objects.id = network_interface_physical_owners.physical_object_id WHERE network_interface_physical_owners.physical_object_id IN (?) ORDER BY network_interface_physical_owners.interface_id, network_interface_physical_owners.id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT connection_points.id, connection_points.physical_object_id, connection_points.cardinality, physical_objects.id AS id_1 FROM connection_points LEFT OUTER JOIN physical_objects ON physical_objects.id = connection_points.physical_object_id WHERE connection_points.physical_object_id IN (?) ORDER BY connection_points.id": {
+        "calls": 1,
+        "rows": [
+          24
+        ]
+      },
+      "WITH local_points AS (SELECT connection_points.id AS id FROM connection_points WHERE connection_points.physical_object_id IN (?)) SELECT connections.id, connections.point_a_id, connections.point_b_id, connections.cardinality, connection_members.id AS id_1, connection_members.connection_id, connection_members.index, connection_members.point_a_member, connection_members.point_b_member, connection_points_1.id AS id_2, connection_points_1.physical_object_id, connection_points_1.cardinality AS cardinality_1, connection_points_2.id AS id_3, connection_points_2.physical_object_id AS physical_object_id_1, connection_points_2.cardinality AS cardinality_2, count(connection_members.id) OVER (PARTITION BY connections.id) AS anon_1 FROM connections JOIN (SELECT connections.id AS id FROM connections JOIN local_points ON local_points.id = connections.point_a_id UNION SELECT connections.id AS id FROM connections JOIN local_points ON local_points.id = connections.point_b_id) AS anon_2 ON anon_2.id = connections.id LEFT OUTER JOIN connection_members ON connection_members.connection_id = connections.id JOIN connection_points AS connection_points_1 ON connection_points_1.id = connections.point_a_id JOIN connection_points AS connection_points_2 ON connection_points_2.id = connections.point_b_id ORDER BY connections.id, connection_members.index, connection_members.id": {
+        "calls": 1,
+        "rows": [
+          27
+        ]
+      },
+      "SELECT cables.id, cables.connection_id, cables.label, cables.fiber_type FROM cables WHERE cables.connection_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          23
+        ]
+      },
+      "SELECT entity_metadata.id, entity_metadata.physical_object_id, entity_metadata.network_interface_id, entity_metadata.connection_point_id, entity_metadata.key, entity_metadata.value FROM entity_metadata WHERE entity_metadata.physical_object_id IN (?\u2026) AND entity_metadata.key = ? ORDER BY entity_metadata.physical_object_id, entity_metadata.id": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT entity_metadata.id, entity_metadata.physical_object_id, entity_metadata.network_interface_id, entity_metadata.connection_point_id, entity_metadata.key, entity_metadata.value FROM entity_metadata WHERE entity_metadata.connection_point_id IN (?\u2026) AND entity_metadata.key = ? ORDER BY entity_metadata.connection_point_id, entity_metadata.id": {
+        "calls": 2,
+        "rows": [
+          0,
+          0
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.connection_point_id, built_in_endpoint_definitions.display_name FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id JOIN object_configurations ON object_configurations.id = built_in_endpoint_mappings.configuration_id AND object_configurations.base_revision_id = built_in_endpoint_definitions.base_revision_id WHERE built_in_endpoint_mappings.connection_point_id IN (?\u2026)": {
+        "calls": 2,
+        "rows": [
+          46,
+          24
+        ]
+      },
+      "SELECT module_endpoint_mappings.id, module_endpoint_mappings.installation_id, module_endpoint_mappings.definition_id, module_endpoint_mappings.connection_point_id, module_endpoint_mappings.network_interface_id, module_endpoint_definitions.port_type_id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.module_revision_id, module_endpoint_definitions.definition_key, module_endpoint_definitions.order_index, module_endpoint_definitions.display_name, module_endpoint_definitions.kind, module_installations.id AS id_2, module_installations.configuration_id, module_installations.parent_installation_id, module_installations.module_revision_id AS module_revision_id_1, module_installations.bay_key, module_installations.orientation, module_installations.layout FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN module_installations ON module_installations.id = module_endpoint_mappings.installation_id WHERE module_endpoint_mappings.connection_point_id IN (?\u2026)": {
+        "calls": 2,
+        "rows": [
+          0,
+          0
+        ]
+      },
+      "SELECT connection_points.id, connection_points.physical_object_id, connection_points.cardinality FROM connection_points WHERE connection_points.id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          24
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.connection_point_id, object_configurations.physical_object_id, built_in_endpoint_mappings.id, built_in_endpoint_definitions.id AS id_1, built_in_endpoint_definitions.port_type_id, built_in_endpoint_definitions.cardinality FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id JOIN object_configurations ON object_configurations.id = built_in_endpoint_mappings.configuration_id WHERE built_in_endpoint_mappings.connection_point_id IN (?\u2026) AND object_configurations.base_revision_id = built_in_endpoint_definitions.base_revision_id": {
+        "calls": 1,
+        "rows": [
+          24
+        ]
+      },
+      "SELECT module_endpoint_mappings.connection_point_id, object_configurations.physical_object_id, module_endpoint_mappings.id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.port_type_id FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN module_installations ON module_installations.id = module_endpoint_mappings.installation_id JOIN object_configurations ON object_configurations.id = module_installations.configuration_id WHERE module_endpoint_mappings.connection_point_id IN (?\u2026) AND module_installations.module_revision_id = module_endpoint_definitions.module_revision_id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT port_types.id, port_types.name, port_types.description, port_types.color, port_types.is_active, port_types.medium, port_types.members, port_types.compatibility_mode FROM port_types WHERE port_types.id IN (?)": {
+        "calls": 1,
+        "rows": [
+          1
+        ]
+      },
+      "SELECT entity_metadata.id, entity_metadata.physical_object_id, entity_metadata.network_interface_id, entity_metadata.connection_point_id, entity_metadata.key, entity_metadata.value FROM entity_metadata WHERE entity_metadata.physical_object_id IN (?) AND entity_metadata.key = ? ORDER BY entity_metadata.physical_object_id, entity_metadata.id": {
+        "calls": 2,
+        "rows": [
+          1,
+          1
+        ]
+      },
+      "SELECT object_configurations.id, object_configurations.base_revision_id, object_configurations.physical_object_id, base_template_revisions.id AS id_1, base_template_revisions.template_id, base_template_revisions.version_number, base_template_revisions.name, base_template_revisions.default_physical_object_class, base_template_revisions.body_kind, base_template_revisions.width, base_template_revisions.height, base_template_revisions.fill_color FROM object_configurations JOIN base_template_revisions ON base_template_revisions.id = object_configurations.base_revision_id WHERE object_configurations.physical_object_id IN (?)": {
+        "calls": 1,
+        "rows": [
+          1
+        ]
+      },
+      "SELECT presentation_panels.id, presentation_panels.base_revision_id, presentation_panels.panel_key, presentation_panels.face, presentation_panels.panel_number, presentation_panels.display_name, presentation_panels.x, presentation_panels.y, presentation_panels.width, presentation_panels.height FROM presentation_panels WHERE presentation_panels.base_revision_id IN (?) ORDER BY presentation_panels.panel_number": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.id, built_in_endpoint_mappings.configuration_id, built_in_endpoint_mappings.definition_id, built_in_endpoint_mappings.connection_point_id, built_in_endpoint_mappings.network_interface_id, built_in_endpoint_definitions.port_type_id, built_in_endpoint_definitions.id AS id_1, built_in_endpoint_definitions.base_revision_id, built_in_endpoint_definitions.slot_key, built_in_endpoint_definitions.display_name, built_in_endpoint_definitions.kind, built_in_endpoint_definitions.cardinality, built_in_endpoint_definitions.panel_key, built_in_endpoint_definitions.position_x, built_in_endpoint_definitions.position_y FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id WHERE built_in_endpoint_mappings.configuration_id IN (?) ORDER BY built_in_endpoint_definitions.slot_key": {
+        "calls": 1,
+        "rows": [
+          24
+        ]
+      },
+      "SELECT DISTINCT interface_physical_bindings.point_id, interface_physical_bindings.interface_id FROM interface_physical_bindings JOIN hardware_interface_associations ON hardware_interface_associations.interface_id = interface_physical_bindings.interface_id WHERE hardware_interface_associations.configuration_id IN (?)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT module_installations.id, module_installations.configuration_id, module_installations.parent_installation_id, module_installations.module_revision_id, module_installations.bay_key, module_installations.orientation, module_installations.layout FROM module_installations WHERE module_installations.configuration_id IN (?) ORDER BY module_installations.id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT hardware_interface_associations.id, hardware_interface_associations.interface_id, hardware_interface_associations.physical_object_id, hardware_interface_associations.configuration_id, hardware_interface_associations.parent_installation_id, hardware_interface_associations.bay_key, hardware_interface_associations.hardware_interface_key FROM hardware_interface_associations WHERE hardware_interface_associations.configuration_id IN (?)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT module_template_revisions.id, module_template_revisions.template_id, module_template_revisions.version_number, module_template_revisions.name, module_template_revisions.mount_kind, module_template_revisions.module_port_type_id, module_template_revisions.module_bay_type_id, module_template_revisions.geometry, module_template_revisions.module_places, module_template_revisions.internal_links, module_template_revisions.transceiver, module_templates.id AS id_1, module_templates.name AS name_1 FROM module_template_revisions JOIN module_templates ON module_templates.id = module_template_revisions.template_id WHERE module_template_revisions.id IN (NULL) AND (1 != 1)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT module_endpoint_mappings.id, module_endpoint_mappings.installation_id, module_endpoint_mappings.definition_id, module_endpoint_mappings.connection_point_id, module_endpoint_mappings.network_interface_id, module_endpoint_definitions.port_type_id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.module_revision_id, module_endpoint_definitions.definition_key, module_endpoint_definitions.order_index, module_endpoint_definitions.display_name, module_endpoint_definitions.kind, connection_points.cardinality, port_types.members FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN connection_points ON connection_points.id = module_endpoint_mappings.connection_point_id JOIN port_types ON port_types.id = module_endpoint_definitions.port_type_id WHERE module_endpoint_mappings.installation_id IN (NULL) AND (1 != 1) ORDER BY module_endpoint_definitions.order_index": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT presentation_panels.id, presentation_panels.base_revision_id, presentation_panels.panel_key, presentation_panels.face, presentation_panels.panel_number, presentation_panels.display_name, presentation_panels.x, presentation_panels.y, presentation_panels.width, presentation_panels.height FROM presentation_panels WHERE presentation_panels.base_revision_id IN (?)": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT module_bays.id, module_bays.base_revision_id, module_bays.bay_key, module_bays.hardware_interface_key, module_bays.display_name, module_bays.mount_kind, module_bays.module_port_type_id, module_bays.module_bay_type_id, module_bays.panel_key, module_bays.kind, module_bays.x, module_bays.y, module_bays.width, module_bays.height FROM module_bays WHERE module_bays.base_revision_id IN (?) ORDER BY module_bays.bay_key": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      }
+    }
+  },
+  "focus_two": {
+    "calls": 24,
+    "rows": 307,
+    "shapes": {
+      "SELECT physical_objects.id FROM physical_objects WHERE physical_objects.id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT network_interface_physical_owners.id, network_interface_physical_owners.interface_id, network_interface_physical_owners.physical_object_id, network_interfaces.id AS id_1, physical_objects.id AS id_2 FROM network_interface_physical_owners LEFT OUTER JOIN network_interfaces ON network_interfaces.id = network_interface_physical_owners.interface_id LEFT OUTER JOIN physical_objects ON physical_objects.id = network_interface_physical_owners.physical_object_id WHERE network_interface_physical_owners.physical_object_id IN (?\u2026) ORDER BY network_interface_physical_owners.interface_id, network_interface_physical_owners.id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT connection_points.id, connection_points.physical_object_id, connection_points.cardinality, physical_objects.id AS id_1 FROM connection_points LEFT OUTER JOIN physical_objects ON physical_objects.id = connection_points.physical_object_id WHERE connection_points.physical_object_id IN (?\u2026) ORDER BY connection_points.id": {
+        "calls": 1,
+        "rows": [
+          48
+        ]
+      },
+      "WITH local_points AS (SELECT connection_points.id AS id FROM connection_points WHERE connection_points.physical_object_id IN (?\u2026)) SELECT connections.id, connections.point_a_id, connections.point_b_id, connections.cardinality, connection_members.id AS id_1, connection_members.connection_id, connection_members.index, connection_members.point_a_member, connection_members.point_b_member, connection_points_1.id AS id_2, connection_points_1.physical_object_id, connection_points_1.cardinality AS cardinality_1, connection_points_2.id AS id_3, connection_points_2.physical_object_id AS physical_object_id_1, connection_points_2.cardinality AS cardinality_2, count(connection_members.id) OVER (PARTITION BY connections.id) AS anon_1 FROM connections JOIN (SELECT connections.id AS id FROM connections JOIN local_points ON local_points.id = connections.point_a_id UNION SELECT connections.id AS id FROM connections JOIN local_points ON local_points.id = connections.point_b_id) AS anon_2 ON anon_2.id = connections.id LEFT OUTER JOIN connection_members ON connection_members.connection_id = connections.id JOIN connection_points AS connection_points_1 ON connection_points_1.id = connections.point_a_id JOIN connection_points AS connection_points_2 ON connection_points_2.id = connections.point_b_id ORDER BY connections.id, connection_members.index, connection_members.id": {
+        "calls": 1,
+        "rows": [
+          31
+        ]
+      },
+      "SELECT cables.id, cables.connection_id, cables.label, cables.fiber_type FROM cables WHERE cables.connection_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          23
+        ]
+      },
+      "SELECT entity_metadata.id, entity_metadata.physical_object_id, entity_metadata.network_interface_id, entity_metadata.connection_point_id, entity_metadata.key, entity_metadata.value FROM entity_metadata WHERE entity_metadata.connection_point_id IN (?\u2026) AND entity_metadata.key = ? ORDER BY entity_metadata.connection_point_id, entity_metadata.id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.connection_point_id, built_in_endpoint_definitions.display_name FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id JOIN object_configurations ON object_configurations.id = built_in_endpoint_mappings.configuration_id AND object_configurations.base_revision_id = built_in_endpoint_definitions.base_revision_id WHERE built_in_endpoint_mappings.connection_point_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          48
+        ]
+      },
+      "SELECT module_endpoint_mappings.id, module_endpoint_mappings.installation_id, module_endpoint_mappings.definition_id, module_endpoint_mappings.connection_point_id, module_endpoint_mappings.network_interface_id, module_endpoint_definitions.port_type_id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.module_revision_id, module_endpoint_definitions.definition_key, module_endpoint_definitions.order_index, module_endpoint_definitions.display_name, module_endpoint_definitions.kind, module_installations.id AS id_2, module_installations.configuration_id, module_installations.parent_installation_id, module_installations.module_revision_id AS module_revision_id_1, module_installations.bay_key, module_installations.orientation, module_installations.layout FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN module_installations ON module_installations.id = module_endpoint_mappings.installation_id WHERE module_endpoint_mappings.connection_point_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT connection_points.id, connection_points.physical_object_id, connection_points.cardinality FROM connection_points WHERE connection_points.id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          48
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.connection_point_id, object_configurations.physical_object_id, built_in_endpoint_mappings.id, built_in_endpoint_definitions.id AS id_1, built_in_endpoint_definitions.port_type_id, built_in_endpoint_definitions.cardinality FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id JOIN object_configurations ON object_configurations.id = built_in_endpoint_mappings.configuration_id WHERE built_in_endpoint_mappings.connection_point_id IN (?\u2026) AND object_configurations.base_revision_id = built_in_endpoint_definitions.base_revision_id": {
+        "calls": 1,
+        "rows": [
+          48
+        ]
+      },
+      "SELECT module_endpoint_mappings.connection_point_id, object_configurations.physical_object_id, module_endpoint_mappings.id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.port_type_id FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN module_installations ON module_installations.id = module_endpoint_mappings.installation_id JOIN object_configurations ON object_configurations.id = module_installations.configuration_id WHERE module_endpoint_mappings.connection_point_id IN (?\u2026) AND module_installations.module_revision_id = module_endpoint_definitions.module_revision_id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT port_types.id, port_types.name, port_types.description, port_types.color, port_types.is_active, port_types.medium, port_types.members, port_types.compatibility_mode FROM port_types WHERE port_types.id IN (?)": {
+        "calls": 1,
+        "rows": [
+          1
+        ]
+      },
+      "SELECT entity_metadata.id, entity_metadata.physical_object_id, entity_metadata.network_interface_id, entity_metadata.connection_point_id, entity_metadata.key, entity_metadata.value FROM entity_metadata WHERE entity_metadata.physical_object_id IN (?\u2026) AND entity_metadata.key = ? ORDER BY entity_metadata.physical_object_id, entity_metadata.id": {
+        "calls": 2,
+        "rows": [
+          2,
+          2
+        ]
+      },
+      "SELECT object_configurations.id, object_configurations.base_revision_id, object_configurations.physical_object_id, base_template_revisions.id AS id_1, base_template_revisions.template_id, base_template_revisions.version_number, base_template_revisions.name, base_template_revisions.default_physical_object_class, base_template_revisions.body_kind, base_template_revisions.width, base_template_revisions.height, base_template_revisions.fill_color FROM object_configurations JOIN base_template_revisions ON base_template_revisions.id = object_configurations.base_revision_id WHERE object_configurations.physical_object_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT presentation_panels.id, presentation_panels.base_revision_id, presentation_panels.panel_key, presentation_panels.face, presentation_panels.panel_number, presentation_panels.display_name, presentation_panels.x, presentation_panels.y, presentation_panels.width, presentation_panels.height FROM presentation_panels WHERE presentation_panels.base_revision_id IN (?) ORDER BY presentation_panels.panel_number": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT built_in_endpoint_mappings.id, built_in_endpoint_mappings.configuration_id, built_in_endpoint_mappings.definition_id, built_in_endpoint_mappings.connection_point_id, built_in_endpoint_mappings.network_interface_id, built_in_endpoint_definitions.port_type_id, built_in_endpoint_definitions.id AS id_1, built_in_endpoint_definitions.base_revision_id, built_in_endpoint_definitions.slot_key, built_in_endpoint_definitions.display_name, built_in_endpoint_definitions.kind, built_in_endpoint_definitions.cardinality, built_in_endpoint_definitions.panel_key, built_in_endpoint_definitions.position_x, built_in_endpoint_definitions.position_y FROM built_in_endpoint_mappings JOIN built_in_endpoint_definitions ON built_in_endpoint_definitions.id = built_in_endpoint_mappings.definition_id WHERE built_in_endpoint_mappings.configuration_id IN (?\u2026) ORDER BY built_in_endpoint_definitions.slot_key": {
+        "calls": 1,
+        "rows": [
+          48
+        ]
+      },
+      "SELECT DISTINCT interface_physical_bindings.point_id, interface_physical_bindings.interface_id FROM interface_physical_bindings JOIN hardware_interface_associations ON hardware_interface_associations.interface_id = interface_physical_bindings.interface_id WHERE hardware_interface_associations.configuration_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT module_installations.id, module_installations.configuration_id, module_installations.parent_installation_id, module_installations.module_revision_id, module_installations.bay_key, module_installations.orientation, module_installations.layout FROM module_installations WHERE module_installations.configuration_id IN (?\u2026) ORDER BY module_installations.id": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT hardware_interface_associations.id, hardware_interface_associations.interface_id, hardware_interface_associations.physical_object_id, hardware_interface_associations.configuration_id, hardware_interface_associations.parent_installation_id, hardware_interface_associations.bay_key, hardware_interface_associations.hardware_interface_key FROM hardware_interface_associations WHERE hardware_interface_associations.configuration_id IN (?\u2026)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT module_template_revisions.id, module_template_revisions.template_id, module_template_revisions.version_number, module_template_revisions.name, module_template_revisions.mount_kind, module_template_revisions.module_port_type_id, module_template_revisions.module_bay_type_id, module_template_revisions.geometry, module_template_revisions.module_places, module_template_revisions.internal_links, module_template_revisions.transceiver, module_templates.id AS id_1, module_templates.name AS name_1 FROM module_template_revisions JOIN module_templates ON module_templates.id = module_template_revisions.template_id WHERE module_template_revisions.id IN (NULL) AND (1 != 1)": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT module_endpoint_mappings.id, module_endpoint_mappings.installation_id, module_endpoint_mappings.definition_id, module_endpoint_mappings.connection_point_id, module_endpoint_mappings.network_interface_id, module_endpoint_definitions.port_type_id, module_endpoint_definitions.id AS id_1, module_endpoint_definitions.module_revision_id, module_endpoint_definitions.definition_key, module_endpoint_definitions.order_index, module_endpoint_definitions.display_name, module_endpoint_definitions.kind, connection_points.cardinality, port_types.members FROM module_endpoint_mappings JOIN module_endpoint_definitions ON module_endpoint_definitions.id = module_endpoint_mappings.definition_id JOIN connection_points ON connection_points.id = module_endpoint_mappings.connection_point_id JOIN port_types ON port_types.id = module_endpoint_definitions.port_type_id WHERE module_endpoint_mappings.installation_id IN (NULL) AND (1 != 1) ORDER BY module_endpoint_definitions.order_index": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      },
+      "SELECT presentation_panels.id, presentation_panels.base_revision_id, presentation_panels.panel_key, presentation_panels.face, presentation_panels.panel_number, presentation_panels.display_name, presentation_panels.x, presentation_panels.y, presentation_panels.width, presentation_panels.height FROM presentation_panels WHERE presentation_panels.base_revision_id IN (?)": {
+        "calls": 1,
+        "rows": [
+          2
+        ]
+      },
+      "SELECT module_bays.id, module_bays.base_revision_id, module_bays.bay_key, module_bays.hardware_interface_key, module_bays.display_name, module_bays.mount_kind, module_bays.module_port_type_id, module_bays.module_bay_type_id, module_bays.panel_key, module_bays.kind, module_bays.x, module_bays.y, module_bays.width, module_bays.height FROM module_bays WHERE module_bays.base_revision_id IN (?) ORDER BY module_bays.bay_key": {
+        "calls": 1,
+        "rows": [
+          0
+        ]
+      }
+    }
+  }
+}
