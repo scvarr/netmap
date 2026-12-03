@@ -1,0 +1,15 @@
+2026-12-03 07:41:04.378 UTC [3502] ERROR:  deadlock detected at character 569
+2026-12-03 07:41:04.378 UTC [3502] DETAIL:  Process 3502 waits for AccessShareLock on relation 17254 of database 16384; blocked by process 5906.
+	Process 5906 waits for AccessExclusiveLock on relation 17056 of database 16384; blocked by process 3502.
+2026-12-03 07:41:09.136 UTC [3503] ERROR:  deadlock detected at character 569
+2026-12-03 07:41:09.136 UTC [3503] DETAIL:  Process 3503 waits for AccessShareLock on relation 17254 of database 16384; blocked by process 5906.
+	Process 5906 waits for AccessExclusiveLock on relation 17056 of database 16384; blocked by process 3503.
+2026-12-03 07:41:10.166 UTC [5585] ERROR:  deadlock detected at character 569
+2026-12-03 07:41:10.166 UTC [5585] DETAIL:  Process 5585 waits for AccessShareLock on relation 17254 of database 16384; blocked by process 5906.
+	Process 5906 waits for AccessExclusiveLock on relation 17056 of database 16384; blocked by process 5585.
+2026-12-03 07:41:10.205 UTC [3505] ERROR:  deadlock detected at character 569
+2026-12-03 07:41:10.205 UTC [3505] DETAIL:  Process 3505 waits for AccessShareLock on relation 17254 of database 16384; blocked by process 5906.
+	Process 5906 waits for AccessExclusiveLock on relation 17037 of database 16384; blocked by process 3505.
+2026-12-03 07:41:11.166 UTC [5906] ERROR:  deadlock detected
+2026-12-03 07:41:11.166 UTC [5906] DETAIL:  Process 5906 waits for AccessExclusiveLock on relation 17037 of database 16384; blocked by process 5509.
+	Process 5509 waits for AccessShareLock on relation 17254 of database 16384; blocked by process 5906.

@@ -1,0 +1,29 @@
+{
+  "checkedAt": "2026-12-03T10:59:36.6267227+03:00",
+  "projects": [
+    {
+      "Name": "netmap",
+      "Status": "running(3)"
+    },
+    {
+      "Name": "netmap-tech-01",
+      "Status": "exited(3)"
+    }
+  ],
+  "labBefore": [
+    "netmap-tech-01-perf-frontend-1 Up 3 minutes (healthy) netmap-tech-01",
+    "netmap-tech-01-perf-backend-1 Up 3 minutes (healthy) netmap-tech-01",
+    "netmap-tech-01-perf-db-1 Up 45 minutes (healthy) netmap-tech-01"
+  ],
+  "labAfter": [
+    "netmap-tech-01-perf-frontend-1 Exited (0) 1 second ago netmap-tech-01",
+    "netmap-tech-01-perf-backend-1 Exited (0) Less than a second ago netmap-tech-01",
+    "netmap-tech-01-perf-db-1 Exited (0) Less than a second ago netmap-tech-01"
+  ],
+  "mainContainers": [
+    "/netmap-frontend-1 92ad39488903 2026-11-27T06:36:07.563275105Z healthy netmap",
+    "/netmap-backend-1 4aa91c9b4222 2026-11-27T06:36:05.145638613Z healthy netmap",
+    "/netmap-db-1 3ba952234204 2026-11-27T06:10:42.624882824Z healthy netmap"
+  ],
+  "labVolume": "netmap-tech-01_lab_pgdata"
+}

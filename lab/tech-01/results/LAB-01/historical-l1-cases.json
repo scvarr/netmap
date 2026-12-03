@@ -1,0 +1,30 @@
+{
+  "object-12": [
+    "/v1/traces/physical-objects/l1",
+    {
+      "from_physical_object_id": "cf520065-71c7-41e9-b621-3eefeb202949",
+      "to_physical_object_id": "cf520065-71c7-41e9-b621-3eefeb202949"
+    }
+  ],
+  "interface-12": [
+    "/v1/traces/interfaces/physical",
+    {
+      "from_interface_id": "67cd5110-bc48-4093-9d6f-e5bd06e29ba1",
+      "to_interface_id": "75ac7ab3-9202-40ac-8107-2c1fb2e99f3f"
+    }
+  ],
+  "object-24": [
+    "/v1/traces/physical-objects/l1",
+    {
+      "from_physical_object_id": "5c8f34b3-2535-406b-b33e-b2d32084d409",
+      "to_physical_object_id": "5c8f34b3-2535-406b-b33e-b2d32084d409"
+    }
+  ],
+  "interface-24": [
+    "/v1/traces/interfaces/physical",
+    {
+      "from_interface_id": "8664bc3c-78b5-4d63-bf7d-b761398d769b",
+      "to_interface_id": "c318c4cd-a942-4996-97ea-dc3ca5927dc0"
+    }
+  ]
+}

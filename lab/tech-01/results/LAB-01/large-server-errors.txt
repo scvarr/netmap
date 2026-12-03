@@ -1,0 +1,4 @@
+INFO:     127.0.0.1 - "GET /v1/topology/physical-objects/93bd7654-fdbd-51f9-9a9a-b7099eac7328 HTTP/1.1" 500 Internal Server Error
+sqlalchemy.exc.OperationalError: (psycopg.OperationalError) sending query and params failed: number of parameters must be between 0 and 65535
+INFO:     127.0.0.1 - "POST /v1/topology/projection HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1 - "GET /v1/catalog/inventory HTTP/1.1" 500 Internal Server Error

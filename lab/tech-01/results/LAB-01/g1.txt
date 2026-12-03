@@ -1,0 +1,58 @@
+.................................F............                           [100%]
+=================================== FAILURES ===================================
+__________ test_historical_manual_workspace_variant_remains_readable ___________
+
+    def test_historical_manual_workspace_variant_remains_readable():
+        from app.database import SessionLocal
+        from app.workspace_portability import export_package, validate_package, import_package, reset_dataset
+        client.post('/v1/maps', json={"name": "Historical manual"})
+        with SessionLocal() as session:
+            package = export_package(session)
+        for variant in package['presentation']['MapPresentationVariant']:
+            variant.pop('automatic_layout')
+>       validate_package(package)
+
+tests/test_automatic_location_layout.py:73:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+package = {'authoring': {'BaseInternalLink': [], 'BaseTemplate': [], 'BaseTemplateCandidate': [], 'BaseTemplateDraft': [], ...},...ion': [], 'ConnectionMember': [], 'ConnectionPoint': [], ...}, 'format': 'netmap-workspace', 'format_version': 17, ...}
+
+    def validate_package(package: object) -> dict:
+        if not isinstance(package, dict) or package.get("format") != FORMAT:
+            raise PackageError("Not a NetMap workspace package")
+        version = package.get("format_version")
+        if type(version) is not int or version != FORMAT_VERSION:
+            raise PackageError("Unsupported NetMap workspace format_version")
+        profiles = ("module_geometry_version", "module_layout_version", "module_places_version")
+        sections = ("canonical", "authoring", "presentation", "settings")
+        if set(package) != {"format", "format_version", *profiles, *sections}:
+            raise PackageError("Incomplete or unknown package sections")
+        if any(type(package[key]) is not int or package[key] != 1 for key in profiles):
+            raise PackageError("Unsupported module profile")
+
+        specs = _specs()
+        result = {}
+        for section in sections:
+            expected = {name for part, name, _, _ in specs if part == section}
+            if not isinstance(package[section], dict) or set(package[section]) != expected:
+                raise PackageError(f"Incomplete {section} section")
+        for section, name, model, fields in specs:
+            records = package[section][name]
+            if not isinstance(records, list):
+                raise PackageError(f"{name} must be a list")
+            columns = {column.key: column for column in model.__table__.columns}
+            parsed = []
+            ids = set()
+            required_fields = expected_fields = set(fields)
+            if model is models.ModuleTemplateRevision:
+                required_fields = expected_fields - {"transceiver", "internal_links"}
+            if model is models.Cable:
+                required_fields = expected_fields - {"fiber_type"}
+            for record in records:
+                if not isinstance(record, dict) or not required_fields <= record.keys() <= expected_fields:
+>                   raise PackageError(f"{name} has incomplete or unknown fields")
+E                   app.workspace_portability.PackageError: MapPresentationVariant has incomplete or unknown fields
+
+app/workspace_portability.py:216: PackageError
+=========================== short test summary info ============================
+FAILED tests/test_automatic_location_layout.py::test_historical_manual_workspace_variant_remains_readable

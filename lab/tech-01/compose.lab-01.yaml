@@ -1,0 +1,20 @@
+services:
+  perf-db:
+    cpus: 2
+    mem_limit: 4500m
+    volumes:
+      - lab_pgdata:/var/lib/postgresql/data
+  perf-backend:
+    cpus: 1.75
+    mem_limit: 2900m
+    ports:
+      - '127.0.0.1:18101:8000'
+    volumes:
+      - ./lab/tech-01:/lab:ro
+  perf-frontend:
+    cpus: 0.25
+    mem_limit: 200m
+    ports: !override
+      - '127.0.0.1:15101:80'
+volumes:
+  lab_pgdata:

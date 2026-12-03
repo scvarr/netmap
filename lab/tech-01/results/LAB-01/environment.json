@@ -1,0 +1,153 @@
+{
+  "measuredAt": "2026-12-03T10:28:03.1063372+03:00",
+  "branch": "lab/tech-01",
+  "base": "1c4f275844b8e1fc00889b4065aed6f4168a6993",
+  "main": "1c4f275844b8e1fc00889b4065aed6f4168a6993",
+  "dockerServer": "28.4.0",
+  "compose": "2.39.4-desktop.1",
+  "dockerVm": "Docker Desktop (containerized) | 14 CPUs | 8328126464 bytes",
+  "os": {
+    "Caption": "Майкрософт Windows 10 Pro",
+    "Version": "10.0.19045",
+    "TotalVisibleMemorySize": 33376864
+  },
+  "cpu": {
+    "Name": "Intel(R) Core(TM) i7-14700KF",
+    "NumberOfCores": 20,
+    "NumberOfLogicalProcessors": 28
+  },
+  "memory": [
+    {
+      "SMBIOSMemoryType": 34,
+      "Capacity": 17179869184
+    },
+    {
+      "SMBIOSMemoryType": 34,
+      "Capacity": 17179869184
+    }
+  ],
+  "gpu": "NVIDIA GeForce RTX 5080, 16303 MiB, 621.01",
+  "display": {
+    "Name": "NVIDIA GeForce RTX 5080",
+    "CurrentHorizontalResolution": 2560,
+    "CurrentVerticalResolution": 1440,
+    "CurrentRefreshRate": 59
+  },
+  "dockerStorage": {
+    "FriendlyName": "Samsung SSD 980 PRO 500GB"
+  },
+  "projectMount": {
+    "Type": "volume",
+    "Name": "netmap-tech-01_lab_pgdata",
+    "Source": "/var/lib/docker/volumes/netmap-tech-01_lab_pgdata/_data",
+    "Destination": "/var/lib/postgresql/data",
+    "Driver": "local",
+    "Mode": "rw",
+    "RW": true,
+    "Propagation": ""
+  },
+  "projects": [
+    {
+      "Name": "netmap",
+      "Status": "running(3)"
+    },
+    {
+      "Name": "netmap-ccap-base-proof",
+      "Status": "exited(2)"
+    },
+    {
+      "Name": "netmap-ccap0103a",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-ccap0103b",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-ccap0104a",
+      "Status": "exited(2)"
+    },
+    {
+      "Name": "netmap-ccap0104b",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-g1-corrective-01",
+      "Status": "exited(2)"
+    },
+    {
+      "Name": "netmap-g1-verify-01",
+      "Status": "exited(2)"
+    },
+    {
+      "Name": "netmap-l1-optical-01a",
+      "Status": "exited(2)"
+    },
+    {
+      "Name": "netmap-l1-optical-01b",
+      "Status": "exited(2)"
+    },
+    {
+      "Name": "netmap-l1-optical-01b-corrective",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-l1-optical-01b-corrective-tests",
+      "Status": "exited(2)"
+    },
+    {
+      "Name": "netmap-l1-optical-baseline",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-l1-optical-browser",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-l1-optical-s2",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-l1-trace-perf-01",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-mod03b1",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-mod03b2c",
+      "Status": "exited(2)"
+    },
+    {
+      "Name": "netmap-mod03c3",
+      "Status": "exited(1)"
+    },
+    {
+      "Name": "netmap-tech-01",
+      "Status": "running(3)"
+    }
+  ],
+  "activeLabels": [
+    "netmap-tech-01-perf-frontend-1 netmap-tech-01 perf-frontend",
+    "netmap-tech-01-perf-backend-1 netmap-tech-01 perf-backend",
+    "netmap-tech-01-perf-db-1 netmap-tech-01 perf-db",
+    "netmap-frontend-1 netmap frontend",
+    "netmap-backend-1 netmap backend",
+    "netmap-db-1 netmap db"
+  ],
+  "serverLimits": [
+    "/netmap-tech-01-perf-db-1 2000000000 4718592000",
+    "/netmap-tech-01-perf-backend-1 1750000000 3040870400",
+    "/netmap-tech-01-perf-frontend-1 250000000 209715200"
+  ],
+  "dockerStats": [
+    "netmap-tech-01-perf-frontend-1 0.00% 12.16MiB / 200MiB",
+    "netmap-tech-01-perf-backend-1 100.15% 269MiB / 2.832GiB",
+    "netmap-tech-01-perf-db-1 13.54% 153.7MiB / 4.395GiB",
+    "netmap-frontend-1 1.13% 12.48MiB / 7.756GiB",
+    "netmap-backend-1 0.09% 94.45MiB / 7.756GiB",
+    "netmap-db-1 2.70% 81.97MiB / 7.756GiB"
+  ],
+  "otherProjectsSeen": 6
+}

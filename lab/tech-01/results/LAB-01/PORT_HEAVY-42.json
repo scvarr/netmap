@@ -1,0 +1,531 @@
+{
+  "profile": "PORT_HEAVY",
+  "seed": 42,
+  "copies": 1,
+  "counts": {
+    "locations": 32,
+    "physical_objects": 256,
+    "connection_points": 18432,
+    "connections": 10752,
+    "connection_members": 12288,
+    "cables": 6144,
+    "built_in_endpoint_mappings": 18432,
+    "module_installations": 0,
+    "saved_maps": 4,
+    "map_placements": 386,
+    "channel_positions": 24576,
+    "internal_pairs": 6144,
+    "racks": 16
+  },
+  "location_depth": 4,
+  "fixture_rows_sha256": "16187fbba510f0b298ca3f41ba4f74719629cd7b6aae467a9f7b192aa26ce577",
+  "maps": {
+    "OVERVIEW": "c996d88a-a92d-5237-94c0-c02d2bcd446b",
+    "FOCUS": "fbdefe55-bb73-5323-bbae-032a36bdfcc6",
+    "AREA": "d0168a88-279f-59e1-b784-02514ef04998",
+    "AREA-3": "f2921f95-d9d2-5792-a808-18db54fe29fe"
+  },
+  "memberships": {
+    "OVERVIEW": 256,
+    "FOCUS": 2,
+    "AREA": 64,
+    "AREA-3": 64
+  },
+  "focus_objects": [
+    "93bd7654-fdbd-51f9-9a9a-b7099eac7328",
+    "0b3072b2-1626-5b87-bff9-ea5230b03882"
+  ],
+  "focus_points": [
+    "dc3b3942-f2ef-50bc-93b4-81d21ac238b3",
+    "1b0cd74b-4964-5fe2-ae6f-1b7e5f423c8b"
+  ],
+  "rack_ids": [
+    "910ca72f-0249-506d-b507-01e7de0903d4",
+    "92998fb1-b4bb-5d62-96a3-43588b02b74e",
+    "221ae2f0-5a91-5d7b-9760-bcd75b6de612",
+    "681259e5-a51e-5206-86ea-0eb19d6dc58c"
+  ],
+  "first_cable": "e68bf050-66f0-53ca-832e-34f37b7c3071",
+  "pairs": [
+    {
+      "from": {
+        "point_id": "dc3b3942-f2ef-50bc-93b4-81d21ac238b3",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "b3f4d94e-aaeb-58c7-8cb9-83878fa1a3b6",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "4995cec3-a923-5b07-a87b-7652e802b936",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "dc340495-ef48-54ce-b56b-2abe8c9feca3",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "07079571-e6c7-5cfb-902c-8d47c1bfb95c",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "8de13f5a-d4fb-50bb-8a30-ee80d43e6676",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "3fab7bc4-6835-5da4-8e23-4e66af1a903d",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "f07d305c-0554-5ee0-9381-635b598bd8f3",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "5642d74d-d19c-517a-b97a-6e91bfa6713d",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "a4868fa1-b3a3-5de1-8b43-fd16ed6dfb9b",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "0f5e0867-e7ad-5fcb-91be-5e595eac3699",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "57165d6f-346c-551c-8a18-5ab63647db95",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "222930c7-4b5b-5449-a577-0bf37625bbd6",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "20b416c1-d47d-5096-a5ab-181a0c4613b1",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "006ff520-cd76-5f13-848f-ae6e7b41daf9",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "9c7b522a-8bb0-5f35-b0d2-243126035460",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "a046b788-9b05-5957-9955-372db7467364",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "c8a411bc-1bcf-57d7-a26d-80c1fed07fa7",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "f43c87ef-ebde-5758-8e2b-63fe073d6f6d",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "d90a2d27-087e-5097-a6df-16a029c5f214",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "e9e635c8-56a4-5324-a169-b397dc91eced",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "663ebad0-eb0e-51ca-bde2-7693fe5d53e0",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "acc49fa9-a6dc-55ab-a96f-aeca7736c528",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "5bd16fe8-60b6-53ba-997f-a2a921339131",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "b5c6a020-3d76-5303-952e-aa03efdb67f0",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "114cc129-72e3-5505-ab35-714bf3483f72",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "cd107c4c-ffd4-5bcc-8684-bfdd6e5ea5eb",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "c2effd07-6458-5bdf-ae48-35b81bfac286",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "d65dbb51-e392-5704-a071-8e7d74513c90",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "6a5ede5a-344e-503a-951c-e68877767bec",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "1fef6718-a413-5aa1-97ca-b619a94cac7a",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "dddcdb88-40f8-5926-8dd5-d51183b87143",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "c21ff500-e48c-5b57-a8d7-149d9339ce50",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "75163fc8-afe9-57ff-9588-aeea053871e4",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "6e968c2d-f89a-54c3-a58a-8c89b61b9a42",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "43be2593-5638-5426-b78f-4a400f1db979",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "2b8b0d18-be9e-5704-9814-5d5b6f4e2dd4",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "93ec3172-b24b-5378-beca-a4f539390535",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "cd187574-8f56-5265-995e-3759b469b9c6",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "3721e01b-547d-55a8-8454-3d33a0b1fde8",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "a976e6fa-c5c3-5e8e-9b7d-5e8dc0b0fade",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "db7d5d2d-1ca0-52dc-8b3b-c25265bf0cfc",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "e02cd71f-6b57-5d3b-ba4a-c484a3892690",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "c9c086f6-910c-5ee4-bfb4-8e2b54cca3c4",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "ac538256-a360-52b6-96e0-4a21e7449c8b",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "f6118d71-42f5-56d3-9580-038d8e2fda90",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "6ed5ec71-6930-5ccf-8a4f-360c50603843",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "38972d38-9860-596a-9ac2-0fbb437e1903",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "2a84d921-cf1a-5d65-9da5-fc73a551bbe0",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "81ba936f-f1b4-5738-a3c7-5310ed44670a",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "721d06b5-5454-58b7-84a9-325a5f0b1572",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "e12d6ee2-95e2-520c-951c-c16208b41799",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "4ce299b5-af63-56ca-bfc4-7fa8cc2ca8ee",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "a545b018-d9e7-52cb-b74e-d5ba71f4f3e8",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "900b08f4-2cd5-5690-a4c9-64de041773c5",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "45d2f683-8091-576b-959d-3957c515a93a",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "c76341f2-1610-5955-ac77-b4b14c7a1d9f",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "453fc32b-7751-5469-8a49-f7cc70078cc9",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "3eabd64c-3b7d-582f-91e6-d875b667cc15",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "e91d7332-a3e3-5faa-9d46-3cec4b9bd8a5",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "c1fc1552-ac06-5f24-92aa-f7524b4e8eb5",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "56b27d06-f18f-5c2d-8884-9c425460cfda",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "bc7cf2af-1425-557f-9617-16c57f8db4e8",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "82b70ca0-f84e-5e8d-abee-56f784160a05",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "fec0a15a-acc8-5ad9-baf5-077ab04da15e",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "70aaeb00-70ce-5b11-8c66-4decb42ac267",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "bd5d4f40-f99e-50ba-9fbd-1f7cde5c44a5",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "602ca406-858b-5781-9436-e366607b009e",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "d9966885-5c7b-5989-a369-12f99c8d8bb6",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "7d4bf528-0068-5327-8cdf-625cd22bef82",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "055c11c5-38fd-50a2-906e-7ccbf30e9007",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "a1177163-4287-575f-8aba-e2b048f5dc70",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "0eecdcce-d397-54e2-b8ce-26246fe6178c",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "a0e05453-b5e3-52ae-b320-6d605a948a10",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "bb01238a-5951-5bdf-990e-232bfc1f1195",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "c6d93d69-4b58-5c86-abc9-5562c748c70f",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "c60cdaa6-c5a6-5f4b-b3e5-5d833d229649",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "0b171277-0fc3-51a4-802b-2200e458fa3d",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "52116197-0826-5fa3-bd96-1f1a12645fad",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "7c4a3e5f-cfb1-5f35-8c65-a7c282d5c1a4",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "8f56d149-a37a-5073-bb59-cdd0283a0aae",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "a633e5be-eebd-588b-bf54-f4c7a76167bc",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "2331a5d9-8eba-5434-b678-306dd454f67b",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "182de49c-aabb-5ec2-8d11-81cd7bec92ad",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "21acc0d5-e311-57a4-8352-fc5a974e384f",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "84202f5c-ec9f-546b-9fa0-814c43488067",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "ab88173d-3232-534b-87fb-4945c18ff83c",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "ba90b0f2-11a4-53ec-aeec-078bc10c2ce3",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "1aaa15f0-104a-57a6-9fbe-a2daa8b7d48e",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "733c90b1-b6e6-5e5b-a792-0eaf16a814c9",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "ebd5e450-f401-5f53-a1f7-3b86c451b432",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "2d03306a-e306-5f4c-87fd-517fb495b487",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "e5768bfc-8b1a-5863-96ac-a8c125c3bf31",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "44c2a858-10f3-5ba0-a987-de90c115bd1e",
+        "member_index": 1
+      }
+    },
+    {
+      "from": {
+        "point_id": "2d81fea5-b018-5116-b8d3-ae8d229e5358",
+        "member_index": 1
+      },
+      "to": {
+        "point_id": "21e982a1-7e96-54f4-a511-fe147a9aa650",
+        "member_index": 1
+      }
+    }
+  ]
+}

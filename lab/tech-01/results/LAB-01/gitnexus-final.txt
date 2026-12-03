@@ -1,0 +1,35 @@
+Changes: 79 files, 126 symbols
+Documentation sections changed: 9
+Affected processes: 17
+Risk level: critical
+
+Changed symbols:
+  Const fixture → frontend/perf/lab-01.mjs
+  Const baseURL → frontend/perf/lab-01.mjs
+  Const map → frontend/perf/lab-01.mjs
+  Const width → frontend/perf/lab-01.mjs
+  Const height → frontend/perf/lab-01.mjs
+  Const latency → frontend/perf/lab-01.mjs
+  Const timeout → frontend/perf/lab-01.mjs
+  Const seriesBudget → frontend/perf/lab-01.mjs
+  Const browser → frontend/perf/lab-01.mjs
+  Const records → frontend/perf/lab-01.mjs
+  Function emit → frontend/perf/lab-01.mjs
+  Function diagnosticUrl → frontend/perf/lab-01.mjs
+  Function open → frontend/perf/lab-01.mjs
+  Function fn_50_21 → frontend/perf/lab-01.mjs
+  Function fn_56_22 → frontend/perf/lab-01.mjs
+... and 111 more
+
+Affected execution flows:
+  • Record_member_read → ModelError (4 steps) — changed: record_member_read
+  • Repeat → ReadPage (4 steps) — changed: loadCatalog, repeat, run, readPage
+  • Main → Stable_id (4 steps) — changed: main, key, build
+  • Main → Timed (4 steps) — changed: main, diagnostic
+  • Main → Timed_walk (4 steps) — changed: main, diagnostic
+  • Repeat → Emit (3 steps) — changed: repeat, run, emit
+  • Main → Bulk_endpoint (3 steps) — changed: main, bulk_endpoint, build
+  • Main → Save (3 steps) — changed: main, save, build
+  • Main → Compact_plan (3 steps) — changed: main, diagnostic, compact_plan
+  • Main → Instrument (3 steps) — changed: main, instrument, diagnostic
+... and 7 more
