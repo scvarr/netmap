@@ -2,7 +2,15 @@
 
 ## CURRENT
 
-База переноса TECH-01 — `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Описанный ниже CURRENT восходит к принятому срезу G2-документации (`848a21f3753ea0974f3d6f9706213f52da5aebad`, проверенный код `57a44fe33a6ba08e6ac5001400165e7e35b763e9`).
+**R01-00 · Clean Foundation — IMPLEMENTED.** Штатный проект `netmap-g2`
+запускает PostgreSQL, FastAPI и Nginx со стартовым экраном на React.
+Независимая линия Alembic начинается с `g2_0001`. Пока экран проверяет
+доступность сервера и БД. Workspace, доступ и инженерные операции идут
+следующими этапами. [Запуск и проверки](../README.md).
+
+## Исторический G1
+
+База переноса TECH-01 — `1c4f275844b8e1fc00889b4065aed6f4168a6993`. Заархивированное состояние восходит к принятому срезу G2-документации (`848a21f3753ea0974f3d6f9706213f52da5aebad`, проверенный код `57a44fe33a6ba08e6ac5001400165e7e35b763e9`).
 
 ### Доступно пользователю
 
@@ -102,8 +110,8 @@
 
 ## Гейты и ближайший этап
 
-G1 **CLOSED/ACCEPTED** в пределах текущего implicit workspace. [Свидетельства и ограничения](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/L1_CONNECTIVITY.md#L707-L755). AUD-12 **CLOSED/ACCEPTED**. G2 **OPEN**.
+G1 **CLOSED/ACCEPTED** в пределах архивного implicit workspace. [Свидетельства и ограничения](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/L1_CONNECTIVITY.md#L707-L755). AUD-12 **CLOSED/ACCEPTED**. G2 **OPEN**.
 
 **DECIDED TARGET:** предметные контракты G2 доступны через [индекс](README.md). TECH-01 завершён, [технологический контракт](open/TECH-01.md) принят (T-04 CLOSED/ACCEPTED). Новый Workbench, scoped projection и владение Workspace относятся к целевому состоянию.
 
-**OPEN:** [технические вопросы](OPEN_DECISIONS.md), включая эксплуатационные бюджеты T-05. После внешнего ревью переноса TECH-01 следующее направление — [R01: основание, Workspace и доступ](BACKLOG.md#порядок-работ).
+**OPEN:** [технические вопросы](OPEN_DECISIONS.md), включая эксплуатационные бюджеты T-05. Последовательность следующих этапов определяет [R01: основание, Workspace и доступ](BACKLOG.md#порядок-работ).

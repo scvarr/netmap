@@ -1,31 +1,22 @@
 import os
-from collections.abc import Generator
 
-from sqlalchemy import MetaData, create_engine
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
-
-
-NAMING_CONVENTION = {
-    "ix": "ix_%(column_0_label)s",
-    "uq": "uq_%(table_name)s_%(column_0_name)s",
-    "ck": "ck_%(table_name)s_%(constraint_name)s",
-    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
-    "pk": "pk_%(table_name)s",
-}
+from sqlalchemy import pool, text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
-    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    pass
 
 
-DATABASE_URL = os.environ.get(
-    "DATABASE_URL", "postgresql+psycopg://netmap:netmap@db:5432/netmap"
-)
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+def database_url() -> str:
+    return os.environ["DATABASE_URL"]
 
 
-def get_session() -> Generator[Session, None, None]:
-    with SessionLocal() as session:
-        yield session
+def make_engine() -> AsyncEngine:
+    return create_async_engine(database_url(), poolclass=pool.NullPool, connect_args={"connect_timeout": 2})
 
+
+async def check_database(engine: AsyncEngine) -> None:
+    async with engine.connect() as connection:
+        await connection.execute(text("SELECT 1"))

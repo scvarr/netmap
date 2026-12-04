@@ -2,6 +2,14 @@
 
 **HISTORICAL.** Ссылки фиксируют версии документов и свидетельства по Git SHA.
 
+## Исполняемый архив G1
+
+[archive/g1-current на 568cc68](https://github.com/scvarr/netmap/tree/568cc686542febe6d2a67b551f17fa6b3d9bdbff)
+сохраняет полный G1, включая UI, backend, миграции, тесты и fixtures.
+Локальный архив работает из `E:/Projects/netmap-g1` как Compose-проект
+`netmap` с томом `netmap_postgres_data`. G2 работает независимо.
+[Регрессионные гарантии для G2](acceptance/G1_REGRESSIONS.md).
+
 ## Принятый синтез G2
 
 - [Вход в аудит](https://github.com/scvarr/netmap/blob/b2c0a8fae185462fa1dff77cf1138aead3b5bcf6/docs/ux-v2-audit/README.md), [предметный индекс](https://github.com/scvarr/netmap/blob/b2c0a8fae185462fa1dff77cf1138aead3b5bcf6/docs/ux-v2-audit/synthesis/README.md), [FINAL_REVIEW](https://github.com/scvarr/netmap/blob/b2c0a8fae185462fa1dff77cf1138aead3b5bcf6/docs/ux-v2-audit/synthesis/FINAL_REVIEW.md).

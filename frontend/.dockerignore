@@ -3,3 +3,7 @@ dist
 coverage
 .vite
 *.log
+tests
+playwright.config.ts
+test-results
+playwright-report

@@ -1,55 +1,71 @@
-import { StrictMode } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import { App } from './App';
-import { ApiTopologyDataSource } from './topology/apiTopologyDataSource';
-import { ApiDeviceDetailsDataSource } from './topology/apiDeviceDetailsDataSource';
-import { ApiDeviceInterfaceWriteDataSource } from './topology/apiDeviceInterfaceWriteDataSource';
-import { ApiPhysicalLinkWriteDataSource } from './topology/apiPhysicalLinkWriteDataSource';
-import { ApiPhysicalObjectDetailsDataSource } from './topology/apiPhysicalObjectDetailsDataSource';
-import { ApiPhysicalEndpointConnectionWriteDataSource } from './topology/apiPhysicalEndpointConnectionWriteDataSource';
-import { ApiPhysicalObjectClassWriteDataSource } from './topology/apiPhysicalObjectClassWriteDataSource';
-import { BrowserTopologyLayoutStore } from './topology/layoutStore';
-import { ApiConnectionPointWriteDataSource } from './topology/apiConnectionPointWriteDataSource';
-import { ApiPhysicalObjectL1TraceDataSource } from './topology/apiPhysicalObjectL1TraceDataSource';
-import { ApiL2ForwardingContextWriteDataSource } from './topology/apiL2ForwardingContextWriteDataSource';
-import { ApiBaseTemplateDataSource } from './topology/apiBaseTemplateDataSource';
-import { ApiPhysicalObjectDeleteDataSource } from './topology/apiPhysicalObjectDeleteDataSource';
-import { ApiSavedMapDataSource } from './topology/apiSavedMapDataSource';
-import { ApiCatalogInventoryDataSource } from './topology/apiCatalogInventoryDataSource';
-import { ApiPhysicalObjectDisplayNameWriteDataSource } from './topology/apiPhysicalObjectDisplayNameWriteDataSource';
-import { ApiCableReconnectDataSource } from './topology/apiCableReconnectDataSource';
-import { ApiCableDeleteDataSource } from './topology/apiCableDeleteDataSource';
-import { ApiLocationDataSource } from './topology/apiLocationDataSource';
-import { ApiCableLabelDataSource } from './topology/apiCableLabelDataSource';
-import './styles.css';
-import { I18nProvider } from './i18n';
+import { messages, type Locale } from './i18n';
+import './style.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <I18nProvider><App
-        dataSource={new ApiTopologyDataSource()}
-        deviceDetailsDataSource={new ApiDeviceDetailsDataSource()}
-        traceDataSource={new ApiPhysicalObjectL1TraceDataSource()}
-        deviceInterfaceWriteDataSource={new ApiDeviceInterfaceWriteDataSource()}
-        physicalLinkWriteDataSource={new ApiPhysicalLinkWriteDataSource()}
-        physicalObjectDetailsDataSource={new ApiPhysicalObjectDetailsDataSource()}
-        physicalEndpointConnectionWriteDataSource={new ApiPhysicalEndpointConnectionWriteDataSource()}
-        physicalObjectClassWriteDataSource={new ApiPhysicalObjectClassWriteDataSource()}
-        connectionPointWriteDataSource={new ApiConnectionPointWriteDataSource()}
-        l2ForwardingContextWriteDataSource={new ApiL2ForwardingContextWriteDataSource()}
-        baseTemplateDataSource={new ApiBaseTemplateDataSource()}
-        physicalObjectDeleteDataSource={new ApiPhysicalObjectDeleteDataSource()}
-        cableReconnectDataSource={new ApiCableReconnectDataSource()}
-        cableDeleteDataSource={new ApiCableDeleteDataSource()}
-        savedMapDataSource={new ApiSavedMapDataSource()}
-        catalogInventoryDataSource={new ApiCatalogInventoryDataSource()}
-        physicalObjectDisplayNameWriteDataSource={new ApiPhysicalObjectDisplayNameWriteDataSource()}
-        locationDataSource={new ApiLocationDataSource()}
-        cableLabelDataSource={new ApiCableLabelDataSource()}
-        topologyLayoutStore={new BrowserTopologyLayoutStore(window.localStorage)}
-      /></I18nProvider>
-    </BrowserRouter>
-  </StrictMode>,
-);
+type Health = 'checking' | 'ok' | 'unavailable';
+
+function App() {
+  const [locale, setLocale] = useState<Locale>('ru');
+  const [health, setHealth] = useState<Health>('checking');
+  const [attempt, setAttempt] = useState(0);
+  const copy = messages[locale];
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]);
+
+    async function checkHealth() {
+      try {
+        const response = await fetch('/api/health', { signal, cache: 'no-store' });
+        const payload = response.ok ? await response.json() : null;
+        if (!controller.signal.aborted) {
+          setHealth(payload?.status === 'ok' ? 'ok' : 'unavailable');
+        }
+      } catch {
+        if (!controller.signal.aborted) setHealth('unavailable');
+      }
+    }
+
+    void checkHealth();
+    return () => controller.abort();
+  }, [attempt]);
+
+  return (
+    <main>
+      <header>
+        <h1>NetMap G2</h1>
+        <label>
+          {copy.language}
+          <select
+            value={locale}
+            onChange={(event) => setLocale(event.target.value === 'en' ? 'en' : 'ru')}
+          >
+            <option value="ru" lang="ru">Русский</option>
+            <option value="en" lang="en">English</option>
+          </select>
+        </label>
+      </header>
+      <section aria-labelledby="connection">
+        <h2 id="connection">{copy.connection}</h2>
+        <p role="status">{copy[health]}</p>
+        <button
+          type="button"
+          disabled={health === 'checking'}
+          onClick={() => {
+            setHealth('checking');
+            setAttempt(attempt + 1);
+          }}
+        >
+          {copy.retry}
+        </button>
+      </section>
+    </main>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<App />);

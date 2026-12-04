@@ -1,46 +1,47 @@
+name: netmap-g2
+
 services:
   db:
     image: postgres:17.6-bookworm
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-netmap}
-      POSTGRES_USER: ${POSTGRES_USER:-netmap}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-netmap}
+      POSTGRES_DB: netmap_g2
+      POSTGRES_USER: netmap_g2
+      POSTGRES_PASSWORD: netmap_g2
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 2s
-      timeout: 3s
+      timeout: 4s
       retries: 20
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
   backend:
-    build:
-      context: .
+    build: .
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://netmap:netmap@db:5432/netmap}
+      DATABASE_URL: postgresql+psycopg://netmap_g2:netmap_g2@db:5432/netmap_g2
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
       interval: 2s
-      timeout: 3s
+      timeout: 4s
       retries: 20
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8001:8000"
 
   frontend:
-    build:
-      context: ./frontend
+    build: ./frontend
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ && wget -q -O /dev/null http://127.0.0.1/api/health"]
+      interval: 2s
+      timeout: 4s
+      retries: 20
     ports:
-      - "5173:80"
+      - "127.0.0.1:5174:80"
 
 volumes:
   postgres_data:

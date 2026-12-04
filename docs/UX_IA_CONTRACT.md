@@ -19,4 +19,4 @@
 
 ## CURRENT
 
-Действующий клиент служит baseline профилирования и источником регрессионных сценариев. Для его правок действуют правила локальной согласованности в [AGENTS.md](../AGENTS.md). [Исходное описание клиента и маршрутов](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/UX_IA_CONTRACT.md#current) · [IA evidence](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/audits/UX_IA_AUDIT.md).
+Стартовый экран G2 показывает соединение с backend. Клиент из архива G1 служит baseline профилирования и источником регрессионных сценариев. [Исходное описание клиента и маршрутов](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/UX_IA_CONTRACT.md#current) · [IA evidence](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/docs/audits/UX_IA_AUDIT.md).

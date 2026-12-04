@@ -9,7 +9,7 @@
 
 В выделенном Compose-проекте `netmap-l1-trace-perf-01` запустить
 `test-backend` из checkout базового SHA по `compose.test.yaml`. Скопировать
-[скрипт замера](../perf/l1_trace.py) из целевого checkout в
+[скрипт замера](https://github.com/scvarr/netmap/blob/848a21f3753ea0974f3d6f9706213f52da5aebad/perf/l1_trace.py) из целевого checkout в
 `/app/perf/l1_trace.py` этого контейнера. Скрипт требует изолированную
 `netmap_test` с маркером `NETMAP_TEST_DATABASE=1`.
 

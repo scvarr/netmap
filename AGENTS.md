@@ -45,6 +45,21 @@ Permanent NetMap rules:
   existing databases will not replay an already-recorded revision. This protects
   migration-history integrity, not obsolete application contracts.
 
+## G2 foundation and G1 archive
+
+R01-00 starts G2 as a clean application on the accepted TECH-01 stack.
+Reuse G1 domain code selectively where it fits a G2 contract. The G1
+runtime, API, UI, database schema and migration chain belong to
+`archive/g1-current` at `568cc686542febe6d2a67b551f17fa6b3d9bdbff`.
+Use the archive for historical code, tests and acceptance evidence.
+
+The archived checkout at `E:/Projects/netmap-g1`, Compose project `netmap`
+and its data are protected. G2 runs as `netmap-g2` on localhost ports
+5174 and 8001 with its own PostgreSQL volume and independent Alembic
+history beginning at `g2_0001`. Run Compose explicitly with
+`-p netmap-g2`. Applied G2 revisions follow the forward-migration rule.
+Data transfer from G1 is outside R01-00.
+
 ## Testing workflow
 
 - Use targeted tests for the affected behavioural contract by default during
@@ -65,13 +80,9 @@ Permanent NetMap rules:
 
 ## Interface consistency
 
-- For changes to the CURRENT client, inspect comparable screens and reuse
-  PageShell, PageHeader, Breadcrumbs and existing styles where applicable.
-  Follow existing control sizes, spacing and colors. Add feature-specific CSS.
-- Build the new Workbench from scratch after TECH-01 and stack acceptance.
-  Use the [Workbench UX/IA contract](docs/UX_IA_CONTRACT.md). The current
-  React components, styles and routes serve as baseline and regression evidence.
-  This client decision leaves server architecture to its own contracts.
+- Build the G2 Workbench from scratch using the
+  [Workbench UX/IA contract](docs/UX_IA_CONTRACT.md).
+  The archived G1 client is a source of baseline and regression evidence.
 - Preserve RU/EN through typed i18n, accessibility, IA/PERF, exact selection,
   engineering guarantees and acceptance evidence.
 - Check applicable dialogs, responsive layouts, keyboard focus, action
