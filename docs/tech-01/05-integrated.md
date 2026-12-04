@@ -1,6 +1,6 @@
 # LAB-05 — заключительная интегральная проверка
 
-**PROPOSED · 2026-12-04.** База `432901b98939b0d34f647020518da3b168e298c0`. [Итог LAB-04](04-accepted.md) · [Протокол LAB-00](00-launch.md). Последний плановый эксперимент TECH-01. Одна комбинация: текущий PostgreSQL/Python/FastAPI и scoped reads LAB-02, Canvas 2D + packed AABB, compact OVERVIEW на M, локальный FOCUS на M, тяжёлая подготовка MEDIUM/AREA на W. Не утверждённые production API/порог Worker/технологический стек. Не новый Workbench, не перебор и не оптимизация кандидатов.
+**Контракт ACCEPTED пользователем · 2026-12-04. Реализация NOT STARTED.** База `432901b98939b0d34f647020518da3b168e298c0`. [Итог LAB-04](04-accepted.md) · [Протокол LAB-00](00-launch.md). Последний плановый эксперимент TECH-01. Одна комбинация: текущий PostgreSQL/Python/FastAPI и scoped reads LAB-02, Canvas 2D + packed AABB, compact OVERVIEW на M, локальный FOCUS на M, тяжёлая подготовка MEDIUM/AREA на W. Не утверждённые production API/порог Worker/технологический стек. Не новый Workbench, не перебор и не оптимизация кандидатов.
 
 ## 05.01 — связный путь и корректность
 
