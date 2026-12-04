@@ -1,0 +1,6 @@
+{"name":"ABC","view":{"face":"FRONT","temporary":false,"level":2},"probes":171,"wrong":0,"visible":120}
+{"name":"ABC","view":{"face":"FRONT","temporary":false,"level":1},"probes":171,"wrong":0,"visible":67}
+{"name":"ABC","view":{"face":"REAR","temporary":false,"level":2},"probes":55,"wrong":0,"visible":8}
+{"name":"ABC","view":{"face":"FRONT","temporary":true,"level":2,"cable":"fb271608-8f12-55f5-8e7a-39337f63855d"},"probes":207,"wrong":0,"visible":121}
+{"name":"ABC","view":{"face":"FRONT","temporary":false,"level":2,"cable":"fb271608-8f12-55f5-8e7a-39337f63855d"},"probes":207,"wrong":0,"visible":121}
+{"synthetic":true,"probes":8,"wrong":0}

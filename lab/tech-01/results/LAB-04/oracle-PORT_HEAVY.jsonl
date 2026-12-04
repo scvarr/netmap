@@ -1,0 +1,6 @@
+{"name":"PORT_HEAVY","view":{"face":"FRONT","temporary":false,"level":2},"probes":129,"wrong":0,"visible":199}
+{"name":"PORT_HEAVY","view":{"face":"FRONT","temporary":false,"level":1},"probes":129,"wrong":0,"visible":103}
+{"name":"PORT_HEAVY","view":{"face":"REAR","temporary":false,"level":2},"probes":129,"wrong":0,"visible":199}
+{"name":"PORT_HEAVY","view":{"face":"FRONT","temporary":true,"level":2,"cable":"f267fdd5-077d-5831-b862-deb428f963d2"},"probes":184,"wrong":0,"visible":394}
+{"name":"PORT_HEAVY","view":{"face":"FRONT","temporary":false,"level":2,"cable":"f267fdd5-077d-5831-b862-deb428f963d2"},"probes":168,"wrong":0,"visible":200}
+{"synthetic":true,"probes":8,"wrong":0}

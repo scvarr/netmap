@@ -1,0 +1,6 @@
+{"name":"AREA","view":{"face":"FRONT","temporary":false,"level":2},"probes":518,"wrong":0,"visible":2528}
+{"name":"AREA","view":{"face":"FRONT","temporary":false,"level":1},"probes":634,"wrong":0,"visible":1248}
+{"name":"AREA","view":{"face":"REAR","temporary":false,"level":2},"probes":518,"wrong":0,"visible":2528}
+{"name":"AREA","view":{"face":"FRONT","temporary":true,"level":2,"cable":"344f2a5e-5cc3-5c8a-8ac8-a8a27714e72b"},"probes":554,"wrong":0,"visible":4897}
+{"name":"AREA","view":{"face":"FRONT","temporary":false,"level":2,"cable":"344f2a5e-5cc3-5c8a-8ac8-a8a27714e72b"},"probes":554,"wrong":0,"visible":2529}
+{"synthetic":true,"probes":8,"wrong":0}

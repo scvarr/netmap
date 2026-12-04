@@ -1,0 +1,6 @@
+{"name":"FOCUS","view":{"face":"FRONT","temporary":false,"level":2},"probes":97,"wrong":0,"visible":71}
+{"name":"FOCUS","view":{"face":"FRONT","temporary":false,"level":1},"probes":97,"wrong":0,"visible":39}
+{"name":"FOCUS","view":{"face":"REAR","temporary":false,"level":2},"probes":97,"wrong":0,"visible":71}
+{"name":"FOCUS","view":{"face":"FRONT","temporary":true,"level":2,"cable":"27a91a44-d262-5ce7-9f12-ac1d73f4edf2"},"probes":160,"wrong":0,"visible":138}
+{"name":"FOCUS","view":{"face":"FRONT","temporary":false,"level":2,"cable":"27a91a44-d262-5ce7-9f12-ac1d73f4edf2"},"probes":136,"wrong":0,"visible":72}
+{"synthetic":true,"probes":8,"wrong":0}

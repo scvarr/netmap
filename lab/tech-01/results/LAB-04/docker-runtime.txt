@@ -1,0 +1,3 @@
+netmap-tech-01-perf-db-1 0.00% 72.83MiB / 4.395GiB
+netmap-tech-01-perf-backend-1 0.11% 105.8MiB / 2.832GiB
+netmap-tech-01-perf-frontend-1 1.81% 15.46MiB / 200MiB

@@ -1,0 +1,38 @@
+PARTIAL RESULT: changed-symbol or process mapping is incomplete. Do not read this as a clean pre-commit check.
+No symbols mapped for changed source files: lab/tech-01/compute/index.html. Rebuild the index and inspect the diff; retry alone may not resolve missing or out-of-range symbols.
+
+Changes: 51 files, 275 symbols
+Documentation sections changed: 11
+Affected processes: 86
+Risk level: unknown
+
+Changed symbols:
+  Function $ → lab/tech-01/compute/app.mjs
+  Const canvas → lab/tech-01/compute/app.mjs
+  Const draw → lab/tech-01/compute/app.mjs
+  Const status → lab/tech-01/compute/app.mjs
+  Const selection → lab/tech-01/compute/app.mjs
+  Const resolved → lab/tech-01/compute/app.mjs
+  Function frame → lab/tech-01/compute/app.mjs
+  Const view → lab/tech-01/compute/app.mjs
+  Property face → lab/tech-01/compute/app.mjs
+  Property level → lab/tech-01/compute/app.mjs
+  Property temporary → lab/tech-01/compute/app.mjs
+  Const camera → lab/tech-01/compute/app.mjs
+  Const current → lab/tech-01/compute/app.mjs
+  Const fetching → lab/tech-01/compute/app.mjs
+  Const inflight → lab/tech-01/compute/app.mjs
+... and 260 more
+
+Affected execution flows:
+  • Control → Open (3 steps) — changed: open, control, opened
+  • Control → Exact (8 steps) — changed: prepareView, open, control, opened
+  • Control → Center (7 steps) — changed: prepareView, open, control, opened
+  • Control → Elbow (7 steps) — changed: prepareView, open, control, opened
+  • Control → Path (7 steps) — changed: prepareView, open, control, opened
+  • Control → Point (7 steps) — changed: prepareView, open, control, opened
+  • Control → Measure (6 steps) — changed: prepareView, open, control, opened
+  • Control → StopWorker (5 steps) — changed: open, ensureWorker, stopWorker, control, opened
+  • Control → $ (5 steps) — changed: exercise, open, $, control, opened
+  • Control → Frame (5 steps) — changed: exercise, open, frame, control, opened
+... and 76 more

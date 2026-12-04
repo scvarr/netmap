@@ -1,0 +1,41 @@
+
+  GitNexus Analyzer (1.6.13-rc.255)
+
+  GitNexus Analyzer (1.6.13-rc.255)
+  Process-detection budget: maxProcesses=4000, maxProcessBranching=8, maxProcessTraceDepth=10, maxEntryPointCandidates=2000
+
+[2K
+Preserving 18536 existing embeddings. Pass --embeddings to also generate embeddings for new/changed nodes, or --drop-embeddings to wipe them.
+[2K
+  Skipped 22 large files (>512KB, likely generated/vendored)
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL-42-controls-DEV-FOCUS.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL-42-cpu-DEV-OVERVIEW.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL-42-reload-DEV-OVERVIEW.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL_WARM-42-reload-DEV-OVERVIEW.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/historical-l1-evidence.json
+[2K
+  ...and 17 more (set GITNEXUS_VERBOSE=1 to list them all)
+[2K
+  Set GITNEXUS_MAX_FILE_SIZE=<KB> to include files above the default cap.
+{"level":40,"time":1796374851995,"name":"gitnexus","msg":"[scope-resolution] 681 property read/write site(s) name a field that IS defined in this workspace, but only in another language, so per-language inference declined to link them. Queries for these fields return an empty result that does NOT mean \"unused\" — it means the definition anchor is in a different language. Affected: fixture (javascript), node (typescript), remove (typescript), server (typescript), Cable (javascript), action (python), blockers (python), changes (python), classification (python), detail (python), …"}
+{"level":30,"time":1796374852026,"name":"gitnexus","event":"graph_reference_integrity","repoPath":"E:\\Projects\\netmap","version":1,"checkedSites":22685,"unverifiedEdges":7764,"duplicatesSuppressed":1,"status":"unverified","unverifiedByReason":{"opaqueIdentity":0,"collapsedIdentity":7639,"pointOnly":125,"extractedCoordinates":0,"partialMapping":0,"sourceChanged":0,"sourceUnavailable":0,"missingSourceSnapshot":0},"msg":"Source-reference ingestion checks completed (not a database publication receipt)"}
+{"level":40,"time":1796374852925,"name":"gitnexus","truncation":{"truncated":true,"entryPointCandidatesDropped":0,"entryPointsUnexplored":763,"walksCutByBudget":172,"tracesDepthCapped":0,"calleesDropped":3673,"processesDropped":0},"effectiveLimits":{"maxProcesses":4000,"maxProcessBranching":8,"maxProcessTraceDepth":10,"maxEntryPointCandidates":2000,"maxProcessTraces":8000},"msg":"[processes] 2444 flows reported, but whole flows are MISSING: 0 of 1720 candidate entry point(s) never ranked in, 763 ranked entry point(s) never traced, 0 deduplicated flow(s) dropped at maxProcesses, 0 trace(s) cut at maxTraceDepth, 3673 callee(s) skipped at maxBranching, 172 walk(s) cut by the per-entry trace budget. Raise --max-processes (this run used 4000; next entry is skipped once collected traces reach 8000). An absent flow does NOT mean the code path does not exist."}
+[2K
+Incremental: changed=3, added=35, deleted=0 (skipping wipe + 1131 unchanged file rows preserved)
+[2K
+Write plan changed: incremental write escalated: the mutation covers at least 4411 graph rows — switching to a full DB write (wipe + bulk COPY) for this run; file-level incremental bookkeeping is unaffected.
+[2K
+Incremental: building the replacement index alongside the live one and swapping it in at the end, so an interrupted rebuild leaves the current index intact.
+
+  GitNexus Analyzer (1.6.13-rc.255)
+  Process-detection budget: maxProcesses=4000, maxProcessBranching=8, maxProcessTraceDepth=10, maxEntryPointCandidates=2000
+
+  Repository indexed successfully (24.4s)
+
+  19 975 nodes | 68 231 edges | 544 clusters | 2444 flows
+  E:\Projects\netmap
