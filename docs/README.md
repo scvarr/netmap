@@ -23,5 +23,5 @@
 - Инженерная проверка — [L1](L1_CONNECTIVITY.md), [регрессии G1](acceptance/G1_REGRESSIONS.md), [эталонная сеть](L1_REFERENCE_NETWORK.md).
 - Проверка пользовательского пути — [UX/IA](UX_IA_CONTRACT.md), [команды](acceptance/COMMANDS.md), [сценарии](acceptance/SCENARIOS.md), [критерии G2](acceptance/ACCEPTANCE.md), [адресация FN](acceptance/FIELD_NOTES_MAP.md).
 - Профилирование — [baseline PERF-003 и воспроизведение](L1_TRACE_PERF_01.md).
-- Технические параметры — [OPEN и TECH-01](OPEN_DECISIONS.md).
+- Технологический контракт — [TECH-01](open/TECH-01.md), оставшиеся вопросы — [OPEN](OPEN_DECISIONS.md).
 - **HISTORICAL** — [архив по Git SHA](ARCHIVE.md) для проверки происхождения и принятой ранее реализации.

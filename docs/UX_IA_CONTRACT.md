@@ -2,7 +2,7 @@
 
 **DECIDED TARGET.** [Workbench](contracts/06-workbench.md) владеет общей IA, рабочим контекстом, таблицами, формами и навигацией. [Компоновки](contracts/06-layouts.md) определяют состав, [проекция](contracts/06-projection.md) — автоматическую геометрию, FACE, LOD и collapse. Контекстные операции описаны в [редакторах](contracts/03-editors.md), [A/B](contracts/05-pair-editor.md), [trace UX](contracts/07-trace-ux.md), [планах](contracts/09-planning.md), [импорте](contracts/10-import.md) и [настройках](contracts/11-settings-reset.md).
 
-Новый Workbench проектируется и реализуется с нуля после TECH-01 и принятия стека. Единые примитивы нового клиента, RU по умолчанию и EN через typed i18n, доступность, exact selection и инженерные гарантии обязательны. Серверные границы задаёт [архитектурный контракт](ARCHITECTURE.md).
+Новый Workbench проектируется и реализуется с нуля на [стеке, принятом в TECH-01](open/TECH-01.md#decided-target). Единые примитивы нового клиента, RU по умолчанию и EN через typed i18n, доступность, exact selection и инженерные гарантии обязательны. Серверные границы задаёт [архитектурный контракт](ARCHITECTURE.md).
 
 ## Критерии IA-01–06
 
