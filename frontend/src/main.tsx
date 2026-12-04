@@ -1,70 +1,284 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { messages, type Locale } from './i18n';
+import { version } from '../package.json';
+import { messages, type Copy, type Locale, type Theme } from './i18n';
 import './style.css';
 
-type Health = 'checking' | 'ok' | 'unavailable';
+type View = 'checking' | 'anonymous' | 'password_change_required' | 'authenticated' | 'unavailable';
+type Identity = { state: 'anonymous'; login: null } | {
+  state: 'password_change_required' | 'authenticated'; login: string; password_min: number; password_max: number;
+};
+type Failure = 'invalid_credentials' | 'rate_limited' | 'current_password_invalid' | 'password_policy'
+  | 'password_unchanged' | 'no_session' | 'access_denied' | 'invalid_request' | 'required' | 'mismatch';
+type Action = 'login' | 'password' | 'logout';
+const failures: readonly string[] = [
+  'invalid_credentials', 'rate_limited', 'current_password_invalid', 'password_policy', 'password_unchanged',
+  'no_session', 'access_denied', 'invalid_request',
+];
+
+class ApiError extends Error {
+  constructor(readonly code: string) { super(code); }
+}
+
+async function request(path: string, method: 'GET' | 'POST', payload?: Record<string, string>) {
+  const response = await fetch(`/api/auth/${path}`, {
+    method,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(6000),
+    headers: method === 'POST' ? { 'Content-Type': 'application/json', 'X-NetMap-CSRF': '1' } : {},
+    body: payload && JSON.stringify(payload),
+  });
+  if (response.status === 204) return null;
+  if (response.status >= 500) throw new Error();
+  const data = await response.json();
+  if (!response.ok) throw new ApiError(data.code);
+  return data as Identity;
+}
+
+function readPreference(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function savePreference(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* Preferences still work for this page. */ }
+}
+
+function PasswordField({ name, label, autocomplete, copy, describedBy }: {
+  name: string; label: string; autocomplete: 'current-password' | 'new-password';
+  copy: Copy; describedBy?: string;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="field">
+      <label htmlFor={name}>{label}</label>
+      <div className="password-field">
+        <input id={name} name={name} type={visible ? 'text' : 'password'} required
+          autoComplete={autocomplete} spellCheck={false} autoCapitalize="none" aria-describedby={describedBy} />
+        <button type="button" className="icon-button" aria-label={visible ? copy.hide : copy.show}
+          aria-controls={name} onClick={() => setVisible(!visible)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
+            <circle cx="12" cy="12" r="2.5" />
+            {visible && <path d="M4 20 20 4" />}
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function App() {
-  const [locale, setLocale] = useState<Locale>('ru');
-  const [health, setHealth] = useState<Health>('checking');
-  const [attempt, setAttempt] = useState(0);
+  const [locale, setLocale] = useState<Locale>(readPreference('netmap.locale') === 'en' ? 'en' : 'ru');
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = readPreference('netmap.theme');
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
+  });
+  const [view, setView] = useState<View>('checking');
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [pending, setPending] = useState<Action | null>(null);
+  const [changed, setChanged] = useState(false);
+  const busy = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const copy = messages[locale];
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    savePreference('netmap.locale', locale);
   }, [locale]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]);
+    document.documentElement.dataset.theme = theme;
+    savePreference('netmap.theme', theme);
+  }, [theme]);
 
-    async function checkHealth() {
-      try {
-        const response = await fetch('/api/health', { signal, cache: 'no-store' });
-        const payload = response.ok ? await response.json() : null;
-        if (!controller.signal.aborted) {
-          setHealth(payload?.status === 'ok' ? 'ok' : 'unavailable');
-        }
-      } catch {
-        if (!controller.signal.aborted) setHealth('unavailable');
+  useEffect(() => {
+    if (view !== 'checking') heading.current?.focus();
+  }, [view]);
+
+  function applyIdentity(value: Identity) {
+    setIdentity(value);
+    setView(value.state);
+  }
+
+  async function checkSession() {
+    if (busy.current) return;
+    busy.current = true;
+    setView('checking');
+    setFailure(null);
+    try {
+      const session = await request('session', 'GET');
+      if (!session) throw new Error();
+      const resolved = session.state === 'authenticated' ? await request('protected', 'GET') : session;
+      if (!resolved) throw new Error();
+      applyIdentity(resolved);
+    } catch (error) {
+      if (error instanceof ApiError && ['no_session', 'access_denied'].includes(error.code)) {
+        applyIdentity({ state: 'anonymous', login: null });
+        setFailure(error.code as Failure);
+      } else {
+        setIdentity(null);
+        setView('unavailable');
       }
-    }
+    } finally { busy.current = false; }
+  }
 
-    void checkHealth();
-    return () => controller.abort();
-  }, [attempt]);
+  useEffect(() => { void checkSession(); }, []);
+
+  async function mutate(action: Action, payload?: Record<string, string>) {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(action);
+    setFailure(null);
+    setChanged(false);
+    let readSession = false;
+    try {
+      const result = await request(action, 'POST', payload);
+      if (result === null) {
+        applyIdentity({ state: 'anonymous', login: null });
+      } else if (result.state === 'authenticated') {
+        const protectedIdentity = await request('protected', 'GET');
+        if (!protectedIdentity) throw new Error();
+        applyIdentity(protectedIdentity);
+        setChanged(action === 'password');
+      } else {
+        applyIdentity(result);
+      }
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code === 'already_signed_in' || error.code === 'password_change_required') {
+          readSession = true;
+        } else if (failures.includes(error.code)) {
+          setFailure(error.code as Failure);
+          if (error.code === 'no_session' || (error.code === 'access_denied' && view !== 'anonymous')) {
+            applyIdentity({ state: 'anonymous', login: null });
+          }
+        } else {
+          setFailure('access_denied');
+        }
+      } else {
+        setIdentity(null);
+        setView('unavailable');
+      }
+    } finally {
+      busy.current = false;
+      setPending(null);
+    }
+    if (readSession) await checkSession();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy.current) return;
+    const fields = new FormData(event.currentTarget);
+    const value = (name: string) => String(fields.get(name) ?? '');
+    if (view === 'anonymous') {
+      const login = value('username').trim();
+      const password = value('password');
+      if (!login || !password) return setFailure('required');
+      void mutate('login', { login, password });
+    } else if (identity?.state === 'password_change_required') {
+      const current_password = value('current');
+      const new_password = value('replacement');
+      const confirmation = value('confirmation');
+      if (!current_password || !new_password || !confirmation) return setFailure('required');
+      const length = Array.from(new_password).length;
+      if (length < identity.password_min || length > identity.password_max) return setFailure('password_policy');
+      if (new_password !== confirmation) return setFailure('mismatch');
+      void mutate('password', { current_password, new_password });
+    }
+  }
+
+  const restricted = view === 'password_change_required' && identity?.state === 'password_change_required';
+  const titles = {
+    checking: copy.checking, anonymous: copy.signIn, password_change_required: copy.change,
+    authenticated: copy.protected, unavailable: copy.unavailable,
+  };
 
   return (
-    <main>
-      <header>
-        <h1>NetMap G2</h1>
-        <label>
-          {copy.language}
-          <select
-            value={locale}
-            onChange={(event) => setLocale(event.target.value === 'en' ? 'en' : 'ru')}
-          >
-            <option value="ru" lang="ru">Русский</option>
-            <option value="en" lang="en">English</option>
-          </select>
-        </label>
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <path d="M6 17 12 6l6 11M6 17h12" />
+            <circle cx="12" cy="6" r="2.4" /><circle cx="6" cy="17" r="2.4" /><circle cx="18" cy="17" r="2.4" />
+          </svg>
+          <span>NetMap</span>
+        </div>
+        <div className="preferences">
+          <label>{copy.language}
+            <select value={locale} onChange={(event) => setLocale(event.target.value === 'en' ? 'en' : 'ru')}>
+              <option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option>
+            </select>
+          </label>
+          <label>{copy.theme}
+            <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
+              <option value="system">{copy.system}</option><option value="light">{copy.light}</option>
+              <option value="dark">{copy.dark}</option>
+            </select>
+          </label>
+        </div>
       </header>
-      <section aria-labelledby="connection">
-        <h2 id="connection">{copy.connection}</h2>
-        <p role="status">{copy[health]}</p>
-        <button
-          type="button"
-          disabled={health === 'checking'}
-          onClick={() => {
-            setHealth('checking');
-            setAttempt(attempt + 1);
-          }}
-        >
-          {copy.retry}
-        </button>
-      </section>
-    </main>
+
+      <main>
+        <section className="panel" aria-labelledby="page-title">
+          <h1 id="page-title" tabIndex={-1} ref={heading}>{titles[view]}</h1>
+          {view === 'checking' && <span className="sr-only" role="status">{copy.checking}</span>}
+          {(view === 'anonymous' || restricted) && (
+            <form key={view} onSubmit={submit} noValidate aria-busy={pending !== null}>
+              {restricted && <p className="description">{copy.changeReason}</p>}
+              {failure && <p className="notice error" role="alert">{copy[failure]}</p>}
+              <fieldset disabled={pending !== null}>
+                {view === 'anonymous' && <>
+                  <div className="field">
+                    <label htmlFor="username">{copy.login}</label>
+                    <input id="username" name="username" type="text" autoComplete="username"
+                      spellCheck={false} autoCapitalize="none" required />
+                  </div>
+                  <PasswordField name="password" label={copy.password} autocomplete="current-password" copy={copy} />
+                </>}
+                {restricted && <>
+                  <input className="sr-only" name="username" value={identity.login} type="text"
+                    autoComplete="username" tabIndex={-1} aria-hidden="true" readOnly />
+                  <PasswordField name="current" label={copy.current} autocomplete="current-password" copy={copy} />
+                  <PasswordField name="replacement" label={copy.replacement} autocomplete="new-password"
+                    copy={copy} describedBy="password-policy" />
+                  <PasswordField name="confirmation" label={copy.confirmation} autocomplete="new-password"
+                    copy={copy} describedBy="password-policy" />
+                  <p className="description" id="password-policy">{copy.policy(identity.password_min, identity.password_max)}</p>
+                </>}
+                <div className="actions">
+                  <button className="primary" type="submit">
+                    {restricted ? (pending === 'password' ? copy.changing : copy.changeSubmit)
+                      : (pending === 'login' ? copy.submitting : copy.submit)}
+                  </button>
+                  {restricted && <button type="button" onClick={() => void mutate('logout')}>
+                    {pending === 'logout' ? copy.signingOut : copy.signOut}
+                  </button>}
+                </div>
+              </fieldset>
+            </form>
+          )}
+          {view === 'authenticated' && (
+            <div className="flow">
+              <p>{copy.signedIn} <strong className="subject">{identity?.login}</strong></p>
+              {changed && <p className="notice success" role="status">{copy.changed}</p>}
+              {failure && <p className="notice error" role="alert">{copy[failure]}</p>}
+              <button type="button" disabled={pending !== null} onClick={() => void mutate('logout')}>
+                {pending === 'logout' ? copy.signingOut : copy.signOut}
+              </button>
+            </div>
+          )}
+          {view === 'unavailable' && (
+            <div className="flow">
+              <p className="notice error" role="alert">{copy.offline}</p>
+              <button type="button" onClick={() => void checkSession()}>{copy.retry}</button>
+            </div>
+          )}
+        </section>
+      </main>
+      <footer>{copy.version} {version}</footer>
+    </div>
   );
 }
 

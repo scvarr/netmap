@@ -8,6 +8,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY alembic.ini .
+COPY alembic ./alembic
 
 FROM base AS test
 COPY requirements-test.txt .
@@ -17,7 +19,5 @@ COPY tests ./tests
 CMD ["python", "-m", "pytest"]
 
 FROM base AS runtime
-COPY alembic.ini .
-COPY alembic ./alembic
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["python", "-m", "app.start"]

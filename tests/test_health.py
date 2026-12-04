@@ -1,11 +1,20 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
 from app.main import app
 
 
+@pytest.fixture(autouse=True)
+def config(monkeypatch):
+    monkeypatch.setenv("POSTGRES_DB", "unused")
+    monkeypatch.setenv("POSTGRES_USER", "unused")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "unused")
+    monkeypatch.setenv("NETMAP_PUBLIC_ORIGIN", "http://localhost:5174")
+    monkeypatch.setenv("NETMAP_LOCAL_HTTP", "1")
+
+
 def test_health_returns_ready_after_database_check(monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://unused@db/unused")
     checked = []
 
     async def check(engine):
@@ -23,7 +32,6 @@ def test_health_returns_ready_after_database_check(monkeypatch):
 
 
 def test_health_returns_unavailable_without_leaking_connection_details(monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://unused@db/unused")
 
     async def unavailable(engine):
         raise OperationalError(None, None, Exception("private connection details"))

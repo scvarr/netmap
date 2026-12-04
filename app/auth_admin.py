@@ -1,0 +1,138 @@
+import argparse
+import logging
+import os
+from uuid import UUID
+
+from sqlalchemy import select, text, update
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.auth_models import (
+    ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS,
+    AdminPasswordReset, AppRole, AppRoleAssignment, LocalUser, PersonalGroup,
+)
+from app.auth_policy import ConfigurationError, LOGIN_PATTERN, POLICY, WebConfig, initial_password
+from app.auth_service import audit, has_app_access, now, password_hash, revoke_all
+from app.database import make_auth_engine
+
+logger = logging.getLogger(__name__)
+
+
+def bootstrap(db: Session) -> None:
+    db.execute(text("SELECT pg_advisory_xact_lock(4912710002)"))
+    admin = db.get(LocalUser, ADMIN_ID)
+    if admin is not None:
+        if not admin.enabled or not has_app_access(db, ADMIN_ID):
+            raise ConfigurationError("Initial administrator is missing required application access.")
+        return
+
+    login = os.environ.get("NETMAP_ADMIN_LOGIN", "")
+    if LOGIN_PATTERN.fullmatch(login) is None:
+        raise ConfigurationError("Invalid NETMAP_ADMIN_LOGIN.")
+    db.add(LocalUser(id=ADMIN_ID, login=login.lower(), password_hash=password_hash(initial_password(login)),
+                     enabled=True, must_change_password=True))
+    db.add(AppRole(id=ADMIN_ROLE_ID, key="application-administrator", permission=APP_ACCESS))
+    db.flush()
+    db.add(PersonalGroup(id=ADMIN_GROUP_ID, member_id=ADMIN_ID))
+    db.flush()
+    db.add(AppRoleAssignment(group_id=ADMIN_GROUP_ID, role_id=ADMIN_ROLE_ID))
+    audit(db, "admin_bootstrapped", subject=ADMIN_ID)
+
+
+def clear_expired_reset_credentials(db: Session) -> None:
+    db.execute(update(AdminPasswordReset).where(
+        AdminPasswordReset.status == "pending", AdminPasswordReset.expires_at <= now(),
+    ).values(status="expired", staged_hash=None))
+
+
+def prepare_reset(db: Session) -> UUID:
+    admin = db.get(LocalUser, ADMIN_ID)
+    if admin is None:
+        raise ConfigurationError("Initial administrator has not been bootstrapped.")
+    secret = initial_password(admin.login)
+    clear_expired_reset_credentials(db)
+    intent = AdminPasswordReset(expires_at=now() + POLICY.reset_confirmation, status="pending",
+                                staged_hash=password_hash(secret))
+    db.add(intent)
+    db.flush()
+    return intent.id
+
+
+def reset_status(db: Session, operation_id: UUID) -> str:
+    intent = db.get(AdminPasswordReset, operation_id)
+    if intent is None:
+        return "unknown"
+    if intent.status == "pending" and intent.expires_at <= now():
+        return "expired"
+    return intent.status
+
+
+def apply_reset(db: Session, operation_id: UUID) -> str:
+    intent = db.get(AdminPasswordReset, operation_id, with_for_update=True)
+    if intent is None:
+        return "unknown"
+    if intent.status != "pending":
+        return intent.status
+    admin = db.get_one(LocalUser, ADMIN_ID, with_for_update=True)
+    if intent.expires_at <= now():
+        intent.status = "expired"
+        intent.staged_hash = None
+        return intent.status
+
+    assert intent.staged_hash is not None
+    admin.password_hash = intent.staged_hash
+    admin.must_change_password = True
+    revoke_all(db, ADMIN_ID)
+    intent.status = "applied"
+    intent.staged_hash = None
+    audit(db, "admin_password_reset", subject=ADMIN_ID, operation=operation_id)
+    return intent.status
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="NetMap local administrator commands")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("bootstrap")
+    commands.add_parser("prepare-reset")
+    for action in ("reset-admin-password", "reset-status"):
+        commands.add_parser(action).add_argument("operation_id", type=parse_uuid)
+
+    args = parser.parse_args()
+    try:
+        if args.command == "bootstrap":
+            WebConfig.from_env()
+        engine = make_auth_engine()
+        try:
+            with Session(engine) as db, db.begin():
+                if args.command == "bootstrap":
+                    bootstrap(db)
+                    result = "ready"
+                elif args.command == "prepare-reset":
+                    result = str(prepare_reset(db))
+                elif args.command == "reset-admin-password":
+                    result = apply_reset(db, args.operation_id)
+                else:
+                    result = reset_status(db, args.operation_id)
+        finally:
+            engine.dispose()
+    except ConfigurationError as error:
+        logger.error("%s", error)
+        return 1
+    except SQLAlchemyError as error:
+        logger.error("Authentication database command failed (%s).", type(error).__name__)
+        return 1
+    print(result)
+    if args.command == "reset-admin-password" and result != "applied":
+        return 1
+    return 0
+
+
+def parse_uuid(value: str) -> UUID:
+    try:
+        return UUID(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("A valid operation UUID is required.") from None
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

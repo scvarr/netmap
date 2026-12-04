@@ -1,8 +1,9 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import create_engine, pool
+from sqlalchemy import create_engine, pool, text
 
+from app import auth_models  # Register the authentication metadata for alembic check.
 from app.database import Base, database_url
 
 if context.config.config_file_name is not None:
@@ -18,7 +19,10 @@ if context.is_offline_mode():
     context.configure(url=database_url(), target_metadata=Base.metadata, literal_binds=True)
     run_migrations()
 else:
-    engine = create_engine(database_url(), poolclass=pool.NullPool, connect_args={"connect_timeout": 2})
-    with engine.connect() as connection:
+    engine = create_engine(
+        database_url(), poolclass=pool.NullPool, hide_parameters=True, connect_args={"connect_timeout": 2}
+    )
+    with engine.begin() as connection:
+        connection.execute(text("SELECT pg_advisory_xact_lock(4912710001)"))
         context.configure(connection=connection, target_metadata=Base.metadata)
         run_migrations()

@@ -1,62 +1,156 @@
 # NetMap G2
 
-R01-00 поднимает чистое основание NetMap. Страница на React/TypeScript/Vite
-показывает готовность FastAPI и PostgreSQL. Интерфейс открывается на русском,
-английский доступен через переключатель языка.
+R01-01 реализует локальный вход, обязательную смену первоначального пароля,
+защищённую страницу с именем пользователя и выход. Поддерживаются RU и EN,
+светлая, тёмная и системная темы. PostgreSQL, FastAPI и Nginx запускаются
+в Docker Compose. [Контракт локального доступа](docs/contracts/02-workspace-access.md#локальная-аутентификация-r01-01).
 
-## Запуск
+## Конфигурация
 
-В корне checkout с запущенным Docker:
+Скопируйте `.env.example` в `.env` в корне checkout и заполните
+`POSTGRES_DB`, `POSTGRES_USER` и `POSTGRES_PASSWORD`. Для уже существующего
+`netmap-g2_postgres_data` укажите действующие имя БД, роль и пароль PostgreSQL.
+Переменные инициализации PostgreSQL действуют на пустой каталог данных.
+NetMap не меняет реквизиты существующей БД. Несовпадающие реквизиты приведут
+к отказу подключения. Секреты с символом `$` указывайте в одинарных кавычках
+по синтаксису Compose. Защитите доступ к `.env`.
+
+На первом запуске задайте `NETMAP_ADMIN_LOGIN` и `NETMAP_ADMIN_PASSWORD`.
+Логин содержит 1–64 ASCII-символа, начинается с латинской буквы или цифры,
+допускает далее `.`, `_`, `@`, `-`. Регистр логина не учитывается.
+Начальный пароль содержит 12–128 символов. Выберите частный уникальный пароль
+или парольную фразу. При ошибке конфигурации bootstrap прерывается.
+Последующие запуски сохраняют существующего администратора, его пароль,
+статус обязательной смены и назначения независимо от этих двух переменных.
+После bootstrap начальный секрет можно убрать из `.env` до следующего
+явного сброса.
+
+### Локальная разработка
+
+Установите `NETMAP_LOCAL_HTTP=1` и `NETMAP_PUBLIC_ORIGIN=http://localhost:5174`.
 
 ```powershell
 docker compose -p netmap-g2 up --build --wait
 docker compose -p netmap-g2 ps
 ```
 
-- [Frontend](http://localhost:5174) обслуживает Nginx и обращается к `/api/health`.
-- [Backend](http://localhost:8001/health) проверяет соединение с PostgreSQL.
-  При недоступной БД возвращает HTTP 503.
-- PostgreSQL доступен внутри Compose и хранит данные в `netmap-g2_postgres_data`.
+Откройте [http://localhost:5174](http://localhost:5174). Указанный origin
+должен совпадать со схемой, хостом и портом браузера. Вместо `localhost`
+можно явно выбрать `127.0.0.1` в настройке и URL. Хостовые порты привязаны
+к loopback. Backend readiness доступен по `http://localhost:8001/health`.
+Опциональные `NETMAP_FRONTEND_PORT` и `NETMAP_BACKEND_PORT` предназначены
+для отдельных экземпляров.
 
-Команда запуска выполняет `alembic upgrade head` перед Uvicorn. Начальная
-ревизия `g2_0001` регистрирует историю G2. Пока в БД есть только
-`alembic_version`. После применения ревизии изменения схемы оформляются
-новыми forward migrations.
+### Рабочее развёртывание
 
-Архивный G1 сохранён на коммите `568cc686542febe6d2a67b551f17fa6b3d9bdbff`
-в ветке `archive/g1-current`. Его Compose-проект `netmap` и том
-`netmap_postgres_data` принадлежат архивному экземпляру. G2 использует
-собственные сеть, том и порты. Совместимость с UI, API и схемой G1, а также
-перенос данных G1 исключены из R01-00.
-[Архив](docs/ARCHIVE.md#исполняемый-архив-g1).
-
-## Проверки R01-00
-
-Backend-тесты запускаются в отдельном контейнере без сети:
+Используйте Docker Compose с поддержкой `!override` (2.24.4+).
+Установите `NETMAP_LOCAL_HTTP=0`, `NETMAP_PUBLIC_ORIGIN=https://<домен>`
+и `NETMAP_TLS_DIR` с сертификатом `fullchain.pem` и ключом `privkey.pem`.
+Сертификат должен быть действителен для хоста из origin. По умолчанию HTTPS
+доступен на порту 443. Для другого адреса/порта укажите
+`NETMAP_TLS_BIND`/`NETMAP_TLS_PORT` и включите нестандартный порт в origin.
 
 ```powershell
-docker build --target test -t netmap-g2-foundation-test .
-docker run --rm --network none netmap-g2-foundation-test
+docker compose -p netmap-g2 -f compose.yaml -f compose.tls.yaml up --build --wait
+docker compose -p netmap-g2 -f compose.yaml -f compose.tls.yaml ps
 ```
 
-Для проверки миграций на запущенном G2:
+Nginx завершает TLS и устанавливает служебные заголовки транспорта и IP
+по фактическому соединению. В рабочем режиме наружу опубликован только
+HTTPS-порт Nginx. На сеть backend допускайте только доверенные сервисы.
+PostgreSQL не публикуется на хост.
+
+Запуск применяет `alembic upgrade head`, затем выполняет bootstrap до
+запуска Uvicorn. `g2_0001` остаётся начальной ревизией. Forward-ревизия
+`g2_0002` добавляет локальную идентичность, персональную группу,
+роли приложения и групповые назначения, сессии, ограничение входа,
+аудит и записи подтверждённых сбросов. Том штатного G2 сохраняется.
+Архивный G1 работает в отдельном проекте `netmap`.
+[Исполняемый архив G1](docs/ARCHIVE.md#исполняемый-архив-g1).
+
+## HTTP API
+
+Браузер работает с API через Nginx. Запросы к `/api/auth/*` не кэшируются.
+Для POST требуются точный `Origin` и заголовок `X-NetMap-CSRF: 1`.
+Сам токен приходит только в HttpOnly cookie с `SameSite=Strict`
+и атрибутом `Secure` в HTTPS-режиме.
+
+| Метод и путь | Ввод и результат |
+| --- | --- |
+| `GET /api/health` | Readiness PostgreSQL. HTTP 200 или 503. |
+| `GET /api/auth/session` | Состояние `anonymous`, `password_change_required` или `authenticated`, имя при наличии сессии и границы длины пароля. |
+| `POST /api/auth/login` | JSON `login` и `password`. Устанавливает cookie. Единый 401 при неверных реквизитах, 429 с `Retry-After` при ограничении. |
+| `POST /api/auth/password` | JSON `current_password` и `new_password`. Аннулирует все предыдущие сессии и возвращает новую полноценную сессию. |
+| `GET /api/auth/protected` | Полноценная сессия и актуальное право `app.access` требуются на сервере. HTTP 401 при отсутствии сессии, 403 при запрете. |
+| `POST /api/auth/logout` | Завершает текущую сессию, очищает cookie. HTTP 204. |
+
+Срок сессии 24 часа, максимальный простой 60 минут. После пяти неудачных
+попыток с одного IP за 60 секунд ввод с этого IP ограничивается на 60 секунд.
+Заблокированные попытки не продлевают ограничение. Для паролей используется
+Argon2id, для хранения случайных токенов сессий — SHA-256.
+[Политика и границы авторизации](docs/contracts/02-workspace-access.md#локальная-аутентификация-r01-01).
+
+## Сброс пароля первоначального администратора
+
+Требуется доступ к Docker на сервере. Запишите новый частный начальный пароль
+в `NETMAP_ADMIN_PASSWORD` файла `.env`. В рабочем развёртывании добавьте
+`-f compose.yaml -f compose.tls.yaml` сразу после `-p netmap-g2` во всех
+трёх командах. Подготовьте намерение и сохраните выведенный UUID.
 
 ```powershell
-docker compose -p netmap-g2 exec -T backend alembic heads
-docker compose -p netmap-g2 exec -T backend alembic current
-docker compose -p netmap-g2 exec -T backend alembic check
-docker compose -p netmap-g2 exec -T db psql -U netmap_g2 -d netmap_g2 -c '\dt'
-docker compose -p netmap-g2 stop
-docker compose -p netmap-g2 up --wait
+docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin prepare-reset
+docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin reset-admin-password <UUID>
+docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin reset-status <UUID>
 ```
 
-Запустите браузерные проверки против работающего G2:
+В командах замените `<UUID>` на сохранённое значение без угловых скобок.
+Подтверждение действительно 10 минут. Оно применяет именно пароль,
+зафиксированный при подготовке, отзывает все сессии первоначального
+администратора, требует сменить пароль и атомарно записывает событие аудита.
+При потере ответа запросите `reset-status` с тем же UUID. `applied` означает
+успех, `pending` позволяет подтвердить прежнее намерение, `expired`
+и `unknown` требуют выяснить причину перед подготовкой нового намерения.
+Повтор с UUID применённого сброса возвращает `applied` без новой записи.
+[Контракт однократности](docs/contracts/08-transactions.md#сброс-пароля-r01-01).
+
+## Проверки R01-01
+
+Для интеграционных проверок используйте новый Compose-проект с отдельным
+файлом окружения и пустым томом. Укажите `POSTGRES_DB=netmap_auth_test`,
+выберите отдельные роль, секреты и тестовый логин, задайте
+`NETMAP_LOCAL_HTTP=1`, `NETMAP_PUBLIC_ORIGIN=http://localhost:15174`,
+`NETMAP_FRONTEND_PORT=15174` и `NETMAP_BACKEND_PORT=18001`.
+Ниже `$netmapTestEnv` — абсолютный путь к этому файлу.
+На чистом проекте сначала поднимите только БД.
 
 ```powershell
+docker compose --env-file $netmapTestEnv -p netmap-r01-01-db up --wait db
+docker build --target test -t netmap-r01-01-test .
+docker run --rm --network netmap-r01-01-db_default --env-file $netmapTestEnv -e NETMAP_AUTH_INTEGRATION=1 netmap-r01-01-test python -m pytest -q tests/test_health.py tests/test_local_auth.py
+docker compose --env-file $netmapTestEnv -p netmap-r01-01-db down --volumes
+```
+
+Для `docker run --env-file` используйте отдельное тестовое окружение
+с простыми случайными значениями без внешних кавычек, так как Docker CLI
+и Compose по-разному разбирают такие кавычки. Браузерная проверка также
+использует новый проект и реальное соединение с backend.
+
+```powershell
+$env:NETMAP_TEST_PROJECT = 'netmap-r01-01-browser'
+$env:NETMAP_TEST_ENV_FILE = $netmapTestEnv
+$env:NETMAP_TEST_ORIGIN = 'http://localhost:15174'
+docker compose --env-file $netmapTestEnv -p $env:NETMAP_TEST_PROJECT up --build --wait
+$env:NETMAP_TEST_ADMIN_LOGIN = (docker compose --env-file $netmapTestEnv -p $env:NETMAP_TEST_PROJECT exec -T backend printenv NETMAP_ADMIN_LOGIN)
+$env:NETMAP_TEST_ADMIN_PASSWORD = (docker compose --env-file $netmapTestEnv -p $env:NETMAP_TEST_PROJECT exec -T backend printenv NETMAP_ADMIN_PASSWORD)
 npm --prefix frontend ci
 npm --prefix frontend exec -- playwright install chromium
 npm --prefix frontend test
+npm --prefix frontend audit
+docker compose --env-file $netmapTestEnv -p $env:NETMAP_TEST_PROJECT down --volumes
 ```
+
+Снимки сохраняются в `frontend/test-results`. Команды `down --volumes` выше
+относятся только к указанным одноразовым проектам.
 
 [Состояние проекта](docs/PROJECT_STATE.md) · [Архитектура](docs/ARCHITECTURE.md) ·
 [Контракты G2](docs/README.md) · [Регрессии G1](docs/acceptance/G1_REGRESSIONS.md).

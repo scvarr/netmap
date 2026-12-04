@@ -1,0 +1,340 @@
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from hashlib import sha256
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from app.auth_models import ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID
+from app.auth_policy import ConfigurationError, POLICY, WebConfig
+from app.database import make_auth_engine
+from app.main import app
+
+pytestmark = pytest.mark.skipif(
+    os.environ.get("NETMAP_AUTH_INTEGRATION") != "1",
+    reason="Requires a fresh, isolated PostgreSQL Compose project",
+)
+ORIGIN = "http://localhost:15174"
+COOKIE = "netmap_dev_session"
+
+
+def command(*args, changes=None):
+    return subprocess.run([sys.executable, "-m", *args], env=os.environ | (changes or {}),
+                          capture_output=True, text=True, timeout=30)
+
+
+def admin(*args, changes=None):
+    result = command("app.auth_admin", *args, changes=changes)
+    assert result.returncode == 0, "Administrator command failed"
+    return result.stdout.strip()
+
+
+def scalar(engine, sql, **params):
+    with engine.begin() as conn:
+        return conn.execute(text(sql), params).scalar_one()
+
+
+def execute(engine, sql, **params):
+    with engine.begin() as conn:
+        conn.execute(text(sql), params)
+
+
+def event_count(engine, kind):
+    return scalar(engine, "SELECT count(*) FROM security_audit WHERE kind = :kind", kind=kind)
+
+
+@contextmanager
+def failing_audit(engine, kind):
+    assert kind in {"admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout"}
+    execute(engine, f"""
+        CREATE FUNCTION integration_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF NEW.kind = '{kind}' THEN RAISE EXCEPTION 'Injected audit failure'; END IF;
+            RETURN NEW;
+        END;
+        $$;
+        CREATE TRIGGER integration_reject_audit BEFORE INSERT ON security_audit
+        FOR EACH ROW EXECUTE FUNCTION integration_reject_audit();
+    """)
+    try:
+        yield
+    finally:
+        execute(engine, "DROP TRIGGER integration_reject_audit ON security_audit; DROP FUNCTION integration_reject_audit()")
+
+
+@pytest.fixture(scope="module")
+def deployed():
+    assert os.environ["POSTGRES_DB"] == "netmap_auth_test"
+    engine = make_auth_engine()
+    try:
+        assert scalar(engine, "SELECT to_regclass('alembic_version')") is None
+        assert command("alembic", "upgrade", "g2_0001").returncode == 0
+        execute(engine, "CREATE TABLE upgrade_sentinel (value integer); INSERT INTO upgrade_sentinel VALUES (42)")
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
+        assert all(report.returncode == 0 for report in reports)
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0002"
+        assert scalar(engine, "SELECT value FROM upgrade_sentinel") == 42
+        execute(engine, "DROP TABLE upgrade_sentinel")
+        assert command("alembic", "check").returncode == 0
+
+        for changes in ({"NETMAP_ADMIN_LOGIN": ""}, {"NETMAP_ADMIN_LOGIN": "with spaces"},
+                        {"NETMAP_ADMIN_PASSWORD": ""}, {"NETMAP_ADMIN_PASSWORD": "too short"},
+                        {"NETMAP_ADMIN_PASSWORD": "Password1234"}, {"NETMAP_PUBLIC_ORIGIN": "http://example.test"}):
+            result = command("app.auth_admin", "bootstrap", changes=changes)
+            assert result.returncode != 0
+            assert os.environ["NETMAP_ADMIN_PASSWORD"] not in result.stderr
+        assert scalar(engine, "SELECT count(*) FROM local_users") == 0
+
+        with failing_audit(engine, "admin_bootstrapped"):
+            assert command("app.auth_admin", "bootstrap").returncode != 0
+        for table in ("local_users", "personal_groups", "app_roles", "app_role_assignments", "security_audit"):
+            assert scalar(engine, f"SELECT count(*) FROM {table}") == 0
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            assert list(pool.map(lambda _: admin("bootstrap"), range(4))) == ["ready"] * 4
+        assert event_count(engine, "admin_bootstrapped") == 1
+        assert scalar(engine, "SELECT id FROM local_users") == ADMIN_ID
+        assert scalar(engine, "SELECT id FROM personal_groups") == ADMIN_GROUP_ID
+        assert scalar(engine, "SELECT id FROM app_roles") == ADMIN_ROLE_ID
+        old_hash = scalar(engine, "SELECT password_hash FROM local_users")
+        assert old_hash.startswith("$argon2id$")
+        assert admin("bootstrap", changes={"NETMAP_ADMIN_LOGIN": "new-login", "NETMAP_ADMIN_PASSWORD": ""}) == "ready"
+        assert scalar(engine, "SELECT password_hash FROM local_users") == old_hash
+        assert scalar(engine, "SELECT login FROM local_users") == os.environ["NETMAP_ADMIN_LOGIN"]
+        assert event_count(engine, "admin_bootstrapped") == 1
+        yield engine
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture
+def engine(deployed):
+    execute(deployed, "DELETE FROM login_throttle")
+    assert admin("reset-admin-password", admin("prepare-reset")) == "applied"
+    return deployed
+
+
+def browser(source="127.0.0.1"):
+    return TestClient(app, base_url=ORIGIN, headers={
+        "Origin": ORIGIN, "X-NetMap-CSRF": "1", "X-NetMap-Transport": "http", "X-NetMap-Client": source,
+    })
+
+
+def login(client, password=None, username=None):
+    return client.post("/auth/login", json={
+        "login": username if username is not None else os.environ["NETMAP_ADMIN_LOGIN"],
+        "password": password if password is not None else os.environ["NETMAP_ADMIN_PASSWORD"],
+    })
+
+
+def change(client, new, current=None):
+    return client.post("/auth/password", json={
+        "current_password": current if current is not None else os.environ["NETMAP_ADMIN_PASSWORD"],
+        "new_password": new,
+    })
+
+
+def test_server_boundaries_rotation_reload_logout_and_expiry(engine):
+    new = "новая парольная фраза " + uuid4().hex
+    with browser() as first, browser() as second, browser() as third:
+        assert first.get("/auth/session").json()["state"] == "anonymous"
+        assert first.get("/auth/protected").status_code == 401
+        response = login(first)
+        assert response.json()["state"] == "password_change_required"
+        cookie = response.headers["set-cookie"]
+        assert "HttpOnly" in cookie and "SameSite=strict" in cookie and "Secure" not in cookie
+        initial_token = first.cookies[COOKIE]
+        stored = scalar(engine, "SELECT token_hash FROM local_sessions")
+        assert stored == sha256(initial_token.encode()).digest()
+        assert initial_token not in response.text
+        assert login(second).status_code == 200
+        assert login(first).json()["code"] == "password_change_required"
+        assert first.get("/auth/protected").json()["code"] == "password_change_required"
+        assert first.get("/auth/session").json()["state"] == "password_change_required"
+        assert first.post("/auth/logout", headers={"Origin": "http://other.test"}).status_code == 403
+        assert first.post("/auth/logout", headers={"X-NetMap-CSRF": ""}).status_code == 403
+        assert first.get("/auth/session", headers={"X-NetMap-Transport": "https"}).status_code == 403
+        assert first.get("/auth/session", headers={"Host": "other.test"}).status_code == 403
+        assert change(first, new, current="wrong").json()["code"] == "current_password_invalid"
+        assert change(first, "too short").json()["code"] == "password_policy"
+        assert change(first, os.environ["NETMAP_ADMIN_PASSWORD"]).json()["code"] == "password_unchanged"
+        assert change(first, new).json()["state"] == "authenticated"
+        assert first.cookies[COOKIE] != initial_token
+        assert second.get("/auth/session").json()["state"] == "anonymous"
+        assert first.get("/auth/protected").json()["login"] == os.environ["NETMAP_ADMIN_LOGIN"]
+
+        assert login(second, new).json()["state"] == "authenticated"
+        assert login(third, new).status_code == 200
+        assert first.post("/auth/logout").status_code == 204
+        assert first.get("/auth/protected").status_code == 401
+        assert second.get("/auth/protected").status_code == 200
+        assert third.get("/auth/session").json()["state"] == "authenticated"
+        assert scalar(engine, "SELECT count(*) FROM local_sessions") == 2
+
+        execute(engine, "UPDATE local_sessions SET expires_at = now() WHERE token_hash = :digest",
+                digest=sha256(second.cookies[COOKIE].encode()).digest())
+        execute(engine, "UPDATE local_sessions SET last_seen_at = now() - interval '61 minute' WHERE token_hash = :digest",
+                digest=sha256(third.cookies[COOKIE].encode()).digest())
+        assert second.get("/auth/protected").status_code == 401
+        assert third.get("/auth/session").json()["state"] == "anonymous"
+
+
+def test_throttle_independent_failure_audit_and_no_secret_echo(engine):
+    before = event_count(engine, "login_failed")
+    secret = "private-" + uuid4().hex
+    with browser() as client, browser("127.0.0.2") as independent:
+        for index in range(POLICY.login_failure_limit):
+            username = os.environ["NETMAP_ADMIN_LOGIN"] if index % 2 else "nonexistent"
+            failed = login(client, secret, username)
+            assert failed.status_code == 401 and failed.json() == {"code": "invalid_credentials"}
+            assert secret not in failed.text
+        until = scalar(engine, "SELECT until FROM login_throttle WHERE source = '127.0.0.1'")
+        limited = login(client)
+        assert limited.status_code == 429 and 0 < int(limited.headers["Retry-After"]) <= 60
+        assert login(client, username="nonexistent").status_code == 429
+        assert scalar(engine, "SELECT until FROM login_throttle WHERE source = '127.0.0.1'") == until
+        assert login(independent).status_code == 200
+        execute(engine, "UPDATE login_throttle SET until = now() WHERE source = '127.0.0.1'")
+        assert login(client).status_code == 200
+        malformed = client.post("/auth/password", json={"new_password": {"sentinel": secret}})
+        assert malformed.status_code == 422 and secret not in malformed.text
+    assert event_count(engine, "login_failed") == before + 7
+    assert scalar(engine, "SELECT count(*) FROM security_audit WHERE security_audit::text LIKE :secret",
+                  secret=f"%{secret}%") == 0
+
+
+def test_audit_failure_rolls_back_credentials_and_sessions(engine):
+    new = "new-" + uuid4().hex
+    with browser() as client:
+        with failing_audit(engine, "login_succeeded"):
+            response = login(client)
+            assert response.status_code == 503 and "set-cookie" not in response.headers
+        assert scalar(engine, "SELECT count(*) FROM local_sessions") == 0
+        assert login(client).status_code == 200
+        token = client.cookies[COOKIE]
+        old_hash = scalar(engine, "SELECT password_hash FROM local_users")
+        before = event_count(engine, "password_changed")
+        with failing_audit(engine, "password_changed"):
+            response = change(client, new)
+            assert response.status_code == 503 and "set-cookie" not in response.headers
+            assert new not in response.text
+        assert scalar(engine, "SELECT password_hash FROM local_users") == old_hash
+        assert client.cookies[COOKIE] == token
+        assert client.get("/auth/session").json()["state"] == "password_change_required"
+        assert event_count(engine, "password_changed") == before
+        with failing_audit(engine, "logout"):
+            assert client.post("/auth/logout").status_code == 503
+        assert client.get("/auth/session").json()["state"] == "password_change_required"
+
+
+def test_reset_is_confirmed_once_and_leaves_other_accounts_alone(engine):
+    new = "replacement-" + uuid4().hex
+    other_id = uuid4()
+    execute(engine, """
+        INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
+        VALUES (:id, 'other-local', (SELECT password_hash FROM local_users WHERE id = :admin), true, false)
+    """, id=other_id, admin=ADMIN_ID)
+    execute(engine, """
+        INSERT INTO local_sessions VALUES (decode(repeat('ab', 32), 'hex'), :id, now() + interval '1 day', now())
+    """, id=other_id)
+    try:
+        with browser() as client:
+            assert login(client).status_code == 200
+            assert change(client, "normal-" + uuid4().hex).status_code == 200
+            operation = admin("prepare-reset", changes={"NETMAP_ADMIN_PASSWORD": new})
+            UUID(operation)
+            assert admin("reset-status", operation) == "pending"
+            other_hash = scalar(engine, "SELECT password_hash FROM local_users WHERE id = :id", id=other_id)
+            before = event_count(engine, "admin_password_reset")
+            with failing_audit(engine, "admin_password_reset"):
+                result = command("app.auth_admin", "reset-admin-password", operation)
+                assert result.returncode != 0 and new not in result.stderr
+            assert admin("reset-status", operation) == "pending"
+            assert client.get("/auth/protected").status_code == 200
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                results = list(pool.map(lambda _: admin("reset-admin-password", operation,
+                                                        changes={"NETMAP_ADMIN_PASSWORD": ""}), range(3)))
+            assert results == ["applied"] * 3
+            assert admin("reset-status", operation) == "applied"
+            assert event_count(engine, "admin_password_reset") == before + 1
+            assert client.get("/auth/session").json()["state"] == "anonymous"
+            assert login(client, new).json()["state"] == "password_change_required"
+            assert scalar(engine, "SELECT staged_hash FROM admin_password_resets WHERE id = :id",
+                          id=UUID(operation)) is None
+            assert scalar(engine, "SELECT password_hash FROM local_users WHERE id = :id", id=other_id) == other_hash
+            assert scalar(engine, "SELECT count(*) FROM local_sessions WHERE user_id = :id", id=other_id) == 1
+            assert admin("reset-status", str(uuid4())) == "unknown"
+            expired = uuid4()
+            execute(engine, """
+                INSERT INTO admin_password_resets VALUES (:id, now() - interval '1 second', 'pending', 'test-hash')
+            """, id=expired)
+            assert admin("reset-status", str(expired)) == "expired"
+            expired_result = command("app.auth_admin", "reset-admin-password", str(expired))
+            assert expired_result.returncode == 1 and expired_result.stdout.strip() == "expired"
+            assert scalar(engine, "SELECT staged_hash FROM admin_password_resets WHERE id = :id", id=expired) is None
+            assert event_count(engine, "admin_password_reset") == before + 1
+    finally:
+        execute(engine, "DELETE FROM local_users WHERE id = :id", id=other_id)
+
+
+def test_persistent_guardrails(engine):
+    for sql in (
+        "DELETE FROM local_users",
+        "UPDATE local_users SET enabled = false",
+        "DELETE FROM personal_groups",
+        "DELETE FROM app_role_assignments",
+        "UPDATE app_roles SET permission = 'revoked'",
+        "DELETE FROM security_audit",
+        "UPDATE security_audit SET kind = 'changed'",
+        "TRUNCATE security_audit",
+        "DELETE FROM admin_password_resets",
+    ):
+        with pytest.raises(IntegrityError):
+            execute(engine, sql)
+
+
+def test_effective_access_and_disabling_are_checked_on_existing_sessions(engine):
+    user_id, group_id = uuid4(), uuid4()
+    execute(engine, """
+        INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
+        VALUES (:id, 'authz-local', (SELECT password_hash FROM local_users WHERE id = :admin), true, false)
+    """, id=user_id, admin=ADMIN_ID)
+    execute(engine, "INSERT INTO personal_groups VALUES (:group, :user)", group=group_id, user=user_id)
+    execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)", group=group_id, role=ADMIN_ROLE_ID)
+    try:
+        with browser() as client:
+            assert login(client, username="authz-local").json()["state"] == "authenticated"
+            assert client.get("/auth/protected").status_code == 200
+            before = event_count(engine, "access_denied")
+            execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group_id)
+            assert client.get("/auth/protected").json()["code"] == "access_denied"
+            assert event_count(engine, "access_denied") == before + 1
+            execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)",
+                    group=group_id, role=ADMIN_ROLE_ID)
+            assert client.get("/auth/protected").status_code == 200
+            execute(engine, "UPDATE local_users SET enabled = false WHERE id = :user", user=user_id)
+            execute(engine, "UPDATE local_users SET enabled = true WHERE id = :user", user=user_id)
+            assert client.get("/auth/session").json()["state"] == "anonymous"
+    finally:
+        execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group_id)
+        execute(engine, "DELETE FROM personal_groups WHERE id = :group", group=group_id)
+        execute(engine, "DELETE FROM local_users WHERE id = :user", user=user_id)
+
+
+def test_web_configuration_fails_closed(monkeypatch):
+    for origin, flag in (("", "0"), ("http://netmap.example", "1"), ("http://localhost:15174", "0"),
+                         ("https://netmap.example", "1"), ("https://user@netmap.example", "0")):
+        monkeypatch.setenv("NETMAP_PUBLIC_ORIGIN", origin)
+        monkeypatch.setenv("NETMAP_LOCAL_HTTP", flag)
+        with pytest.raises(ConfigurationError):
+            WebConfig.from_env()
+    monkeypatch.setenv("NETMAP_PUBLIC_ORIGIN", "https://netmap.example")
+    monkeypatch.setenv("NETMAP_LOCAL_HTTP", "0")
+    assert WebConfig.from_env().cookie == "__Host-netmap_session"

@@ -4,29 +4,74 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
-from app.database import check_database, make_engine
+from app.auth_policy import WebConfig
+from app.auth_routes import Denied, error_response, router
+from app.auth_service import audit
+from app.database import check_database, make_auth_engine, make_engine
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.web_config = WebConfig.from_env()
     engine = make_engine()
+    auth_engine = make_auth_engine()
     app.state.engine = engine
+    app.state.auth_engine = auth_engine
     try:
         yield
     finally:
         await engine.dispose()
+        auth_engine.dispose()
 
 
 class Health(BaseModel):
     status: Literal["ok", "unavailable"]
 
 
-app = FastAPI(title="NetMap G2", lifespan=lifespan)
+app = FastAPI(title="NetMap G2", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(router)
+
+
+@app.middleware("http")
+async def no_auth_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/auth/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def database_unavailable(error: SQLAlchemyError):
+    logger.warning("Authentication database unavailable (%s)", type(error).__name__)
+    return error_response("unavailable", 503)
+
+
+@app.exception_handler(SQLAlchemyError)
+def handle_database_error(request: Request, error: SQLAlchemyError):
+    return database_unavailable(error)
+
+
+@app.exception_handler(Denied)
+def handle_denial(request: Request, error: Denied):
+    # The operation transaction has already rolled back by the time this handler runs.
+    try:
+        with Session(request.app.state.auth_engine) as db, db.begin():
+            audit(db, "access_denied", actor=error.actor, reason=error.code)
+    except SQLAlchemyError as unavailable:
+        return database_unavailable(unavailable)
+    return error_response(error.code, error.status)
+
+
+@app.exception_handler(RequestValidationError)
+def handle_validation(request: Request, error: RequestValidationError):
+    # Framework validation details may contain the submitted credential.
+    return error_response("invalid_request", 422)
 
 
 @app.get("/health", response_model=Health, responses={503: {"model": Health}})

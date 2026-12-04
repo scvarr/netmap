@@ -4,9 +4,9 @@ services:
   db:
     image: postgres:17.6-bookworm
     environment:
-      POSTGRES_DB: netmap_g2
-      POSTGRES_USER: netmap_g2
-      POSTGRES_PASSWORD: netmap_g2
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 2s
@@ -18,7 +18,13 @@ services:
   backend:
     build: .
     environment:
-      DATABASE_URL: postgresql+psycopg://netmap_g2:netmap_g2@db:5432/netmap_g2
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      NETMAP_ADMIN_LOGIN: ${NETMAP_ADMIN_LOGIN:-}
+      NETMAP_ADMIN_PASSWORD: ${NETMAP_ADMIN_PASSWORD:-}
+      NETMAP_PUBLIC_ORIGIN: ${NETMAP_PUBLIC_ORIGIN:?Set NETMAP_PUBLIC_ORIGIN in .env}
+      NETMAP_LOCAL_HTTP: ${NETMAP_LOCAL_HTTP:-0}
     depends_on:
       db:
         condition: service_healthy
@@ -28,7 +34,7 @@ services:
       timeout: 4s
       retries: 20
     ports:
-      - "127.0.0.1:8001:8000"
+      - "127.0.0.1:${NETMAP_BACKEND_PORT:-8001}:8000"
 
   frontend:
     build: ./frontend
@@ -41,7 +47,7 @@ services:
       timeout: 4s
       retries: 20
     ports:
-      - "127.0.0.1:5174:80"
+      - "127.0.0.1:${NETMAP_FRONTEND_PORT:-5174}:80"
 
 volumes:
   postgres_data:
