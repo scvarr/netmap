@@ -1,0 +1,43 @@
+
+  GitNexus Analyzer (1.6.13-rc.255)
+
+  GitNexus Analyzer (1.6.13-rc.255)
+  Process-detection budget: maxProcesses=8000, maxProcessBranching=12, maxProcessTraceDepth=10, maxEntryPointCandidates=2000
+
+[2K
+--force on a repo with 18536 existing embeddings: regenerating embeddings for new/changed nodes. Pass --drop-embeddings to wipe them instead.
+[2K
+Full rebuild required: a full rebuild was requested (--force).
+[2K
+  Skipped 25 large files (>512KB, likely generated/vendored)
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL-42-controls-DEV-FOCUS.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL-42-cpu-DEV-OVERVIEW.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL-42-reload-DEV-OVERVIEW.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/browser-SMALL_WARM-42-reload-DEV-OVERVIEW.jsonl
+[2K
+  - lab/tech-01/results/LAB-01/historical-l1-evidence.json
+[2K
+  ...and 20 more (set GITNEXUS_VERBOSE=1 to list them all)
+[2K
+  Set GITNEXUS_MAX_FILE_SIZE=<KB> to include files above the default cap.
+{"level":40,"time":1796392472367,"name":"gitnexus","msg":"[scope-resolution] 790 property read/write site(s) name a field that IS defined in this workspace, but only in another language, so per-language inference declined to link them. Queries for these fields return an empty result that does NOT mean \"unused\" — it means the definition anchor is in a different language. Affected: clients (javascript), fixture (javascript), node (typescript), remove (typescript), server (typescript), warmups (javascript), Cable (javascript), action (python), blockers (python), changes (python), …"}
+{"level":30,"time":1796392474440,"name":"gitnexus","event":"graph_reference_integrity","repoPath":"E:\\Projects\\netmap","version":1,"checkedSites":23235,"unverifiedEdges":7827,"duplicatesSuppressed":1,"status":"unverified","unverifiedByReason":{"opaqueIdentity":0,"collapsedIdentity":7702,"pointOnly":125,"extractedCoordinates":0,"partialMapping":0,"sourceChanged":0,"sourceUnavailable":0,"missingSourceSnapshot":0},"msg":"Source-reference ingestion checks completed (not a database publication receipt)"}
+[2K
+Rebuilt the graph and FTS while reusing cached parser output for 571 file(s) (parser sha256:415ec1429d66). Parser compatibility is derived automatically from the installed artifacts.
+
+  GitNexus Analyzer (1.6.13-rc.255)
+  Process-detection budget: maxProcesses=8000, maxProcessBranching=12, maxProcessTraceDepth=10, maxEntryPointCandidates=2000
+
+[2K
+Legacy embedding provider/model/dimensions provenance is unknown; source retained.
+  Repository indexed successfully (47.2s)
+
+  21 026 nodes | 73 623 edges | 551 clusters | 3235 flows
+  E:\Projects\netmap
+
+(node:62320) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)

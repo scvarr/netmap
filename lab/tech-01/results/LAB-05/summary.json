@@ -1,0 +1,1498 @@
+{
+  "profiles": {
+    "STANDARD": {
+      "files": [
+        "browser-STANDARD.jsonl"
+      ],
+      "errors": [],
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "flags": [],
+        "viewport": {
+          "width": 1920,
+          "height": 1080
+        },
+        "features": {
+          "dpr": 1.0000000149011612,
+          "webgl": true,
+          "webgpu": true
+        },
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.16.2101)"
+      },
+      "checks": {
+        "environment": 1,
+        "control": 100,
+        "negative": 3,
+        "continuation": 3,
+        "journey": 110,
+        "cable": 2,
+        "channel": 2,
+        "api": 1,
+        "cancel": 1,
+        "stale": 1,
+        "fallback": 1,
+        "readiness": 55,
+        "background": 10,
+        "motion": 6,
+        "lifecycle-cycle": 40,
+        "lifecycle-end": 2
+      },
+      "control": {
+        "exact": 100,
+        "visual": 100,
+        "kinds": {
+          "miss": 14,
+          "object": 27,
+          "route": 48,
+          "continuation": 5,
+          "point": 6
+        }
+      },
+      "journeys": {
+        "live": {
+          "overview": {
+            "n": 50,
+            "p50": 85.80000007152557,
+            "p95": 101.90000009536743,
+            "max": 103.20000004768372
+          },
+          "area": {
+            "n": 50,
+            "p50": 479.10000002384186,
+            "p95": 601.2000000476837,
+            "max": 633.3999999761581
+          },
+          "focus": {
+            "n": 50,
+            "p50": 44.60000002384186,
+            "p95": 76.60000002384186,
+            "max": 77.10000002384186
+          },
+          "return": {
+            "n": 50,
+            "p50": 84,
+            "p95": 93.69999992847443,
+            "max": 139.89999997615814
+          },
+          "detailsAndOccupancyAfterFocus": {
+            "n": 50,
+            "p50": 35.799999952316284,
+            "p95": 43.800000071525574,
+            "max": 73.89999997615814
+          },
+          "restored": 50
+        },
+        "replay": {
+          "overview": {
+            "n": 50,
+            "p50": 85.79999995231628,
+            "p95": 103.30000007152557,
+            "max": 130.19999992847443
+          },
+          "area": {
+            "n": 50,
+            "p50": 102.89999997615814,
+            "p95": 114.30000007152557,
+            "max": 119
+          },
+          "focus": {
+            "n": 50,
+            "p50": 27.100000023841858,
+            "p95": 27.799999952316284,
+            "max": 29.90000009536743
+          },
+          "return": {
+            "n": 50,
+            "p50": 90.39999997615814,
+            "p95": 104.10000002384186,
+            "max": 153.60000002384186
+          },
+          "detailsAndOccupancyAfterFocus": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "restored": 50
+        }
+      },
+      "live": {
+        "globalL2Requests": 0,
+        "requests": [
+          {
+            "path": "/v1/topology/projection",
+            "n": 112,
+            "statuses": [
+              200
+            ],
+            "sqlCounts": [
+              "24"
+            ],
+            "wall": {
+              "n": 112,
+              "p50": 264.8000000715256,
+              "p95": 340.39999997615814,
+              "max": 458.7000000476837
+            }
+          },
+          {
+            "path": "/lab/inventory/occupancy",
+            "n": 55,
+            "statuses": [
+              200
+            ],
+            "sqlCounts": [
+              "3"
+            ],
+            "wall": {
+              "n": 55,
+              "p50": 18.299999952316284,
+              "p95": 22.100000023841858,
+              "max": 54.5
+            }
+          },
+          {
+            "path": "/v1/topology/physical-objects/0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "n": 55,
+            "statuses": [
+              200
+            ],
+            "sqlCounts": [
+              "29"
+            ],
+            "wall": {
+              "n": 55,
+              "p50": 35,
+              "p95": 42.39999997615814,
+              "max": 73
+            }
+          }
+        ]
+      },
+      "medium": {
+        "n": 50,
+        "p50": 59.700000047683716,
+        "p95": 64.89999997615814,
+        "max": 65
+      },
+      "background": {
+        "kinds": {
+          "table": {
+            "idle": {
+              "n": 25,
+              "p50": 29.399999976158142,
+              "p95": 30,
+              "max": 30.199999928474426
+            },
+            "loaded": {
+              "n": 25,
+              "p50": 23.200000047683716,
+              "p95": 30.200000047683716,
+              "max": 37.199999928474426
+            },
+            "growth": 0.6666668256123831,
+            "correct": 25,
+            "trusted": 25,
+            "beforeCampaignEnd": 25,
+            "beforeActiveJobEnd": 0,
+            "idleActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "loadedActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "absolute": true,
+            "relative": true
+          },
+          "form": {
+            "idle": {
+              "n": 25,
+              "p50": 19,
+              "p95": 29.600000023841858,
+              "max": 30
+            },
+            "loaded": {
+              "n": 25,
+              "p50": 20.200000047683716,
+              "p95": 30.600000023841858,
+              "max": 30.600000023841858
+            },
+            "growth": 3.3783783756571983,
+            "correct": 25,
+            "trusted": 25,
+            "beforeCampaignEnd": 25,
+            "beforeActiveJobEnd": 0,
+            "idleActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "loadedActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "absolute": true,
+            "relative": true
+          },
+          "filter": {
+            "idle": {
+              "n": 25,
+              "p50": 19,
+              "p95": 27.799999952316284,
+              "max": 28.09999990463257
+            },
+            "loaded": {
+              "n": 25,
+              "p50": 18.800000071525574,
+              "p95": 30.800000071525574,
+              "max": 31
+            },
+            "growth": 10.791367353795023,
+            "correct": 25,
+            "trusted": 25,
+            "beforeCampaignEnd": 25,
+            "beforeActiveJobEnd": 1,
+            "idleActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "loadedActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "absolute": true,
+            "relative": true
+          },
+          "tab": {
+            "idle": {
+              "n": 50,
+              "p50": 29.299999952316284,
+              "p95": 30.100000023841858,
+              "max": 30.200000047683716
+            },
+            "loaded": {
+              "n": 50,
+              "p50": 23.5,
+              "p95": 31.100000023841858,
+              "max": 32.5
+            },
+            "growth": 3.322259133581107,
+            "correct": 50,
+            "trusted": 50,
+            "beforeCampaignEnd": 50,
+            "beforeActiveJobEnd": 1,
+            "idleActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "loadedActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "absolute": true,
+            "relative": true
+          }
+        },
+        "campaigns": [
+          {
+            "mode": "idle",
+            "run": 0,
+            "elapsed": 10188,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "idle",
+            "run": 1,
+            "elapsed": 10189,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "idle",
+            "run": 2,
+            "elapsed": 10162,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "idle",
+            "run": 3,
+            "elapsed": 10150,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "idle",
+            "run": 4,
+            "elapsed": 10142,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "worker",
+            "run": 0,
+            "elapsed": 10207,
+            "duration": 10001,
+            "tasks": {
+              "n": 1,
+              "p50": 56,
+              "p95": 56,
+              "max": 56
+            },
+            "jobs": {
+              "n": 600,
+              "p50": 5.099951148033142,
+              "p95": 7.60009765625,
+              "max": 22.099951148033142
+            },
+            "phaseSum": 3180.7000020742416,
+            "gapsBetweenJobs": {
+              "n": 599,
+              "p50": 3.399999976158142,
+              "p95": 4.299999952316284,
+              "max": 5.799999952316284
+            }
+          },
+          {
+            "mode": "worker",
+            "run": 1,
+            "elapsed": 10206,
+            "duration": 10002.799999952316,
+            "tasks": {
+              "n": 1,
+              "p50": 58,
+              "p95": 58,
+              "max": 58
+            },
+            "jobs": {
+              "n": 606,
+              "p50": 5.099999904632568,
+              "p95": 7.700097560882568,
+              "max": 25.5
+            },
+            "phaseSum": 3202.299997329712,
+            "gapsBetweenJobs": {
+              "n": 605,
+              "p50": 3.399999976158142,
+              "p95": 4.199999928474426,
+              "max": 5.600000023841858
+            }
+          },
+          {
+            "mode": "worker",
+            "run": 2,
+            "elapsed": 10276,
+            "duration": 10004.899999976158,
+            "tasks": {
+              "n": 1,
+              "p50": 87,
+              "p95": 87,
+              "max": 87
+            },
+            "jobs": {
+              "n": 607,
+              "p50": 5.000195264816284,
+              "p95": 7.700048804283142,
+              "max": 17.700048804283142
+            },
+            "phaseSum": 3193.8999980688095,
+            "gapsBetweenJobs": {
+              "n": 606,
+              "p50": 3.399999976158142,
+              "p95": 4.299999952316284,
+              "max": 5.200000047683716
+            }
+          },
+          {
+            "mode": "worker",
+            "run": 3,
+            "elapsed": 10228,
+            "duration": 10014.600000023842,
+            "tasks": {
+              "n": 1,
+              "p50": 60,
+              "p95": 60,
+              "max": 60
+            },
+            "jobs": {
+              "n": 610,
+              "p50": 4.999951124191284,
+              "p95": 7.600048780441284,
+              "max": 15.599951148033142
+            },
+            "phaseSum": 3188.099999666214,
+            "gapsBetweenJobs": {
+              "n": 609,
+              "p50": 3.399999976158142,
+              "p95": 4.399999976158142,
+              "max": 5.600000023841858
+            }
+          },
+          {
+            "mode": "worker",
+            "run": 4,
+            "elapsed": 10237,
+            "duration": 10005.600000023842,
+            "tasks": {
+              "n": 1,
+              "p50": 60,
+              "p95": 60,
+              "max": 60
+            },
+            "jobs": {
+              "n": 609,
+              "p50": 5.200097560882568,
+              "p95": 7.600048780441284,
+              "max": 16.500048756599426
+            },
+            "phaseSum": 3191.4999992847443,
+            "gapsBetweenJobs": {
+              "n": 608,
+              "p50": 3.3000000715255737,
+              "p95": 4.299999952316284,
+              "max": 5.399999976158142
+            }
+          }
+        ]
+      },
+      "motion": [
+        {
+          "name": "MEDIUM43",
+          "run": 0,
+          "callbacks": 1799,
+          "duration": 30004.400000095367,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1798,
+            "p50": 16.699999999982538,
+            "p95": 16.79999999998836,
+            "max": 17.20000000001164
+          },
+          "callbackToSubmission": {
+            "n": 1799,
+            "p50": 2.8000000238534994,
+            "p95": 5.7000000000116415,
+            "max": 12.500000071537215
+          },
+          "longTasks": {
+            "n": 1,
+            "p50": 68,
+            "p95": 68,
+            "max": 68
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "MEDIUM43",
+          "run": 1,
+          "callbacks": 1800,
+          "duration": 30007.399999976158,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1799,
+            "p50": 16.699999999982538,
+            "p95": 16.800000000017462,
+            "max": 17
+          },
+          "callbackToSubmission": {
+            "n": 1800,
+            "p50": 2.9000000238302164,
+            "p95": 5.800000023853499,
+            "max": 21.89999999999418
+          },
+          "longTasks": {
+            "n": 1,
+            "p50": 71,
+            "p95": 71,
+            "max": 71
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "MEDIUM43",
+          "run": 2,
+          "callbacks": 1801,
+          "duration": 30014.800000071526,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1800,
+            "p50": 16.70000000001164,
+            "p95": 16.800000000017462,
+            "max": 17.300000000046566
+          },
+          "callbackToSubmission": {
+            "n": 1801,
+            "p50": 2.8000000476895366,
+            "p95": 5.500000023865141,
+            "max": 13.20000009535579
+          },
+          "longTasks": {
+            "n": 1,
+            "p50": 61,
+            "p95": 61,
+            "max": 61
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "OVERVIEW",
+          "run": 0,
+          "callbacks": 1522,
+          "duration": 30000.400000095367,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1521,
+            "p50": 16.70000000001164,
+            "p95": 50,
+            "max": 100
+          },
+          "callbackToSubmission": {
+            "n": 1522,
+            "p50": 4.600000047706999,
+            "p95": 35.000000071537215,
+            "max": 95.70000004768372
+          },
+          "longTasks": {
+            "n": 32,
+            "p50": 53,
+            "p95": 92,
+            "max": 97
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "OVERVIEW",
+          "run": 1,
+          "callbacks": 1520,
+          "duration": 30006.199999928474,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1519,
+            "p50": 16.70000000001164,
+            "p95": 50,
+            "max": 83.5
+          },
+          "callbackToSubmission": {
+            "n": 1520,
+            "p50": 4.599999999976717,
+            "p95": 36.40000009536743,
+            "max": 63.40000009536743
+          },
+          "longTasks": {
+            "n": 33,
+            "p50": 53,
+            "p95": 83,
+            "max": 85
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "OVERVIEW",
+          "run": 2,
+          "callbacks": 1525,
+          "duration": 30004.199999928474,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1524,
+            "p50": 16.70000000001164,
+            "p95": 50,
+            "max": 100.20000000001164
+          },
+          "callbackToSubmission": {
+            "n": 1525,
+            "p50": 4.500000095344149,
+            "p95": 35,
+            "max": 72.100000047707
+          },
+          "longTasks": {
+            "n": 33,
+            "p50": 53,
+            "p95": 80,
+            "max": 96
+          },
+          "presentedFrames": null
+        }
+      ],
+      "lifecycle": [
+        {
+          "name": "MEDIUM43",
+          "cycles": 20,
+          "baselineWS": 799318016,
+          "finalWS": 721195008,
+          "residualWS": -9.773707890502493,
+          "sampledPeakWS": 801832960,
+          "baselineJS": 3610576,
+          "finalJS": 3614116,
+          "sampledPeakJS": 9913844,
+          "sampledWorkerJS": {
+            "n": 20,
+            "p50": 5207244,
+            "p95": 5294364,
+            "max": 5350956
+          },
+          "gpuDedicatedPeak": 130895872,
+          "gpuSharedPeak": 20066304,
+          "swap": null,
+          "released": 20
+        },
+        {
+          "name": "OVERVIEW",
+          "cycles": 20,
+          "baselineWS": 912375808,
+          "finalWS": 931618816,
+          "residualWS": 2.109109846104107,
+          "sampledPeakWS": 1012555776,
+          "baselineJS": 3614628,
+          "finalJS": 3619408,
+          "sampledPeakJS": 21408040,
+          "sampledWorkerJS": {
+            "n": 20,
+            "p50": 5077880,
+            "p95": 5123840,
+            "max": 5149132
+          },
+          "gpuDedicatedPeak": 277880832,
+          "gpuSharedPeak": 196005888,
+          "swap": null,
+          "released": 20
+        }
+      ]
+    },
+    "LIMITED": {
+      "files": [
+        "browser-LIMITED-journey-lifecycle.jsonl",
+        "browser-LIMITED.jsonl"
+      ],
+      "errors": [],
+      "environment": {
+        "chromium": "145.0.7632.6",
+        "flags": [
+          "--disable-gpu"
+        ],
+        "viewport": {
+          "width": 1920,
+          "height": 1080
+        },
+        "features": {
+          "dpr": 1.0000000149011612,
+          "webgl": true,
+          "webgpu": true
+        },
+        "featureStatus": {
+          "2d_canvas": "unavailable_software",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "disabled_software",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "disabled_off",
+          "rasterization": "disabled_software",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "disabled_software",
+          "video_encode": "disabled_software",
+          "webgl": "unavailable_software",
+          "webgpu": "unavailable_software",
+          "webnn": "unavailable_software"
+        },
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)"
+      },
+      "checks": {
+        "environment": 2,
+        "journey": 110,
+        "cable": 2,
+        "channel": 2,
+        "api": 1,
+        "lifecycle-cycle": 40,
+        "lifecycle-end": 2,
+        "control": 100,
+        "negative": 3,
+        "continuation": 3,
+        "cancel": 1,
+        "stale": 1,
+        "fallback": 1,
+        "readiness": 55,
+        "background": 10,
+        "motion": 6
+      },
+      "control": {
+        "exact": 100,
+        "visual": 100,
+        "kinds": {
+          "miss": 14,
+          "object": 27,
+          "route": 48,
+          "continuation": 5,
+          "point": 6
+        }
+      },
+      "journeys": {
+        "live": {
+          "overview": {
+            "n": 50,
+            "p50": 87,
+            "p95": 98.20000004768372,
+            "max": 106.10000002384186
+          },
+          "area": {
+            "n": 50,
+            "p50": 506.3000000715256,
+            "p95": 633.5,
+            "max": 674
+          },
+          "focus": {
+            "n": 50,
+            "p50": 62.700000047683716,
+            "p95": 78.59999990463257,
+            "max": 81.69999992847443
+          },
+          "return": {
+            "n": 50,
+            "p50": 88,
+            "p95": 97.70000004768372,
+            "max": 105
+          },
+          "detailsAndOccupancyAfterFocus": {
+            "n": 50,
+            "p50": 36.299999952316284,
+            "p95": 41,
+            "max": 83
+          },
+          "restored": 50
+        },
+        "replay": {
+          "overview": {
+            "n": 50,
+            "p50": 88.10000002384186,
+            "p95": 103.39999997615814,
+            "max": 114.5
+          },
+          "area": {
+            "n": 50,
+            "p50": 125.60000002384186,
+            "p95": 140.69999992847443,
+            "max": 180.10000002384186
+          },
+          "focus": {
+            "n": 50,
+            "p50": 27.5,
+            "p95": 34.200000047683716,
+            "max": 47.299999952316284
+          },
+          "return": {
+            "n": 50,
+            "p50": 93.19999992847443,
+            "p95": 106.40000009536743,
+            "max": 139.29999995231628
+          },
+          "detailsAndOccupancyAfterFocus": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "restored": 50
+        }
+      },
+      "live": {
+        "globalL2Requests": 0,
+        "requests": [
+          {
+            "path": "/v1/topology/projection",
+            "n": 112,
+            "statuses": [
+              200
+            ],
+            "sqlCounts": [
+              "24"
+            ],
+            "wall": {
+              "n": 112,
+              "p50": 259.3000000715256,
+              "p95": 351.8000000715256,
+              "max": 415.39999997615814
+            }
+          },
+          {
+            "path": "/lab/inventory/occupancy",
+            "n": 55,
+            "statuses": [
+              200
+            ],
+            "sqlCounts": [
+              "3"
+            ],
+            "wall": {
+              "n": 55,
+              "p50": 18.799999952316284,
+              "p95": 21.899999976158142,
+              "max": 65.10000002384186
+            }
+          },
+          {
+            "path": "/v1/topology/physical-objects/0b3072b2-1626-5b87-bff9-ea5230b03882",
+            "n": 55,
+            "statuses": [
+              200
+            ],
+            "sqlCounts": [
+              "29"
+            ],
+            "wall": {
+              "n": 55,
+              "p50": 35.700000047683716,
+              "p95": 79.79999995231628,
+              "max": 92.60000002384186
+            }
+          }
+        ]
+      },
+      "medium": {
+        "n": 50,
+        "p50": 64,
+        "p95": 72.5,
+        "max": 76.89999997615814
+      },
+      "background": {
+        "kinds": {
+          "table": {
+            "idle": {
+              "n": 25,
+              "p50": 29.59999990463257,
+              "p95": 31,
+              "max": 31.100000023841858
+            },
+            "loaded": {
+              "n": 25,
+              "p50": 24.5,
+              "p95": 31.199999928474426,
+              "max": 35.800000071525574
+            },
+            "growth": 0.6451610595949342,
+            "correct": 25,
+            "trusted": 25,
+            "beforeCampaignEnd": 25,
+            "beforeActiveJobEnd": 0,
+            "idleActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "loadedActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "absolute": true,
+            "relative": true
+          },
+          "form": {
+            "idle": {
+              "n": 25,
+              "p50": 18,
+              "p95": 28.700000047683716,
+              "max": 30.200000047683716
+            },
+            "loaded": {
+              "n": 25,
+              "p50": 19.200000047683716,
+              "p95": 33.199999928474426,
+              "max": 33.800000071525574
+            },
+            "growth": 15.679442067296767,
+            "correct": 25,
+            "trusted": 25,
+            "beforeCampaignEnd": 25,
+            "beforeActiveJobEnd": 1,
+            "idleActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "loadedActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "absolute": true,
+            "relative": true
+          },
+          "filter": {
+            "idle": {
+              "n": 25,
+              "p50": 19.100000023841858,
+              "p95": 30.699999928474426,
+              "max": 31.100000023841858
+            },
+            "loaded": {
+              "n": 25,
+              "p50": 19.399999976158142,
+              "p95": 30,
+              "max": 31.899999976158142
+            },
+            "growth": -2.280130065489583,
+            "correct": 25,
+            "trusted": 25,
+            "beforeCampaignEnd": 25,
+            "beforeActiveJobEnd": 0,
+            "idleActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "loadedActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "absolute": true,
+            "relative": true
+          },
+          "tab": {
+            "idle": {
+              "n": 50,
+              "p50": 29.299999952316284,
+              "p95": 30.700000047683716,
+              "max": 31
+            },
+            "loaded": {
+              "n": 50,
+              "p50": 21.700000047683716,
+              "p95": 31.199999928474426,
+              "max": 37.89999997615814
+            },
+            "growth": 1.628664104280464,
+            "correct": 50,
+            "trusted": 50,
+            "beforeCampaignEnd": 50,
+            "beforeActiveJobEnd": 3,
+            "idleActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "loadedActionLongTasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "absolute": true,
+            "relative": true
+          }
+        },
+        "campaigns": [
+          {
+            "mode": "idle",
+            "run": 0,
+            "elapsed": 10229,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "idle",
+            "run": 1,
+            "elapsed": 10206,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "idle",
+            "run": 2,
+            "elapsed": 10210,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "idle",
+            "run": 3,
+            "elapsed": 10167,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "idle",
+            "run": 4,
+            "elapsed": 10153,
+            "duration": null,
+            "tasks": {
+              "n": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "jobs": null,
+            "phaseSum": null,
+            "gapsBetweenJobs": null
+          },
+          {
+            "mode": "worker",
+            "run": 0,
+            "elapsed": 10202,
+            "duration": 10001.100000023842,
+            "tasks": {
+              "n": 1,
+              "p50": 57,
+              "p95": 57,
+              "max": 57
+            },
+            "jobs": {
+              "n": 603,
+              "p50": 4.899999976158142,
+              "p95": 7.400097608566284,
+              "max": 24.000048756599426
+            },
+            "phaseSum": 3177.9999989271164,
+            "gapsBetweenJobs": {
+              "n": 602,
+              "p50": 3.399999976158142,
+              "p95": 4.200000047683716,
+              "max": 5.700000047683716
+            }
+          },
+          {
+            "mode": "worker",
+            "run": 1,
+            "elapsed": 10207,
+            "duration": 10001.5,
+            "tasks": {
+              "n": 1,
+              "p50": 63,
+              "p95": 63,
+              "max": 63
+            },
+            "jobs": {
+              "n": 605,
+              "p50": 4.900146484375,
+              "p95": 7.399951100349426,
+              "max": 19.000097632408142
+            },
+            "phaseSum": 3189.9000000953674,
+            "gapsBetweenJobs": {
+              "n": 604,
+              "p50": 3.399999976158142,
+              "p95": 4.200000047683716,
+              "max": 6.299999952316284
+            }
+          },
+          {
+            "mode": "worker",
+            "run": 2,
+            "elapsed": 10236,
+            "duration": 10011,
+            "tasks": {
+              "n": 1,
+              "p50": 56,
+              "p95": 56,
+              "max": 56
+            },
+            "jobs": {
+              "n": 608,
+              "p50": 4.900146484375,
+              "p95": 7.400048732757568,
+              "max": 18.299999952316284
+            },
+            "phaseSum": 3211.7999999523163,
+            "gapsBetweenJobs": {
+              "n": 607,
+              "p50": 3.399999976158142,
+              "p95": 4.299999952316284,
+              "max": 6
+            }
+          },
+          {
+            "mode": "worker",
+            "run": 3,
+            "elapsed": 10214,
+            "duration": 10002.399999976158,
+            "tasks": {
+              "n": 1,
+              "p50": 65,
+              "p95": 65,
+              "max": 65
+            },
+            "jobs": {
+              "n": 605,
+              "p50": 5.099853515625,
+              "p95": 7.599999904632568,
+              "max": 17.699999928474426
+            },
+            "phaseSum": 3201.80000269413,
+            "gapsBetweenJobs": {
+              "n": 604,
+              "p50": 3.399999976158142,
+              "p95": 4.299999952316284,
+              "max": 6.200000047683716
+            }
+          },
+          {
+            "mode": "worker",
+            "run": 4,
+            "elapsed": 10239,
+            "duration": 10000.700000047684,
+            "tasks": {
+              "n": 1,
+              "p50": 76,
+              "p95": 76,
+              "max": 76
+            },
+            "jobs": {
+              "n": 606,
+              "p50": 5.000048756599426,
+              "p95": 7.500097632408142,
+              "max": 21.09999990463257
+            },
+            "phaseSum": 3180.8000005483627,
+            "gapsBetweenJobs": {
+              "n": 605,
+              "p50": 3.399999976158142,
+              "p95": 4.300000071525574,
+              "max": 6
+            }
+          }
+        ]
+      },
+      "motion": [
+        {
+          "name": "MEDIUM43",
+          "run": 0,
+          "callbacks": 1783,
+          "duration": 30004.200000047684,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1782,
+            "p50": 16.699999999982538,
+            "p95": 16.800000000017462,
+            "max": 50.09999999997672
+          },
+          "callbackToSubmission": {
+            "n": 1783,
+            "p50": 3.9000000953674316,
+            "p95": 11.400000095367432,
+            "max": 29.000000047672074
+          },
+          "longTasks": {
+            "n": 1,
+            "p50": 74,
+            "p95": 74,
+            "max": 74
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "MEDIUM43",
+          "run": 1,
+          "callbacks": 1792,
+          "duration": 30013.899999976158,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1791,
+            "p50": 16.699999999982538,
+            "p95": 16.79999999998836,
+            "max": 33.5
+          },
+          "callbackToSubmission": {
+            "n": 1792,
+            "p50": 3.8000000715255737,
+            "p95": 10.700000023847679,
+            "max": 22.100000047677895
+          },
+          "longTasks": {
+            "n": 1,
+            "p50": 78,
+            "p95": 78,
+            "max": 78
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "MEDIUM43",
+          "run": 2,
+          "callbacks": 1794,
+          "duration": 30013.5,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1793,
+            "p50": 16.70000000001164,
+            "p95": 16.800000000017462,
+            "max": 33.40000000002328
+          },
+          "callbackToSubmission": {
+            "n": 1794,
+            "p50": 3.9000000238302164,
+            "p95": 11.000000071537215,
+            "max": 21.70000009535579
+          },
+          "longTasks": {
+            "n": 1,
+            "p50": 78,
+            "p95": 78,
+            "max": 78
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "OVERVIEW",
+          "run": 0,
+          "callbacks": 1409,
+          "duration": 30007.399999976158,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1408,
+            "p50": 16.70000000001164,
+            "p95": 50.100000000034925,
+            "max": 150.19999999995343
+          },
+          "callbackToSubmission": {
+            "n": 1409,
+            "p50": 5.900000047695357,
+            "p95": 33.500000047672074,
+            "max": 73.00000009534415
+          },
+          "longTasks": {
+            "n": 76,
+            "p50": 84,
+            "p95": 123,
+            "max": 149
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "OVERVIEW",
+          "run": 1,
+          "callbacks": 1404,
+          "duration": 30004.699999928474,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1403,
+            "p50": 16.70000000001164,
+            "p95": 66.60000000003492,
+            "max": 150.09999999997672
+          },
+          "callbackToSubmission": {
+            "n": 1404,
+            "p50": 6.000000095344149,
+            "p95": 33.000000047672074,
+            "max": 93.90000009536743
+          },
+          "longTasks": {
+            "n": 79,
+            "p50": 82,
+            "p95": 112,
+            "max": 138
+          },
+          "presentedFrames": null
+        },
+        {
+          "name": "OVERVIEW",
+          "run": 2,
+          "callbacks": 1413,
+          "duration": 30015.800000071526,
+          "lodTransitions": 33,
+          "callbackGaps": {
+            "n": 1412,
+            "p50": 16.70000000001164,
+            "p95": 66.60000000003492,
+            "max": 133.5
+          },
+          "callbackToSubmission": {
+            "n": 1413,
+            "p50": 6,
+            "p95": 33.20000007154886,
+            "max": 84.10000009537907
+          },
+          "longTasks": {
+            "n": 78,
+            "p50": 82,
+            "p95": 112,
+            "max": 135
+          },
+          "presentedFrames": null
+        }
+      ],
+      "lifecycle": [
+        {
+          "name": "MEDIUM43",
+          "cycles": 20,
+          "baselineWS": 702345216,
+          "finalWS": 644747264,
+          "residualWS": -8.200803634433807,
+          "sampledPeakWS": 741187584,
+          "baselineJS": 3152792,
+          "finalJS": 3165984,
+          "sampledPeakJS": 10651864,
+          "sampledWorkerJS": {
+            "n": 20,
+            "p50": 5229884,
+            "p95": 5324036,
+            "max": 5325872
+          },
+          "gpuDedicatedPeak": 0,
+          "gpuSharedPeak": 0,
+          "swap": null,
+          "released": 20
+        },
+        {
+          "name": "OVERVIEW",
+          "cycles": 20,
+          "baselineWS": 645279744,
+          "finalWS": 649187328,
+          "residualWS": 0.6055643364500263,
+          "sampledPeakWS": 744681472,
+          "baselineJS": 3166312,
+          "finalJS": 3175452,
+          "sampledPeakJS": 20738552,
+          "sampledWorkerJS": {
+            "n": 22,
+            "p50": 5083548,
+            "p95": 5164048,
+            "max": 5171100
+          },
+          "gpuDedicatedPeak": 0,
+          "gpuSharedPeak": 0,
+          "swap": null,
+          "released": 20
+        }
+      ]
+    }
+  },
+  "server": [
+    {
+      "clients": 1,
+      "warmups": 5,
+      "ok": 50,
+      "failed": 0,
+      "p50_ms": 19.954230054281652,
+      "p95_ms": 23.094359145034105,
+      "max_ms": 54.968103067949414,
+      "sqlCounts": [
+        "24"
+      ]
+    },
+    {
+      "clients": 4,
+      "warmups": 5,
+      "ok": 50,
+      "failed": 0,
+      "p50_ms": 63.159115437883884,
+      "p95_ms": 92.7380712237209,
+      "max_ms": 96.63087991066277,
+      "sqlCounts": [
+        "24"
+      ]
+    }
+  ],
+  "concurrencyRatio": 4.0156157025756665
+}

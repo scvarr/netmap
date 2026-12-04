@@ -1,0 +1,40 @@
+
+  GitNexus Detect Changes (1.6.13-rc.255)
+PARTIAL RESULT: changed-symbol or process mapping is incomplete. Do not read this as a clean pre-commit check.
+No symbols mapped for changed source files: lab/tech-01/integrated/index.html. Rebuild the index and inspect the diff; retry alone may not resolve missing or out-of-range symbols.
+
+Changes: 38 files, 220 symbols
+Documentation sections changed: 12
+Affected processes: 196
+Risk level: unknown
+
+Changed symbols:
+  Function $ → lab/tech-01/integrated/app.mjs
+  Const canvas → lab/tech-01/integrated/app.mjs
+  Function frame → lab/tech-01/integrated/app.mjs
+  Function now → lab/tech-01/integrated/app.mjs
+  Const actions → lab/tech-01/integrated/app.mjs
+  Const api → lab/tech-01/integrated/app.mjs
+  Const tasks → lab/tech-01/integrated/app.mjs
+  Const camera → lab/tech-01/integrated/app.mjs
+  Const current → lab/tech-01/integrated/app.mjs
+  Const draw → lab/tech-01/integrated/app.mjs
+  Const job → lab/tech-01/integrated/app.mjs
+  Const overlay → lab/tech-01/integrated/app.mjs
+  Const picked → lab/tech-01/integrated/app.mjs
+  Const request → lab/tech-01/integrated/app.mjs
+  Const revision → lab/tech-01/integrated/app.mjs
+... and 205 more
+
+Affected execution flows:
+  • Background → Center (7 steps) — changed: background, open
+  • Background → Elbow (7 steps) — changed: background, open
+  • Background → Path (7 steps) — changed: background, open
+  • Background → Point (7 steps) — changed: background, open
+  • Focus → SelectionOverlay (6 steps) — changed: focus, open, show, select, paint
+  • Area → Submit (6 steps) — changed: area, open, show, select, paint
+  • Background → Measure (6 steps) — changed: background, open
+  • Background → Measure (5 steps) — changed: background, open
+  • Readiness → IndexBuffers (5 steps) — changed: readiness, open
+  • Motion → StopWorker (4 steps) — changed: prepareMotion, prepareInWorker, stopWorker, motion
+... and 186 more

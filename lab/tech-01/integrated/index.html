@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>TECH-01 · LAB-05</title>
+<style>
+body { margin: 12px; font: 14px system-ui; color: #172539 }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px }
+canvas { width: 100%; height: 75vh; background: #f5f8fc; touch-action: none }
+button, select, input { font: inherit; margin: 3px }
+output { display: block; overflow-wrap: anywhere }
+[aria-pressed=true] { background: #dce7f1 }
+</style>
+<header>
+  <button id="overview">Обзор</button><button id="area">Раскрыть область</button>
+  <button id="focus">FOCUS</button><button id="cancel">Отменить подготовку</button>
+  <label>Источник <select id="source"><option value="live">Live API</option><option value="replay">Replay</option></select></label>
+  <label>Сторона <select id="face"><option>FRONT</option><option>REAR</option></select></label>
+  <label><input id="temporary" type="checkbox">Временно показать обе стороны</label>
+  <label>LOD <select id="level"><option>0</option><option>1</option><option selected>2</option></select></label>
+  <output id="status"></output>
+</header>
+<main>
+  <section><canvas aria-label="Физическая схема"></canvas><output id="selection"></output>
+  <label>Cable <select id="cables"><option value="">—</option></select></label></section>
+  <aside>
+    <button id="rows" aria-pressed="true">Таблица</button><button id="notes" aria-pressed="false">Форма</button>
+    <section id="rows-panel">
+      <label>Фильтр <input id="filter"></label>
+      <table><tbody><tr><td><button id="row-a">AREA</button></td></tr>
+        <tr><td><button id="row-f">FOCUS</button></td></tr></tbody></table>
+      <output id="row"></output>
+    </section>
+    <section id="notes-panel" hidden><label>Заметка <input id="note"></label><output id="note-echo"></output></section>
+  </aside>
+</main>
+<script type="module" src="./app.mjs"></script>
+</html>
