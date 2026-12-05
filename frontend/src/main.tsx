@@ -89,16 +89,21 @@ function App() {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
+  const [revalidating, setRevalidating] = useState(false);
   const [passwordOutcome, setPasswordOutcome] = useState<PasswordOutcome>(initialPasswordOutcome);
   const busy = useRef(false);
   const historyChanged = useRef(false);
+  const lastPath = useRef(window.location.pathname);
   const authChanged = useRef(false);
   const authChannel = useRef<BroadcastChannel | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const settings = useUserSettings(() => {
-    if (busy.current) authChanged.current = true;
-    else void checkSession();
-  });
+  const userSettings = useUserSettings(invalidateSession);
+  const settings = {
+    ...userSettings,
+    change: (change: Parameters<typeof userSettings.change>[0]) => {
+      if (!busy.current) userSettings.change(change);
+    },
+  };
   const authenticated = view === 'authenticated' && identity?.state === 'authenticated';
   const personalLocale = settings.state?.effective.find(({ id }) => id === 'ui.locale')?.value;
   const personalTheme = settings.state?.effective.find(({ id }) => id === 'ui.theme')?.value;
@@ -115,8 +120,8 @@ function App() {
   }, [theme]);
 
   useEffect(() => {
-    if (view !== 'checking') heading.current?.focus();
-  }, [view, route]);
+    if (!revalidating && view !== 'checking') heading.current?.focus();
+  }, [view, route, revalidating, identity?.state === 'authenticated' ? identity.settings_context : undefined]);
 
   function applyIdentity(value: Identity, goToStart = false) {
     const path = window.location.pathname;
@@ -124,10 +129,19 @@ function App() {
       : value.state === 'password_change_required' ? '/password'
         : !goToStart && (path === '/password' || path === '/settings') ? path : '/start';
     if (window.location.pathname !== destination) history.replaceState(null, '', destination);
+    lastPath.current = destination;
     setRoute(destination);
     setIdentity(value);
     setView(value.state);
     settings.activate(value.state === 'authenticated' ? value.settings_context ?? null : null);
+  }
+
+  function invalidateSession() {
+    settings.activate(null);
+    setIdentity(null);
+    setView('checking');
+    if (busy.current) authChanged.current = true;
+    else void checkSession();
   }
 
   function recordPasswordOutcome(outcome: PasswordOutcome) {
@@ -141,15 +155,29 @@ function App() {
   async function checkSession() {
     if (busy.current) return;
     busy.current = true;
-    setView('checking');
-    setFailure(null);
+    setRevalidating(true);
     try {
       const session = await request('session', 'GET');
       if (!session) throw new Error();
-      const resolved = session.state === 'authenticated' ? await request('protected', 'GET') : session;
-      if (!resolved) throw new Error();
-      if (!authChanged.current) applyIdentity(resolved);
+      let resolved = session;
+      if (session.state === 'authenticated') {
+        try {
+          const protectedIdentity = await request('protected', 'GET');
+          if (!protectedIdentity) throw new Error();
+          resolved = protectedIdentity;
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.code !== 'password_change_required') throw error;
+          const restricted = await request('session', 'GET');
+          if (!restricted || restricted.state === 'authenticated') throw error;
+          resolved = restricted;
+        }
+      }
+      if (!authChanged.current) {
+        setFailure(null);
+        applyIdentity(resolved);
+      }
     } catch (error) {
+      if (authChanged.current) return;
       if (error instanceof ApiError && ['no_session', 'access_denied'].includes(error.code)) {
         applyIdentity({ state: 'anonymous', login: null });
         setFailure(error.code as Failure);
@@ -161,15 +189,20 @@ function App() {
     } finally {
       busy.current = false;
       historyChanged.current = false;
-    }
-    if (authChanged.current) {
-      authChanged.current = false;
-      await checkSession();
+      if (authChanged.current) {
+        authChanged.current = false;
+        void checkSession();
+      } else {
+        setRevalidating(false);
+      }
     }
   }
 
   useEffect(() => {
     function revalidate() {
+      const path = window.location.pathname;
+      if (path === lastPath.current) return;
+      lastPath.current = path;
       if (busy.current) historyChanged.current = true;
       else void checkSession();
     }
@@ -178,11 +211,7 @@ function App() {
     }
     const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('netmap.auth');
     authChannel.current = channel;
-    channel?.addEventListener('message', () => {
-      settings.activate(null);
-      if (busy.current) authChanged.current = true;
-      else void checkSession();
-    });
+    channel?.addEventListener('message', invalidateSession);
     function hideBeforeCaching(event: PageTransitionEvent) {
       if (event.persisted) document.body.hidden = true;
     }
@@ -203,6 +232,7 @@ function App() {
     if (destination === '/password' && passwordOutcome === 'confirmed') recordPasswordOutcome(null);
     if (replace) history.replaceState(null, '', destination);
     else history.pushState(null, '', destination);
+    lastPath.current = destination;
     void checkSession();
   }
 
@@ -260,7 +290,11 @@ function App() {
       busy.current = false;
       setPending(null);
     }
-    if (readSession || historyChanged.current || authChanged.current) {
+    if (readSession) {
+      authChanged.current = false;
+      historyChanged.current = false;
+      invalidateSession();
+    } else if (historyChanged.current || authChanged.current) {
       authChanged.current = false;
       historyChanged.current = false;
       await checkSession();
@@ -296,7 +330,8 @@ function App() {
   const atSettings = authenticated && route === '/settings';
   const localControls = view === 'anonymous' || restricted || view === 'unavailable';
   const settingsReady = authenticated && !!settings.state?.catalog.length &&
-    !settings.state.reading && !settings.state.readFailed && pending === null;
+    !settings.state.reading && !settings.state.readFailed && pending === null && !revalidating;
+  const authBusy = pending !== null || revalidating;
   const localeValues = authenticated
     ? settings.state?.catalog.find((definition) => definition.id === 'ui.locale')?.values ?? [] : ['ru', 'en'] as const;
   const themeValues = authenticated
@@ -318,13 +353,14 @@ function App() {
         else { setBrowserTheme(value); savePreference('netmap.theme', value); }
       }}
       account={authenticated ? {
-        login: identity.login, busy: pending !== null, atStart: start, atSettings,
+        login: identity.login, busy: authBusy, atStart: start, atSettings,
         settings: () => navigate('/settings'),
         start: () => navigate('/start'), change: () => navigate('/password'), logout: () => void mutate('logout'),
       } : undefined}>
       <main className={atSettings ? 'workspace-area settings-area' : authenticated ? 'workspace-area' : 'access-area'}>
         {authenticated && !atSettings && <div className="settings-feedback"><SettingsFeedback settings={settings} copy={copy} /></div>}
-        <section className={start ? 'start-center' : atSettings ? 'settings-page' : 'panel'} aria-labelledby="page-title">
+        <section key={authenticated ? identity.settings_context : view}
+          className={start ? 'start-center' : atSettings ? 'settings-page' : 'panel'} aria-labelledby="page-title">
           <h1 id="page-title" className={start || atSettings ? 'sr-only' : undefined} tabIndex={-1} ref={heading}>
             {titles[view]}
           </h1>
@@ -343,7 +379,7 @@ function App() {
             <form key={route} onSubmit={submit} noValidate aria-busy={pending !== null}>
               {restricted && <p className="description">{copy.changeReason}</p>}
               {failure && <p className="notice error" role="alert">{copy[failure]}</p>}
-              <fieldset disabled={pending !== null}>
+              <fieldset disabled={authBusy}>
                 {view === 'anonymous' && <>
                   <div className="field">
                     <label htmlFor="username">{copy.login}</label>
@@ -375,15 +411,15 @@ function App() {
               </fieldset>
             </form>
           )}
-          {atSettings && <SettingsSurface settings={settings} copy={copy} locale={locale} />}
+          {atSettings && <SettingsSurface settings={settings} copy={copy} locale={locale} readOnly={authBusy} />}
           {start && (
             <section className="start-task" aria-labelledby="account-task">
               <h2 id="account-task">{copy.account}</h2>
               {failure && <p className="notice error" role="alert">{copy[failure]}</p>}
-              <button type="button" disabled={pending !== null} onClick={() => navigate('/password')}>
+              <button type="button" disabled={authBusy} onClick={() => navigate('/password')}>
                 {copy.changeSubmit}
               </button>
-              <button type="button" disabled={pending !== null} onClick={() => navigate('/settings')}>
+              <button type="button" disabled={authBusy} onClick={() => navigate('/settings')}>
                 {copy.settings}
               </button>
             </section>

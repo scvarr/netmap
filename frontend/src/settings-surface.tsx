@@ -33,12 +33,12 @@ export function SettingsFeedback({ settings, copy }: { settings: UserSettings; c
   );
 }
 
-function SettingRow({ definition, copy, settings }: {
-  definition: SettingDefinition; copy: Copy; settings: UserSettings;
+function SettingRow({ definition, copy, settings, readOnly }: {
+  definition: SettingDefinition; copy: Copy; settings: UserSettings; readOnly: boolean;
 }) {
   const state = settings.state!;
   const effective = state.effective.find(({ id }) => id === definition.id)!;
-  const disabled = state.reading || state.readFailed;
+  const disabled = readOnly || state.reading || state.readFailed;
   const inputId = `setting-${definition.id}`;
 
   function setValue(value: string) {
@@ -73,7 +73,9 @@ function SettingRow({ definition, copy, settings }: {
   );
 }
 
-export function SettingsSurface({ settings, copy, locale }: { settings: UserSettings; copy: Copy; locale: Locale }) {
+export function SettingsSurface({ settings, copy, locale, readOnly }: {
+  settings: UserSettings; copy: Copy; locale: Locale; readOnly: boolean;
+}) {
   const [query, setQuery] = useState('');
   const state = settings.state;
   const normalized = query.trim().toLocaleLowerCase(locale);
@@ -93,7 +95,7 @@ export function SettingsSurface({ settings, copy, locale }: { settings: UserSett
       <section className="settings-category" aria-labelledby="appearance">
         <div className="category-heading">
           <h2 id="appearance" tabIndex={-1}>{copy.appearance}</h2>
-          <button type="button" disabled={state?.reading || state?.readFailed ||
+          <button type="button" disabled={readOnly || state?.reading || state?.readFailed ||
               !state?.effective.some(({ source }) => source === 'override')}
             onClick={() => settings.change({ operation: 'reset_category', category: 'appearance' })}>
             {copy.resetCategory}
@@ -101,7 +103,7 @@ export function SettingsSurface({ settings, copy, locale }: { settings: UserSett
         </div>
         <SettingsFeedback settings={settings} copy={copy} />
         {definitions.map((definition) =>
-          <SettingRow key={definition.id} definition={definition} copy={copy} settings={settings} />)}
+          <SettingRow key={definition.id} definition={definition} copy={copy} settings={settings} readOnly={readOnly} />)}
         {!!state?.catalog.length && definitions.length === 0 && <p role="status">{copy.settingsNoResults}</p>}
       </section>
     </div>

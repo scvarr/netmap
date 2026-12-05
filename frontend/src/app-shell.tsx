@@ -84,7 +84,9 @@ export function AppShell({ account, copy, locale, theme, localeValues, themeValu
               }
             }}>{copy.start}</a>}
           {account?.atSettings && (
-            <a className="start-link" href="/settings" aria-current="page">{copy.settings}</a>
+            <a className="start-link" href="/settings" aria-current="page" onClick={(event) => {
+              if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
+            }}>{copy.settings}</a>
           )}
         </div>
         <div className="preferences">

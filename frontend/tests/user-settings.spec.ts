@@ -246,3 +246,83 @@ test('a late response cannot affect the next account in the same browser', async
   await expect(rowTheme(page)).toHaveValue('system');
   await expect(page.getByText('Источник — по умолчанию')).toHaveCount(2);
 });
+
+test('route revalidation keeps the work surface and skips local history changes', async ({ page }, info) => {
+  const user = provision();
+  await page.goto('/login');
+  await signIn(page, user);
+  await topLocale(page).selectOption('en');
+  await topTheme(page).selectOption('dark');
+  await settled(page);
+  const header = await page.locator('header').elementHandle();
+  const bar = await page.locator('footer').boundingBox();
+  const loads: string[] = [];
+  let checks = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) loads.push(request.url());
+    if (request.url().endsWith('/api/auth/session')) checks++;
+  });
+
+  await page.getByRole('link', { name: 'Start center' }).click();
+  const waiting = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route('**/api/auth/protected', async (route) => {
+    waiting.resolve();
+    await release.promise;
+    await route.continue();
+  }, { times: 1 });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await waiting.promise;
+  try {
+    await expect(page.getByRole('heading', { name: 'Start center' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toHaveCount(0);
+    await expect(page.getByText(/Checking your session|Проверяем сессию/)).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(topTheme(page)).toBeDisabled();
+    expect(await header?.evaluate((node) => node.isConnected)).toBe(true);
+    expect(await page.locator('footer').boundingBox()).toEqual(bar);
+    await page.screenshot({ path: info.outputPath('navigation-awaiting-access.png') });
+  } finally { release.resolve(); }
+
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeFocused();
+  await expect(rowTheme(page)).toHaveValue('dark');
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: /User menu/ }).click();
+  await page.getByRole('button', { name: 'Personal settings' }).click();
+  await page.getByRole('link', { name: 'Appearance' }).click();
+  await expect(page).toHaveURL(/#appearance$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/#appearance$/);
+  expect(checks).toBe(1);
+  expect(loads).toEqual([]);
+
+  await page.goBack();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Start center' })).toBeFocused();
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeFocused();
+  expect(checks).toBe(3);
+
+  const attempted = Promise.withResolvers<void>();
+  const deny = Promise.withResolvers<void>();
+  await page.route('**/api/auth/protected', async (route) => {
+    attempted.resolve();
+    await deny.promise;
+    await route.fulfill({ status: 403, json: { code: 'access_denied' } });
+  }, { times: 1 });
+  await page.getByRole('link', { name: 'Start center' }).click();
+  await attempted.promise;
+  try {
+    await expect(rowTheme(page)).toHaveValue('dark');
+    await expect(rowTheme(page)).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Reset category' })).toBeDisabled();
+  } finally { deny.resolve(); }
+  await expect(page.getByRole('heading', { name: 'Вход', exact: true })).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveText('Доступ запрещён.');
+  await expect(rowTheme(page)).toHaveCount(0);
+  await expect(topTheme(page)).toHaveValue('system');
+  expect(loads).toEqual([]);
+});
