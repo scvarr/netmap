@@ -6,7 +6,9 @@ import { expect, test, type Page } from '@playwright/test';
 function compose(...args: string[]) {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project?.startsWith('netmap-r01-01-') || !envFile) throw new Error('Supply an isolated verification project.');
+  if (!project || !/^netmap-r01-(01-|03a-browser-)/.test(project) || !envFile) {
+    throw new Error('Supply an isolated verification project.');
+  }
   return execFileSync('docker', ['compose', '--env-file', envFile, '-p', project, ...args], {
     cwd: resolve(process.cwd(), '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
@@ -88,18 +90,18 @@ test('local sign-in, forced change, reload and sign-out', async ({ page }, info)
   await expect(page.getByRole('alert')).toHaveText('The new passwords do not match.');
   await confirmation.fill(newPassword);
   await confirmation.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Start center' })).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'Start center' })).toHaveCSS('clip-path', 'inset(50%)');
-  await expect(page.getByRole('link', { name: 'Start center' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toHaveCSS('clip-path', 'inset(50%)');
+  await expect(page.getByRole('link', { name: 'Стартовый центр' })).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Change password' })).toBeFocused();
-  await expect(page.getByRole('status')).toHaveText('Password changed.');
-  await expect(page.getByRole('button', { name: `User menu: ${login}` })).toBeVisible();
-  await expect(page.getByText('Session active')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Изменить пароль' })).toBeFocused();
+  await expect(page.getByText('Пароль изменён.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Меню пользователя: ${login}` })).toBeVisible();
+  await expect(page.getByText('Сессия активна')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: info.outputPath('03-protected-dark-en.png') });
+  await page.screenshot({ path: info.outputPath('03-protected-system-ru.png') });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Учётная запись', exact: true })).toBeVisible();
   expect(await page.locator('.start-center').evaluate((center) => {
     const task = center.querySelector('.start-task')!;
     return Math.abs(task.getBoundingClientRect().top - center.getBoundingClientRect().top
@@ -107,12 +109,12 @@ test('local sign-in, forced change, reload and sign-out', async ({ page }, info)
   })).toBeLessThan(1);
   const storage = await page.evaluate(() => [Object.keys(localStorage).sort(), Object.keys(sessionStorage)]);
   expect(storage).toEqual([['netmap.locale', 'netmap.theme'], []]);
-  await page.getByRole('button', { name: `User menu: ${login}` }).click();
+  await page.getByRole('button', { name: `Меню пользователя: ${login}` }).click();
   expect(await page.evaluate(() => {
     const menu = document.getElementById('user-actions')!.getBoundingClientRect();
     return menu.left >= 0 && menu.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
   })).toBe(true);
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Выйти' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeFocused();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();

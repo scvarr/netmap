@@ -13,6 +13,7 @@ from app.auth_policy import WebConfig
 from app.auth_routes import Denied, error_response, router
 from app.auth_service import audit
 from app.database import check_database, make_auth_engine, make_engine
+from app.user_settings import router as settings_router
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ class Health(BaseModel):
 
 app = FastAPI(title="NetMap G2", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(router)
+app.include_router(settings_router)
 
 
 @app.middleware("http")

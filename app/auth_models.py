@@ -22,6 +22,7 @@ class LocalUser(Base):
     must_change_password: Mapped[bool] = mapped_column(Boolean)
     current_password_failures: Mapped[int] = mapped_column(Integer, server_default="0")
     current_password_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    settings_revision: Mapped[UUID | None]
 
 
 class PersonalGroup(Base):

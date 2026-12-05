@@ -2,16 +2,19 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppShell } from './app-shell';
 import { messages, type Copy, type Locale, type Theme } from './i18n';
+import { SettingsFeedback, SettingsSurface } from './settings-surface';
+import { useUserSettings } from './user-settings';
 import './style.css';
 
 type View = 'checking' | 'anonymous' | 'password_change_required' | 'authenticated' | 'unavailable';
 type Identity = { state: 'anonymous'; login: null } | {
   state: 'password_change_required' | 'authenticated'; login: string; password_min: number; password_max: number;
+  settings_context?: string;
 };
 type Failure = 'invalid_credentials' | 'rate_limited' | 'current_password_invalid' | 'current_password_rate_limited' | 'password_policy'
   | 'password_unchanged' | 'no_session' | 'access_denied' | 'invalid_request' | 'required' | 'mismatch';
 type Action = 'login' | 'password' | 'logout';
-type Route = '/login' | '/password' | '/start';
+type Route = '/login' | '/password' | '/start' | '/settings';
 type PasswordOutcome = 'confirmed' | 'unknown' | null;
 const passwordOutcomeKey = 'netmap.passwordChangeUnconfirmed';
 const failures: readonly string[] = [
@@ -76,8 +79,8 @@ function PasswordField({ name, label, autocomplete, copy, describedBy }: {
 }
 
 function App() {
-  const [locale, setLocale] = useState<Locale>(readPreference('netmap.locale') === 'en' ? 'en' : 'ru');
-  const [theme, setTheme] = useState<Theme>(() => {
+  const [browserLocale, setBrowserLocale] = useState<Locale>(readPreference('netmap.locale') === 'en' ? 'en' : 'ru');
+  const [browserTheme, setBrowserTheme] = useState<Theme>(() => {
     const saved = readPreference('netmap.theme');
     return saved === 'light' || saved === 'dark' ? saved : 'system';
   });
@@ -89,17 +92,26 @@ function App() {
   const [passwordOutcome, setPasswordOutcome] = useState<PasswordOutcome>(initialPasswordOutcome);
   const busy = useRef(false);
   const historyChanged = useRef(false);
+  const authChanged = useRef(false);
+  const authChannel = useRef<BroadcastChannel | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const settings = useUserSettings(() => {
+    if (busy.current) authChanged.current = true;
+    else void checkSession();
+  });
+  const authenticated = view === 'authenticated' && identity?.state === 'authenticated';
+  const personalLocale = settings.state?.effective.find(({ id }) => id === 'ui.locale')?.value;
+  const personalTheme = settings.state?.effective.find(({ id }) => id === 'ui.theme')?.value;
+  const locale = authenticated ? (personalLocale === 'en' ? 'en' : 'ru') : browserLocale;
+  const theme = authenticated ? (personalTheme === 'light' || personalTheme === 'dark' ? personalTheme : 'system') : browserTheme;
   const copy = messages[locale];
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    savePreference('netmap.locale', locale);
   }, [locale]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    savePreference('netmap.theme', theme);
   }, [theme]);
 
   useEffect(() => {
@@ -107,13 +119,15 @@ function App() {
   }, [view, route]);
 
   function applyIdentity(value: Identity, goToStart = false) {
+    const path = window.location.pathname;
     const destination = value.state === 'anonymous' ? '/login'
       : value.state === 'password_change_required' ? '/password'
-        : !goToStart && window.location.pathname === '/password' ? '/password' : '/start';
+        : !goToStart && (path === '/password' || path === '/settings') ? path : '/start';
     if (window.location.pathname !== destination) history.replaceState(null, '', destination);
     setRoute(destination);
     setIdentity(value);
     setView(value.state);
+    settings.activate(value.state === 'authenticated' ? value.settings_context ?? null : null);
   }
 
   function recordPasswordOutcome(outcome: PasswordOutcome) {
@@ -134,18 +148,23 @@ function App() {
       if (!session) throw new Error();
       const resolved = session.state === 'authenticated' ? await request('protected', 'GET') : session;
       if (!resolved) throw new Error();
-      applyIdentity(resolved);
+      if (!authChanged.current) applyIdentity(resolved);
     } catch (error) {
       if (error instanceof ApiError && ['no_session', 'access_denied'].includes(error.code)) {
         applyIdentity({ state: 'anonymous', login: null });
         setFailure(error.code as Failure);
       } else {
+        settings.activate(null);
         setIdentity(null);
         setView('unavailable');
       }
     } finally {
       busy.current = false;
       historyChanged.current = false;
+    }
+    if (authChanged.current) {
+      authChanged.current = false;
+      await checkSession();
     }
   }
 
@@ -157,6 +176,13 @@ function App() {
     function restore(event: PageTransitionEvent) {
       if (event.persisted) window.location.reload();
     }
+    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('netmap.auth');
+    authChannel.current = channel;
+    channel?.addEventListener('message', () => {
+      settings.activate(null);
+      if (busy.current) authChanged.current = true;
+      else void checkSession();
+    });
     function hideBeforeCaching(event: PageTransitionEvent) {
       if (event.persisted) document.body.hidden = true;
     }
@@ -165,6 +191,7 @@ function App() {
     window.addEventListener('pageshow', restore);
     window.addEventListener('pagehide', hideBeforeCaching);
     return () => {
+      channel?.close();
       window.removeEventListener('popstate', revalidate);
       window.removeEventListener('pageshow', restore);
       window.removeEventListener('pagehide', hideBeforeCaching);
@@ -182,6 +209,7 @@ function App() {
   async function mutate(action: Action, payload?: Record<string, string>) {
     if (busy.current) return;
     busy.current = true;
+    if (action !== 'login') settings.activate(null);
     setPending(action);
     setFailure(null);
     if (action === 'password') recordPasswordOutcome('unknown');
@@ -189,6 +217,7 @@ function App() {
     let passwordConfirmed = false;
     try {
       const result = await request(action, 'POST', payload);
+      authChannel.current?.postMessage('changed');
       if (action === 'password') {
         if (result?.state !== 'authenticated') throw new Error();
         passwordConfirmed = true;
@@ -202,12 +231,15 @@ function App() {
       } else if (result.state === 'authenticated') {
         const protectedIdentity = await request('protected', 'GET');
         if (!protectedIdentity) throw new Error();
-        applyIdentity(protectedIdentity, true);
+        if (!authChanged.current) applyIdentity(protectedIdentity, true);
       } else {
         applyIdentity(result);
       }
     } catch (error) {
       if (error instanceof ApiError) {
+        if (action !== 'login' && identity?.state === 'authenticated' && !authChanged.current) {
+          settings.activate(identity.settings_context ?? null);
+        }
         if (action === 'password' && !passwordConfirmed) recordPasswordOutcome(null);
         if (error.code === 'already_signed_in' || error.code === 'password_change_required') {
           readSession = true;
@@ -220,6 +252,7 @@ function App() {
           setFailure('access_denied');
         }
       } else {
+        authChannel.current?.postMessage('changed');
         setIdentity(null);
         setView('unavailable');
       }
@@ -227,7 +260,8 @@ function App() {
       busy.current = false;
       setPending(null);
     }
-    if (readSession || historyChanged.current) {
+    if (readSession || historyChanged.current || authChanged.current) {
+      authChanged.current = false;
       historyChanged.current = false;
       await checkSession();
     }
@@ -255,29 +289,47 @@ function App() {
     }
   }
 
-  const authenticated = view === 'authenticated' && identity?.state === 'authenticated';
   const restricted = view === 'password_change_required';
   const passwordForm = route === '/password' && identity?.state !== 'anonymous' && identity !== null
     ? (restricted || authenticated ? identity : null) : null;
   const start = authenticated && route === '/start';
+  const atSettings = authenticated && route === '/settings';
+  const localControls = view === 'anonymous' || restricted || view === 'unavailable';
+  const settingsReady = authenticated && !!settings.state?.catalog.length &&
+    !settings.state.reading && !settings.state.readFailed && pending === null;
+  const localeValues = authenticated
+    ? settings.state?.catalog.find((definition) => definition.id === 'ui.locale')?.values ?? [] : ['ru', 'en'] as const;
+  const themeValues = authenticated
+    ? settings.state?.catalog.find((definition) => definition.id === 'ui.theme')?.values ?? [] : ['system', 'light', 'dark'] as const;
   const titles = {
     checking: copy.checking, anonymous: copy.signIn, password_change_required: copy.change,
-    authenticated: start ? copy.start : copy.change, unavailable: copy.unavailable,
+    authenticated: start ? copy.start : atSettings ? copy.settings : copy.change, unavailable: copy.unavailable,
   };
 
   return (
-    <AppShell copy={copy} locale={locale} theme={theme} setLocale={setLocale} setTheme={setTheme}
+    <AppShell copy={copy} locale={locale} theme={theme} localeValues={localeValues} themeValues={themeValues}
+      preferencesDisabled={!localControls && !settingsReady}
+      setLocale={(value) => {
+        if (authenticated) settings.change({ operation: 'set', id: 'ui.locale', value });
+        else { setBrowserLocale(value); savePreference('netmap.locale', value); }
+      }}
+      setTheme={(value) => {
+        if (authenticated) settings.change({ operation: 'set', id: 'ui.theme', value });
+        else { setBrowserTheme(value); savePreference('netmap.theme', value); }
+      }}
       account={authenticated ? {
-        login: identity.login, busy: pending !== null, atStart: start,
+        login: identity.login, busy: pending !== null, atStart: start, atSettings,
+        settings: () => navigate('/settings'),
         start: () => navigate('/start'), change: () => navigate('/password'), logout: () => void mutate('logout'),
       } : undefined}>
-      <main className={authenticated ? 'workspace-area' : 'access-area'}>
-        <section className={start ? 'start-center' : 'panel'} aria-labelledby="page-title">
-          <h1 id="page-title" className={start ? 'sr-only' : undefined} tabIndex={-1} ref={heading}>
+      <main className={atSettings ? 'workspace-area settings-area' : authenticated ? 'workspace-area' : 'access-area'}>
+        {authenticated && !atSettings && <div className="settings-feedback"><SettingsFeedback settings={settings} copy={copy} /></div>}
+        <section className={start ? 'start-center' : atSettings ? 'settings-page' : 'panel'} aria-labelledby="page-title">
+          <h1 id="page-title" className={start || atSettings ? 'sr-only' : undefined} tabIndex={-1} ref={heading}>
             {titles[view]}
           </h1>
           {view === 'checking' && <span className="sr-only" role="status">{copy.checking}</span>}
-          {view !== 'checking' && passwordOutcome === 'confirmed' && (
+          {view !== 'checking' && !atSettings && passwordOutcome === 'confirmed' && (
             <p className="notice success password-outcome" role="status">{copy.changed}</p>
           )}
           {view !== 'checking' && passwordOutcome === 'unknown' && pending !== 'password' && (
@@ -323,12 +375,16 @@ function App() {
               </fieldset>
             </form>
           )}
+          {atSettings && <SettingsSurface settings={settings} copy={copy} locale={locale} />}
           {start && (
             <section className="start-task" aria-labelledby="account-task">
               <h2 id="account-task">{copy.account}</h2>
               {failure && <p className="notice error" role="alert">{copy[failure]}</p>}
               <button type="button" disabled={pending !== null} onClick={() => navigate('/password')}>
                 {copy.changeSubmit}
+              </button>
+              <button type="button" disabled={pending !== null} onClick={() => navigate('/settings')}>
+                {copy.settings}
               </button>
             </section>
           )}

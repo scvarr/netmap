@@ -1,3 +1,4 @@
+from hashlib import sha256
 from ipaddress import ip_address
 from math import ceil
 from typing import Annotated, Literal
@@ -33,6 +34,14 @@ class SessionState(BaseModel):
     login: str | None = None
     password_min: int = POLICY.password_min
     password_max: int = POLICY.password_max
+
+
+class ProtectedSessionState(SessionState):
+    settings_context: str
+
+
+def settings_context(signed_in: SignedIn) -> str:
+    return sha256(b"netmap:settings:" + signed_in.session.token_hash).hexdigest()
 
 
 class Denied(Exception):
@@ -217,8 +226,10 @@ def logout(request: Request, source: Source) -> Response:
 
 
 @router.get("/protected")
-def protected(request: Request, source: Source) -> SessionState:
+def protected(request: Request, source: Source) -> ProtectedSessionState:
     with Session(request.app.state.auth_engine) as db, db.begin():
         signed_in = authorise(db, request, full=True)
         signed_in.session.last_seen_at = now()
-        return session_state(signed_in.user)
+        return ProtectedSessionState(
+            **session_state(signed_in.user).model_dump(), settings_context=settings_context(signed_in),
+        )

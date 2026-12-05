@@ -85,10 +85,18 @@ def deployed():
         execute(engine, """
             INSERT INTO local_sessions VALUES (decode(repeat('aa', 32), 'hex'), :id, now() + interval '1 day', now())
         """, id=existing)
+        assert command("alembic", "upgrade", "g2_0003").returncode == 0
+        group, role = uuid4(), uuid4()
+        execute(engine, """
+            INSERT INTO personal_groups VALUES (:group, :user);
+        """, group=group, user=existing)
+        execute(engine, "INSERT INTO app_roles VALUES (:role, 'migration-sentinel', 'app.access')", role=role)
+        execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)", group=group, role=role)
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0003"
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports)
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0003"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0004"
         with engine.connect() as conn:
             row = conn.execute(text("""
                 SELECT password_hash, must_change_password, current_password_failures, current_password_until
@@ -96,6 +104,12 @@ def deployed():
             """), {"id": existing}).one()
         assert tuple(row) == ("existing-hash", True, 0, None)
         assert scalar(engine, "SELECT count(*) FROM local_sessions WHERE user_id = :id", id=existing) == 1
+        assert scalar(engine, "SELECT role_id FROM app_role_assignments WHERE group_id = :group", group=group) == role
+        assert scalar(engine, "SELECT settings_revision FROM local_users WHERE id = :id", id=existing) is None
+        assert scalar(engine, "SELECT count(*) FROM user_setting_overrides") == 0
+        execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group)
+        execute(engine, "DELETE FROM personal_groups WHERE id = :group", group=group)
+        execute(engine, "DELETE FROM app_roles WHERE id = :role", role=role)
         execute(engine, "DELETE FROM local_users WHERE id = :id", id=existing)
         assert scalar(engine, "SELECT value FROM upgrade_sentinel") == 42
         execute(engine, "DROP TABLE upgrade_sentinel")
@@ -378,6 +392,100 @@ def test_effective_access_and_disabling_are_checked_on_existing_sessions(engine)
             execute(engine, "UPDATE local_users SET enabled = false WHERE id = :user", user=user_id)
             execute(engine, "UPDATE local_users SET enabled = true WHERE id = :user", user=user_id)
             assert client.get("/auth/session").json()["state"] == "anonymous"
+    finally:
+        execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group_id)
+        execute(engine, "DELETE FROM personal_groups WHERE id = :group", group=group_id)
+        execute(engine, "DELETE FROM local_users WHERE id = :user", user=user_id)
+
+
+def test_personal_settings_transactions_and_access(engine):
+    endpoint = "/auth/settings"
+    password = "settings-test-" + uuid4().hex
+    user_id, group_id = uuid4(), uuid4()
+    execute(engine, """
+        INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
+        VALUES (:id, 'preferences-local', (SELECT password_hash FROM local_users WHERE id = :admin), true, false)
+    """, id=user_id, admin=ADMIN_ID)
+    execute(engine, "INSERT INTO personal_groups VALUES (:group, :user)", group=group_id, user=user_id)
+    execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)", group=group_id, role=ADMIN_ROLE_ID)
+
+    def bind(client):
+        context = client.get("/auth/protected").json()["settings_context"]
+        client.headers["X-NetMap-Settings-Context"] = context
+        return context
+
+    def mutate(client, revision, **operation):
+        return client.post(endpoint, json={"revision": revision, **operation})
+
+    def effective(response):
+        return {row["id"]: (row["value"], row["source"]) for row in response.json()["effective"]}
+
+    defaults = {"ui.locale": ("ru", "default"), "ui.theme": ("system", "default")}
+    try:
+        with browser() as first, browser() as second, browser() as other:
+            assert first.get(endpoint).status_code == 401
+            assert login(first).json()["state"] == "password_change_required"
+            assert first.get(endpoint).json()["code"] == "password_change_required"
+            assert mutate(first, None, operation="reset_category", category="appearance").status_code == 403
+            assert change(first, password).status_code == 200
+            assert login(second, password).status_code == 200
+            assert login(other, username="preferences-local").status_code == 200
+            old_context = bind(first)
+            bind(second)
+            bind(other)
+
+            initial = first.get(endpoint)
+            assert initial.headers["Cache-Control"] == "no-store"
+            assert effective(initial) == defaults
+            assert initial.json()["revision"] is None
+            assert [(row["id"], row["values"], row["default"]) for row in initial.json()["catalog"]] == [
+                ("ui.locale", ["ru", "en"], "ru"), ("ui.theme", ["system", "light", "dark"], "system"),
+            ]
+            for setting, value in [("ui.locale", "dark"), ("ui.theme", "en"), ("ui.theme", True),
+                                   ("ui.theme", 1), ("ui.unknown", "en")]:
+                assert mutate(first, None, operation="set", id=setting, value=value).status_code == 422
+            assert mutate(first, None, operation="set", id="ui.locale", value="en", user_id=str(user_id)).status_code == 422
+            valid = {"revision": None, "operation": "set", "id": "ui.locale", "value": "en"}
+            assert first.post(endpoint, json=valid, headers={"X-NetMap-CSRF": ""}).status_code == 403
+            assert first.post(endpoint, json=valid, headers={"Origin": "http://other.test"}).status_code == 403
+            assert other.post(endpoint, json=valid, headers={"X-NetMap-Settings-Context": old_context}).json()[
+                "code"
+            ] == "session_changed"
+
+            locale = mutate(first, None, operation="set", id="ui.locale", value="en")
+            assert locale.status_code == 200
+            assert effective(locale)["ui.locale"] == ("en", "override")
+            revision = locale.json()["revision"]
+            stale = mutate(second, None, operation="set", id="ui.theme", value="light")
+            assert stale.status_code == 409 and stale.json() == locale.json()
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                concurrent = [
+                    pool.submit(mutate, client, revision, operation="set", id="ui.theme", value=value)
+                    for client, value in [(first, "system"), (second, "dark")]
+                ]
+                outcomes = sorted((result.result() for result in concurrent), key=lambda response: response.status_code)
+            assert [response.status_code for response in outcomes] == [200, 409]
+            assert outcomes[0].json() == outcomes[1].json() == first.get(endpoint).json()
+            assert effective(outcomes[0])["ui.theme"][1] == "override"
+            assert effective(other.get(endpoint)) == defaults
+
+            reset = mutate(first, outcomes[0].json()["revision"], operation="reset", id="ui.locale")
+            assert effective(reset)["ui.locale"] == ("ru", "default")
+            assert scalar(engine, "SELECT count(*) FROM user_setting_overrides") == 1
+            both = mutate(first, reset.json()["revision"], operation="set", id="ui.locale", value="en")
+            system = mutate(first, both.json()["revision"], operation="set", id="ui.theme", value="system")
+            assert effective(system)["ui.theme"] == ("system", "override")
+            assert scalar(engine, "SELECT value FROM user_setting_overrides WHERE setting_id = 'ui.theme'") == "system"
+            cleared = mutate(second, system.json()["revision"], operation="reset_category", category="appearance")
+            assert effective(cleared) == defaults
+            assert scalar(engine, "SELECT count(*) FROM user_setting_overrides") == 0
+
+            before = event_count(engine, "access_denied")
+            execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group_id)
+            assert other.get(endpoint).json()["code"] == "access_denied"
+            assert event_count(engine, "access_denied") == before + 1
+            assert first.post("/auth/logout").status_code == 204
+            assert mutate(first, cleared.json()["revision"], operation="reset", id="ui.theme").status_code == 401
     finally:
         execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group_id)
         execute(engine, "DELETE FROM personal_groups WHERE id = :group", group=group_id)

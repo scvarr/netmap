@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { version } from '../package.json';
 import type { Copy, Locale, Theme } from './i18n';
+import { PreferenceOptions } from './settings-surface';
 
-type Account = { login: string; busy: boolean; atStart: boolean; start: () => void; change: () => void; logout: () => void };
+type Account = {
+  login: string; busy: boolean; atStart: boolean; atSettings: boolean;
+  start: () => void; settings: () => void; change: () => void; logout: () => void;
+};
 
 function UserMenu({ account, copy }: { account: Account; copy: Copy }) {
   const [open, setOpen] = useState(false);
@@ -43,14 +47,21 @@ function UserMenu({ account, copy }: { account: Account; copy: Copy }) {
       <div id="user-actions" className="user-actions" hidden={!open}>
         <div className="account-summary"><strong>{account.login}</strong><span>{copy.localAccount}</span></div>
         <button ref={firstAction} type="button" onClick={() => { setOpen(false); account.change(); }}>{copy.changeSubmit}</button>
+        <button type="button" onClick={() => {
+          trigger.current?.focus();
+          setOpen(false);
+          account.settings();
+        }}>{copy.personalSettings}</button>
         <button type="button" onClick={() => { setOpen(false); account.logout(); }}>{copy.signOut}</button>
       </div>
     </div>
   );
 }
 
-export function AppShell({ account, copy, locale, theme, setLocale, setTheme, children }: {
+export function AppShell({ account, copy, locale, theme, localeValues, themeValues,
+  preferencesDisabled, setLocale, setTheme, children }: {
   account?: Account; copy: Copy; locale: Locale; theme: Theme; setLocale: (locale: Locale) => void;
+  localeValues: readonly Locale[]; themeValues: readonly Theme[]; preferencesDisabled: boolean;
   setTheme: (theme: Theme) => void; children: ReactNode;
 }) {
   return (
@@ -72,17 +83,23 @@ export function AppShell({ account, copy, locale, theme, setLocale, setTheme, ch
                 account.start();
               }
             }}>{copy.start}</a>}
+          {account?.atSettings && (
+            <a className="start-link" href="/settings" aria-current="page">{copy.settings}</a>
+          )}
         </div>
         <div className="preferences">
           <label>{copy.language}
-            <select value={locale} onChange={(event) => setLocale(event.target.value === 'en' ? 'en' : 'ru')}>
-              <option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option>
+            <select value={localeValues.length ? locale : ''} disabled={preferencesDisabled}
+              onChange={(event) => setLocale(event.target.value as Locale)}>
+              {!localeValues.length && <option value="">—</option>}
+              <PreferenceOptions values={localeValues} copy={copy} />
             </select>
           </label>
           <label>{copy.theme}
-            <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
-              <option value="system">{copy.system}</option><option value="light">{copy.light}</option>
-              <option value="dark">{copy.dark}</option>
+            <select value={themeValues.length ? theme : ''} disabled={preferencesDisabled}
+              onChange={(event) => setTheme(event.target.value as Theme)}>
+              {!themeValues.length && <option value="">—</option>}
+              <PreferenceOptions values={themeValues} copy={copy} />
             </select>
           </label>
           {account && <UserMenu account={account} copy={copy} />}

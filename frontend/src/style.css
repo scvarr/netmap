@@ -156,7 +156,7 @@ input { width: 100%; padding: 0 9px; }
 .password-field input { padding-inline-end: 42px; }
 button { cursor: pointer; padding: 0 12px; font-weight: 600; }
 button:hover:not(:disabled) { background: var(--over); }
-button:disabled, input:disabled { cursor: default; opacity: .72; }
+button:disabled, input:disabled, select:disabled { cursor: default; opacity: .72; }
 button:focus-visible, input:focus-visible, select:focus-visible, .start-link:focus-visible {
   border-color: transparent;
   outline: 2px solid var(--focus);
@@ -226,6 +226,53 @@ button:focus-visible, input:focus-visible, select:focus-visible, .start-link:foc
 .account-summary { display: grid; gap: 3px; padding: 4px 8px 8px; overflow-wrap: anywhere; }
 .account-summary span { color: var(--muted); font-size: 12px; }
 .user-actions button { text-align: start; border-color: transparent; padding: 0 8px; }
+.settings-area, .settings-page { display: flex; flex-direction: column; }
+.settings-page { flex: 1; }
+.settings-page > .password-outcome { margin: 12px 16px; }
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 240px) minmax(0, 1fr);
+  flex: 1;
+}
+.settings-sidebar, .settings-category {
+  padding: clamp(12px, 2vw, 24px);
+}
+.settings-sidebar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--border);
+}
+.settings-layout h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.settings-sidebar h2 { color: var(--muted); font-size: 14px; }
+.settings-sidebar .start-link[aria-current] { background: var(--over); }
+.settings-category { background: var(--surface); }
+.category-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block-end: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(152px, auto) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.setting-row label { font-weight: 600; }
+.setting-value { display: grid; gap: 3px; }
+.setting-value select { appearance: auto; padding: 0 6px; }
+.setting-value span { font-size: 13px; }
+.settings-feedback:empty { display: none; }
+.settings-feedback { padding: 12px clamp(16px, 3vw, 40px) 0; }
+.settings-category > :is(p, button), .settings-feedback > :not(:first-child) { margin-top: 8px; }
 footer { padding: 12px 16px; text-align: center; color: var(--muted); font-size: 12px; }
 .application footer {
   display: flex;
@@ -250,6 +297,14 @@ footer { padding: 12px 16px; text-align: center; color: var(--muted); font-size:
   .preferences label { gap: 5px; }
   .panel { padding: 20px; }
   .field input { font-size: 16px; }
+}
+
+@media (max-width: 640px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .settings-sidebar { border-inline-end: 0; border-bottom: 1px solid var(--border); }
+  .settings-sidebar .start-link { align-self: flex-start; }
+  .setting-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .setting-row > :first-child { grid-column: 1 / -1; }
 }
 
 @media (max-width: 400px) {
