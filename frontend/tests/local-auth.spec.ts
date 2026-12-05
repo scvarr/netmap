@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 function compose(...args: string[]) {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project || !/^netmap-r01-(01-|03a-browser-)/.test(project) || !envFile) {
+  if (!project || !/^netmap-r01-(01-|03a-browser-|ux-01$)/.test(project) || !envFile) {
     throw new Error('Supply an isolated verification project.');
   }
   return execFileSync('docker', ['compose', '--env-file', envFile, '-p', project, ...args], {
@@ -70,7 +70,7 @@ test('local sign-in, forced change, reload and sign-out', async ({ page }, info)
   await page.goto('/start');
   await expect(page.getByRole('heading', { name: 'Смена пароля' })).toBeVisible();
   await expect(page).toHaveURL(/\/password$/);
-  await expect(page.getByRole('link', { name: 'Стартовый центр' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'NetMap' })).toHaveCount(0);
 
   await page.getByLabel('Язык').selectOption('en');
   await page.getByLabel('Theme').selectOption('dark');
@@ -92,21 +92,16 @@ test('local sign-in, forced change, reload and sign-out', async ({ page }, info)
   await confirmation.press('Enter');
   await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toBeFocused();
   await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toHaveCSS('clip-path', 'inset(50%)');
-  await expect(page.getByRole('link', { name: 'Стартовый центр' })).toHaveAttribute('aria-current', 'page');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Изменить пароль' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'NetMap' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(page.getByText('Пароль изменён.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: `Меню пользователя: ${login}` })).toBeVisible();
   await expect(page.getByText('Сессия активна')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('03-protected-system-ru.png') });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Учётная запись', exact: true })).toBeVisible();
-  expect(await page.locator('.start-center').evaluate((center) => {
-    const task = center.querySelector('.start-task')!;
-    return Math.abs(task.getBoundingClientRect().top - center.getBoundingClientRect().top
-      - parseFloat(getComputedStyle(center).paddingTop));
-  })).toBeLessThan(1);
+  await expect(page.locator('.start-center')).toBeVisible();
+  await expect(page.locator('.start-center').getByRole('button')).toHaveCount(0);
   const storage = await page.evaluate(() => [Object.keys(localStorage).sort(), Object.keys(sessionStorage)]);
   expect(storage).toEqual([['netmap.locale', 'netmap.theme'], []]);
   await page.getByRole('button', { name: `Меню пользователя: ${login}` }).click();
@@ -210,8 +205,9 @@ async function openPasswordForm(page: Page, voluntary = false) {
     await page.getByLabel('Новый пароль', { exact: true }).fill(active);
     await page.getByLabel('Подтверждение пароля').fill(active);
     await page.getByRole('button', { name: 'Изменить пароль', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Учётная запись', exact: true })).toBeVisible();
+    await expect(page.locator('.start-center')).toBeVisible();
     initial = active;
+    await page.getByRole('button', { name: `Меню пользователя: ${login}` }).click();
     await page.getByRole('button', { name: 'Изменить пароль', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Смена пароля' })).toBeVisible();
   }
@@ -259,7 +255,7 @@ test('corrective password outcome when the committed response is lost', async ({
   await page.getByLabel('Имя пользователя').fill(login);
   await page.getByLabel('Пароль', { exact: true }).fill(next);
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Учётная запись', exact: true })).toBeVisible();
+  await expect(page.locator('.start-center')).toBeVisible();
   await expect(page.getByRole('status')).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   expect(methods).toEqual(['POST']);
@@ -334,18 +330,18 @@ test('start center menu, history and voluntary password rotation', async ({ page
   await expect(userMenu).toBeFocused();
   await expect(userMenu).toHaveAttribute('aria-expanded', 'false');
   await userMenu.click();
-  await page.getByRole('heading', { name: 'Учётная запись', exact: true }).click();
+  await page.locator('footer').click();
   await expect(userMenu).toHaveAttribute('aria-expanded', 'false');
   await userMenu.click();
   await menuChange.click();
-  await expect(page).toHaveURL(/\/password$/);
+  await expect(page.getByRole('heading', { name: 'Смена пароля' })).toBeFocused();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toBeFocused();
   await page.goForward();
   await expect(page.getByRole('heading', { name: 'Смена пароля' })).toBeFocused();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Отмена' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Стартовый центр' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'NetMap' })).toBeVisible();
   await page.getByLabel('Текущий пароль').fill('incorrect temporary test phrase');
   await page.getByLabel('Новый пароль', { exact: true }).fill(next);
   await page.getByLabel('Подтверждение пароля').fill(next);

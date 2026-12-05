@@ -55,17 +55,15 @@ function SettingRow({ definition, copy, settings, readOnly }: {
         <label htmlFor={inputId}>{copy[definition.title_key]}</label>
         <p className="description" id={`${inputId}-description`}>{copy[definition.description_key]}</p>
       </div>
-      <div className="setting-value">
-        <select id={inputId} value={effective.value} disabled={disabled}
-          aria-describedby={`${inputId}-description ${inputId}-source`}
-          onChange={(event) => setValue(event.target.value)}>
-          <PreferenceOptions values={definition.values} copy={copy} />
-        </select>
-        <span className="description" id={`${inputId}-source`}>
-          {effective.pending ? copy.settingsPending
-            : effective.source === 'default' ? copy.settingsDefault : copy.settingsOverride}
-        </span>
-      </div>
+      <select className="setting-value" id={inputId} value={effective.value} disabled={disabled}
+        aria-describedby={`${inputId}-description ${inputId}-source`}
+        onChange={(event) => setValue(event.target.value)}>
+        <PreferenceOptions values={definition.values} copy={copy} />
+      </select>
+      <span className="description setting-source" id={`${inputId}-source`}>
+        {effective.pending ? copy.settingsPending
+          : effective.source === 'default' ? copy.settingsDefault : copy.settingsOverride}
+      </span>
       <button type="button" disabled={disabled || effective.source === 'default'}
         aria-label={copy.resetSetting(copy[definition.title_key])}
         onClick={() => settings.change({ operation: 'reset', id: definition.id })}>{copy.reset}</button>
@@ -90,7 +88,7 @@ export function SettingsSurface({ settings, copy, locale, readOnly }: {
         <label className="sr-only" htmlFor="settings-search">{copy.settingsSearch}</label>
         <input id="settings-search" type="search" value={query} placeholder={copy.settingsSearch}
           onChange={(event) => setQuery(event.target.value)} />
-        <a className="start-link" href="#appearance" aria-current="location">{copy.appearance}</a>
+        <a className="command" href="#appearance" aria-current="location">{copy.appearance}</a>
       </aside>
       <section className="settings-category" aria-labelledby="appearance">
         <div className="category-heading">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AppShell } from './app-shell';
+import { AppShell, settingsPanelId, settingsTabId } from './app-shell';
 import { messages, type Copy, type Locale, type Theme } from './i18n';
 import { SettingsFeedback, SettingsSurface } from './settings-surface';
 import { useUserSettings } from './user-settings';
@@ -86,6 +86,9 @@ function App() {
   });
   const [view, setView] = useState<View>('checking');
   const [route, setRoute] = useState<Route>('/login');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closingSettings = useRef(false);
+  const sessionContext = useRef<string | null>(null);
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
@@ -120,8 +123,8 @@ function App() {
   }, [theme]);
 
   useEffect(() => {
-    if (!revalidating && view !== 'checking') heading.current?.focus();
-  }, [view, route, revalidating, identity?.state === 'authenticated' ? identity.settings_context : undefined]);
+    if (view !== 'checking') heading.current?.focus();
+  }, [view, route, identity?.state === 'authenticated' ? identity.settings_context : undefined]);
 
   function applyIdentity(value: Identity, goToStart = false) {
     const path = window.location.pathname;
@@ -130,15 +133,27 @@ function App() {
         : !goToStart && (path === '/password' || path === '/settings') ? path : '/start';
     if (window.location.pathname !== destination) history.replaceState(null, '', destination);
     lastPath.current = destination;
+    const context = value.state === 'authenticated' ? value.settings_context ?? null : null;
+    const keepSettingsOpen = context !== null && context === sessionContext.current && !closingSettings.current;
+    sessionContext.current = context;
+    closingSettings.current = false;
+    setSettingsOpen((open) => destination === '/settings' || (keepSettingsOpen && open));
     setRoute(destination);
     setIdentity(value);
     setView(value.state);
-    settings.activate(value.state === 'authenticated' ? value.settings_context ?? null : null);
+    settings.activate(context);
+  }
+
+  function clearProtectedContext() {
+    sessionContext.current = null;
+    closingSettings.current = false;
+    setSettingsOpen(false);
+    settings.activate(null);
+    setIdentity(null);
   }
 
   function invalidateSession() {
-    settings.activate(null);
-    setIdentity(null);
+    clearProtectedContext();
     setView('checking');
     if (busy.current) authChanged.current = true;
     else void checkSession();
@@ -182,8 +197,7 @@ function App() {
         applyIdentity({ state: 'anonymous', login: null });
         setFailure(error.code as Failure);
       } else {
-        settings.activate(null);
-        setIdentity(null);
+        clearProtectedContext();
         setView('unavailable');
       }
     } finally {
@@ -236,6 +250,17 @@ function App() {
     void checkSession();
   }
 
+  function closeSettings() {
+    if (busy.current) return;
+    if (route === '/settings') {
+      closingSettings.current = true;
+      navigate('/start');
+    } else {
+      setSettingsOpen(false);
+      heading.current?.focus();
+    }
+  }
+
   async function mutate(action: Action, payload?: Record<string, string>) {
     if (busy.current) return;
     busy.current = true;
@@ -283,7 +308,7 @@ function App() {
         }
       } else {
         authChannel.current?.postMessage('changed');
-        setIdentity(null);
+        clearProtectedContext();
         setView('unavailable');
       }
     } finally {
@@ -329,35 +354,39 @@ function App() {
   const start = authenticated && route === '/start';
   const atSettings = authenticated && route === '/settings';
   const localControls = view === 'anonymous' || restricted || view === 'unavailable';
-  const settingsReady = authenticated && !!settings.state?.catalog.length &&
-    !settings.state.reading && !settings.state.readFailed && pending === null && !revalidating;
   const authBusy = pending !== null || revalidating;
-  const localeValues = authenticated
-    ? settings.state?.catalog.find((definition) => definition.id === 'ui.locale')?.values ?? [] : ['ru', 'en'] as const;
-  const themeValues = authenticated
-    ? settings.state?.catalog.find((definition) => definition.id === 'ui.theme')?.values ?? [] : ['system', 'light', 'dark'] as const;
   const titles = {
     checking: copy.checking, anonymous: copy.signIn, password_change_required: copy.change,
     authenticated: start ? copy.start : atSettings ? copy.settings : copy.change, unavailable: copy.unavailable,
   };
 
   return (
-    <AppShell copy={copy} locale={locale} theme={theme} localeValues={localeValues} themeValues={themeValues}
-      preferencesDisabled={!localControls && !settingsReady}
-      setLocale={(value) => {
-        if (authenticated) settings.change({ operation: 'set', id: 'ui.locale', value });
-        else { setBrowserLocale(value); savePreference('netmap.locale', value); }
-      }}
-      setTheme={(value) => {
-        if (authenticated) settings.change({ operation: 'set', id: 'ui.theme', value });
-        else { setBrowserTheme(value); savePreference('netmap.theme', value); }
-      }}
+    <AppShell copy={copy} locale={locale} theme={theme} preferencesDisabled={!localControls}
+      setLocale={(value) => { setBrowserLocale(value); savePreference('netmap.locale', value); }}
+      setTheme={(value) => { setBrowserTheme(value); savePreference('netmap.theme', value); }}
       account={authenticated ? {
-        login: identity.login, busy: authBusy, atStart: start, atSettings,
-        settings: () => navigate('/settings'),
+        login: identity.login, busy: authBusy, atStart: start, atSettings, settingsOpen,
+        settings: () => navigate('/settings'), closeSettings,
         start: () => navigate('/start'), change: () => navigate('/password'), logout: () => void mutate('logout'),
       } : undefined}>
-      <main className={atSettings ? 'workspace-area settings-area' : authenticated ? 'workspace-area' : 'access-area'}>
+      <main className={authenticated ? 'workspace-area' : 'access-area'}>
+        {authenticated && settingsOpen && (
+          <div className="work-tabs">
+            <div className="work-tab" data-active={atSettings}>
+              <div role="tablist" aria-label={copy.windows}>
+                <button type="button" className="command" role="tab" id={settingsTabId} aria-selected={atSettings}
+                  aria-controls={settingsPanelId} aria-disabled={authBusy || undefined}
+                  onClick={() => navigate('/settings')}>{copy.settings}</button>
+              </div>
+              <button type="button" className="command tab-close" aria-label={copy.closeSettings}
+                title={copy.closeSettings} aria-disabled={authBusy || undefined} onClick={closeSettings}>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+                  <path d="m4 4 8 8m0-8-8 8" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
         {authenticated && !atSettings && <div className="settings-feedback"><SettingsFeedback settings={settings} copy={copy} /></div>}
         <section key={authenticated ? identity.settings_context : view}
           className={start ? 'start-center' : atSettings ? 'settings-page' : 'panel'} aria-labelledby="page-title">
@@ -411,19 +440,12 @@ function App() {
               </fieldset>
             </form>
           )}
-          {atSettings && <SettingsSurface settings={settings} copy={copy} locale={locale} readOnly={authBusy} />}
-          {start && (
-            <section className="start-task" aria-labelledby="account-task">
-              <h2 id="account-task">{copy.account}</h2>
-              {failure && <p className="notice error" role="alert">{copy[failure]}</p>}
-              <button type="button" disabled={authBusy} onClick={() => navigate('/password')}>
-                {copy.changeSubmit}
-              </button>
-              <button type="button" disabled={authBusy} onClick={() => navigate('/settings')}>
-                {copy.settings}
-              </button>
-            </section>
+          {authenticated && settingsOpen && (
+            <div id={settingsPanelId} role="tabpanel" aria-labelledby={settingsTabId} hidden={!atSettings}>
+              <SettingsSurface settings={settings} copy={copy} locale={locale} readOnly={authBusy} />
+            </div>
           )}
+          {start && failure && <p className="notice error" role="alert">{copy[failure]}</p>}
           {view === 'unavailable' && (
             <div className="flow">
               <p className="notice error" role="alert">{copy.offline}</p>

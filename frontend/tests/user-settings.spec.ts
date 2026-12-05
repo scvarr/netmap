@@ -12,8 +12,8 @@ const settled = (page: Page) => expect(page.getByText(/Сохраняем лич
 function provision(restricted = false) {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project?.startsWith('netmap-r01-03a-browser-') || !envFile) {
-    throw new Error('Supply an isolated R01-03A browser project.');
+  if (!project?.match(/^netmap-r01-(03a-browser-|ux-01$)/) || !envFile) {
+    throw new Error('Supply an isolated settings verification project.');
   }
   const login = 'appearance-' + randomUUID();
   const password = 'Temporary-' + randomUUID();
@@ -68,8 +68,8 @@ test('appearance surface, local and server preferences, reload, search and reset
   await page.locator('#confirmation').fill(replacement);
   await page.getByRole('button', { name: 'Change password', exact: true }).click();
   await expect(page).toHaveURL(/\/start$/);
-  await expect(topLocale(page)).toHaveValue('ru');
-  await expect(topTheme(page)).toHaveValue('system');
+  await expect(topLocale(page)).toHaveCount(0);
+  await expect(topTheme(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Настройки', exact: true })).toBeFocused();
   await expect(page.locator('#page-title')).toHaveCSS('clip-path', 'inset(50%)');
@@ -91,15 +91,14 @@ test('appearance surface, local and server preferences, reload, search and reset
   await page.screenshot({ path: info.outputPath('settings-ru-light.png') });
 
   await rowTheme(page).selectOption('dark');
-  await expect(topTheme(page)).toHaveValue('dark');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-  await topLocale(page).selectOption('en');
+  await rowLocale(page).selectOption('en');
   await expect(rowLocale(page)).toHaveValue('en');
   await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
   await settled(page);
   await expect(page.getByText('Source: personal preference')).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(rowTheme(page)).toHaveCSS('min-height', '36px');
+  await expect(rowTheme(page)).toHaveCSS('min-height', '26px');
   await page.screenshot({ path: info.outputPath('settings-en-dark.png') });
   await page.goBack();
   await expect(page).toHaveURL(/\/start$/);
@@ -115,8 +114,7 @@ test('appearance surface, local and server preferences, reload, search and reset
       const peer = await separate.newPage();
       await peer.goto('/login');
       await signIn(peer, { login: user.login, password: replacement });
-      await peer.getByRole('button', { name: /User menu/ }).click();
-      await peer.getByRole('button', { name: 'Personal settings' }).click();
+      await peer.getByRole('button', { name: 'Settings', exact: true }).click();
       await expect(rowTheme(peer)).toHaveValue('dark');
       await expect(rowLocale(peer)).toHaveValue('en');
       await peer.goto('/settings');
@@ -125,20 +123,21 @@ test('appearance surface, local and server preferences, reload, search and reset
   }
 
   await page.getByRole('button', { name: 'Reset Theme', exact: true }).click();
-  await expect(topTheme(page)).toHaveValue('system');
+  await expect(rowTheme(page)).toHaveValue('system');
   await settled(page);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
   await page.getByRole('button', { name: 'Reset category' }).click();
-  await expect(topLocale(page)).toHaveValue('ru');
+  await expect(rowLocale(page)).toHaveValue('ru');
   await settled(page);
   await expect(page.getByText('Источник — по умолчанию')).toHaveCount(2);
   await signOut(page);
   await expect(topLocale(page)).toHaveValue('en');
   await expect(topTheme(page)).toHaveValue('dark');
   await signIn(page, { login: user.login, password: replacement });
-  await expect(topLocale(page)).toHaveValue('ru');
-  await expect(topTheme(page)).toHaveValue('system');
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await expect(rowLocale(page)).toHaveValue('ru');
+  await expect(rowTheme(page)).toHaveValue('system');
 });
 
 test('ordered edits, read retry, conflict, confirmed rejection and lost commit response', async ({ page, browser }, info) => {
@@ -149,11 +148,9 @@ test('ordered edits, read retry, conflict, confirmed rejection and lost commit r
   await page.route(endpoint, (route) => route.abort(), { times: 1 });
   await signIn(page, user);
   await expect(page.getByText('Не удалось прочитать личные настройки.')).toBeVisible();
-  await expect(topTheme(page)).toBeDisabled();
-  await expect(topTheme(page)).toHaveValue('');
+  await expect(topTheme(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
   await page.getByRole('button', { name: 'Прочитать настройки повторно' }).click();
-  await expect(topTheme(page)).toHaveValue('system');
-  await page.goto('/settings');
   await expect(rowTheme(page)).toHaveValue('system');
 
   const sent: string[] = [];
@@ -164,13 +161,16 @@ test('ordered edits, read retry, conflict, confirmed rejection and lost commit r
     const response = await route.fetch();
     expect(response.ok()).toBe(true);
     if (sent.length === 1) {
-      await topTheme(page).selectOption('dark');
-      await expect(rowTheme(page)).toHaveValue('dark');
+      await rowTheme(page).selectOption('dark');
+      await page.getByRole('button', { name: 'Закрыть настройки' }).click();
+      await expect(page.getByRole('tablist')).toHaveCount(0);
     }
     await route.fulfill({ response });
   });
   await rowTheme(page).selectOption('light');
+  await expect.poll(() => sent).toEqual(['light', 'dark']);
   await settled(page);
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
   await expect(rowTheme(page)).toHaveValue('dark');
   expect(sent).toEqual(['light', 'dark']);
   await page.unroute(endpoint);
@@ -180,10 +180,11 @@ test('ordered edits, read retry, conflict, confirmed rejection and lost commit r
     const peer = await separate.newPage();
     await peer.goto('/login');
     await signIn(peer, user);
-    await expect(topTheme(peer)).toHaveValue('dark');
+    await peer.getByRole('button', { name: 'Настройки', exact: true }).click();
+    await expect(rowTheme(peer)).toHaveValue('dark');
     const updated = peer.waitForResponse((response) =>
       response.url().endsWith('/api/auth/settings') && response.request().method() === 'POST');
-    await topTheme(peer).selectOption('light');
+    await rowTheme(peer).selectOption('light');
     expect((await updated).ok()).toBe(true);
     await settled(peer);
     await rowTheme(page).selectOption('system');
@@ -218,8 +219,8 @@ test('a late response cannot affect the next account in the same browser', async
   const second = provision();
   await page.goto('/login');
   await signIn(page, first);
-  await expect(topTheme(page)).toHaveValue('system');
-  await expect(topTheme(page)).toBeEnabled();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await expect(rowTheme(page)).toBeEnabled();
 
   const arrived = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -233,14 +234,14 @@ test('a late response cannot affect the next account in the same browser', async
     await route.fulfill({ response });
     delivered.resolve();
   });
-  await topTheme(page).selectOption('dark');
+  await rowTheme(page).selectOption('dark');
   await arrived.promise;
   await signOut(page);
   await signIn(page, second);
-  await expect(topTheme(page)).toHaveValue('system');
+  await expect(page.getByRole('tablist')).toHaveCount(0);
   release.resolve();
   await delivered.promise;
-  await expect(topTheme(page)).toHaveValue('system');
+  await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
   await page.goto('/settings');
   await expect(rowTheme(page)).toHaveValue('system');
@@ -251,9 +252,12 @@ test('route revalidation keeps the work surface and skips local history changes'
   const user = provision();
   await page.goto('/login');
   await signIn(page, user);
-  await topLocale(page).selectOption('en');
-  await topTheme(page).selectOption('dark');
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await rowTheme(page).selectOption('dark');
+  await rowLocale(page).selectOption('en');
   await settled(page);
+  await page.getByRole('button', { name: 'Close settings' }).click();
+  await expect(page.getByRole('tablist')).toHaveCount(0);
   const header = await page.locator('header').elementHandle();
   const bar = await page.locator('footer').boundingBox();
   const loads: string[] = [];
@@ -263,7 +267,7 @@ test('route revalidation keeps the work surface and skips local history changes'
     if (request.url().endsWith('/api/auth/session')) checks++;
   });
 
-  await page.getByRole('link', { name: 'Start center' }).click();
+  await page.getByRole('link', { name: 'NetMap' }).click();
   const waiting = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   await page.route('**/api/auth/protected', async (route) => {
@@ -279,7 +283,7 @@ test('route revalidation keeps the work surface and skips local history changes'
     await expect(page.getByText(/Checking your session|Проверяем сессию/)).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(topTheme(page)).toBeDisabled();
+    await expect(topTheme(page)).toHaveCount(0);
     expect(await header?.evaluate((node) => node.isConnected)).toBe(true);
     expect(await page.locator('footer').boundingBox()).toEqual(bar);
     await page.screenshot({ path: info.outputPath('navigation-awaiting-access.png') });
@@ -287,9 +291,8 @@ test('route revalidation keeps the work surface and skips local history changes'
 
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeFocused();
   await expect(rowTheme(page)).toHaveValue('dark');
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: /User menu/ }).click();
-  await page.getByRole('button', { name: 'Personal settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Settings' })).toHaveCount(1);
   await page.getByRole('link', { name: 'Appearance' }).click();
   await expect(page).toHaveURL(/#appearance$/);
   await page.goBack();
@@ -313,7 +316,7 @@ test('route revalidation keeps the work surface and skips local history changes'
     await deny.promise;
     await route.fulfill({ status: 403, json: { code: 'access_denied' } });
   }, { times: 1 });
-  await page.getByRole('link', { name: 'Start center' }).click();
+  await page.getByRole('link', { name: 'NetMap' }).click();
   await attempted.promise;
   try {
     await expect(rowTheme(page)).toHaveValue('dark');
@@ -325,4 +328,34 @@ test('route revalidation keeps the work surface and skips local history changes'
   await expect(rowTheme(page)).toHaveCount(0);
   await expect(topTheme(page)).toHaveValue('system');
   expect(loads).toEqual([]);
+});
+
+test('Windows activates and closes the same settings tab', async ({ page }) => {
+  await page.goto('/login');
+  await signIn(page, provision());
+  const windows = page.getByRole('button', { name: 'Окна' });
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await windows.press('Enter');
+  await expect(page.getByText('Нет открытых вкладок')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(windows).toBeFocused();
+  await expect(windows).toHaveAttribute('aria-expanded', 'false');
+
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const search = page.getByRole('searchbox');
+  await search.fill('навигации');
+  await page.getByRole('link', { name: 'NetMap' }).click();
+  const tab = page.getByRole('tab', { name: 'Настройки' });
+  await expect(tab).toHaveAttribute('aria-selected', 'false');
+  await windows.press('Enter');
+  const activate = page.locator('#window-actions').getByRole('button', { name: 'Настройки', exact: true });
+  await expect(activate).toBeFocused();
+  await activate.press('Enter');
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(search).toHaveValue('навигации');
+  await windows.click();
+  await page.locator('#window-actions').getByRole('button', { name: 'Закрыть настройки' }).click();
+  await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toBeFocused();
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByRole('tabpanel')).toHaveCount(0);
 });
