@@ -273,7 +273,9 @@ function App() {
       } : undefined}>
       <main className={authenticated ? 'workspace-area' : 'access-area'}>
         <section className={start ? 'start-center' : 'panel'} aria-labelledby="page-title">
-          <h1 id="page-title" tabIndex={-1} ref={heading}>{titles[view]}</h1>
+          <h1 id="page-title" className={start ? 'sr-only' : undefined} tabIndex={-1} ref={heading}>
+            {titles[view]}
+          </h1>
           {view === 'checking' && <span className="sr-only" role="status">{copy.checking}</span>}
           {view !== 'checking' && passwordOutcome === 'confirmed' && (
             <p className="notice success password-outcome" role="status">{copy.changed}</p>
