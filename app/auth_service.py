@@ -16,7 +16,8 @@ from app.auth_models import (
     APP_ACCESS, AppRole, AppRoleAssignment, LocalSession, LocalUser, LoginThrottle, PersonalGroup,
     SecurityEvent,
 )
-from app.auth_policy import POLICY
+from app.auth_policy import AuthPolicy, PolicyId
+from app.auth_policy_store import effective_policy, lock_policy
 
 HASHER = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2)
 HASH_SLOTS = BoundedSemaphore(4)
@@ -55,11 +56,15 @@ def audit(
 
 
 def has_app_access(db: Session, user_id: UUID) -> bool:
+    return has_permission(db, user_id, APP_ACCESS)
+
+
+def has_permission(db: Session, user_id: UUID, permission: str) -> bool:
     return db.scalar(
         select(AppRole.id)
         .join(AppRoleAssignment, AppRoleAssignment.role_id == AppRole.id)
         .join(PersonalGroup, PersonalGroup.id == AppRoleAssignment.group_id)
-        .where(PersonalGroup.member_id == user_id, AppRole.permission == APP_ACCESS)
+        .where(PersonalGroup.member_id == user_id, AppRole.permission == permission)
         .with_for_update(read=True, of=(AppRole, AppRoleAssignment, PersonalGroup))
         .limit(1)
     ) is not None
@@ -69,11 +74,14 @@ def has_app_access(db: Session, user_id: UUID) -> bool:
 class SignedIn:
     user: LocalUser
     session: LocalSession
+    policy: AuthPolicy
 
 
-def current_session(db: Session, token: str | None) -> SignedIn | None:
+def current_session(db: Session, token: str | None, policy: AuthPolicy | None = None) -> SignedIn | None:
     if token is None or TOKEN_PATTERN.fullmatch(token) is None:
         return None
+    if policy is None:
+        policy = effective_policy(lock_policy(db))
     digest = sha256(token.encode("ascii")).digest()
     user_id = db.scalar(select(LocalSession.user_id).where(LocalSession.token_hash == digest))
     if user_id is None:
@@ -84,16 +92,16 @@ def current_session(db: Session, token: str | None) -> SignedIn | None:
     at = now()
     if not user or not user.enabled or not session:
         return None
-    if session.expires_at <= at or session.last_seen_at + POLICY.session_idle <= at:
+    if session.expires_at <= at or session.last_seen_at + policy.duration(PolicyId.SESSION_IDLE) <= at:
         return None
-    return SignedIn(user, session)
+    return SignedIn(user, session, policy)
 
 
-def issue_session(db: Session, user_id: UUID) -> str:
+def issue_session(db: Session, user_id: UUID, policy: AuthPolicy) -> str:
     at = now()
     token = secrets.token_urlsafe(32)
     db.add(LocalSession(token_hash=sha256(token.encode("ascii")).digest(), user_id=user_id,
-                        expires_at=at + POLICY.session_absolute, last_seen_at=at))
+                        expires_at=at + policy.duration(PolicyId.SESSION_ABSOLUTE), last_seen_at=at))
     return token
 
 
@@ -101,31 +109,38 @@ def revoke_all(db: Session, user_id: UUID) -> None:
     db.execute(delete(LocalSession).where(LocalSession.user_id == user_id))
 
 
-def remove_expired_sessions(db: Session, user_id: UUID) -> None:
+def remove_expired_sessions(db: Session, user_id: UUID, policy: AuthPolicy) -> None:
     at = now()
     db.execute(delete(LocalSession).where(
         LocalSession.user_id == user_id,
-        or_(LocalSession.expires_at <= at, LocalSession.last_seen_at <= at - POLICY.session_idle),
+        or_(LocalSession.expires_at <= at, LocalSession.last_seen_at <= at - policy.duration(PolicyId.SESSION_IDLE)),
     ))
 
 
-def lock_throttle(db: Session, source: str) -> LoginThrottle:
+def lock_throttle(db: Session, source: str, policy: AuthPolicy) -> LoginThrottle:
     at = now()
     expired = (select(LoginThrottle.source)
                .where(LoginThrottle.until <= at, LoginThrottle.source != source)
                .limit(16).with_for_update(skip_locked=True))
     db.execute(delete(LoginThrottle).where(LoginThrottle.source.in_(expired)))
-    db.execute(insert(LoginThrottle).values(source=source, failures=0, until=at)
-               .on_conflict_do_nothing(index_elements=[LoginThrottle.source]))
-    throttle = db.get_one(LoginThrottle, source, with_for_update=True)
+    window_limit = policy.value(PolicyId.LOGIN_FAILURE_LIMIT)
+    window_cooldown = policy.value(PolicyId.LOGIN_COOLDOWN)
+    row = insert(LoginThrottle).values(
+        source=source, failures=0, until=at, window_limit=window_limit, window_cooldown=window_cooldown,
+    )
+    throttle = db.scalars(row.on_conflict_do_update(
+        index_elements=[LoginThrottle.source], set_={"source": row.excluded.source},
+    ).returning(LoginThrottle)).one()
     at = now()
     if throttle.until <= at:
         throttle.failures = 0
-        throttle.until = at + POLICY.login_cooldown
+        throttle.window_limit = window_limit
+        throttle.window_cooldown = window_cooldown
+        throttle.until = at + timedelta(seconds=window_cooldown)
     return throttle
 
 
 def apply_failure(throttle: LoginThrottle) -> None:
     throttle.failures += 1
-    if throttle.failures == POLICY.login_failure_limit:
-        throttle.until = now() + POLICY.login_cooldown
+    if throttle.failures == throttle.window_limit:
+        throttle.until = now() + timedelta(seconds=throttle.window_cooldown)

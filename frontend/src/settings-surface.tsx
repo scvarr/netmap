@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { Copy, Locale, Theme } from './i18n';
+import { pendingPolicyIntent, SecuritySettings, type SecurityAccess } from './security-settings';
+import { securityMessages } from './security-i18n';
 import type { SettingDefinition, UserSettings } from './user-settings';
 
 export function preferenceLabel(copy: Copy, value: Locale | Theme) {
@@ -71,10 +73,13 @@ function SettingRow({ definition, copy, settings, readOnly }: {
   );
 }
 
-export function SettingsSurface({ settings, copy, locale, readOnly }: {
-  settings: UserSettings; copy: Copy; locale: Locale; readOnly: boolean;
+export function SettingsSurface({ settings, copy, locale, readOnly, security }: {
+  settings: UserSettings; copy: Copy; locale: Locale; readOnly: boolean; security?: SecurityAccess;
 }) {
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState(() => security && pendingPolicyIntent(security.login) ? 'security' : 'appearance');
+  const atSecurity = Boolean(security && category === 'security');
+  const labels = securityMessages[locale];
   const state = settings.state;
   const normalized = query.trim().toLocaleLowerCase(locale);
   const definitions = state?.catalog.filter((definition) =>
@@ -88,9 +93,15 @@ export function SettingsSurface({ settings, copy, locale, readOnly }: {
         <label className="sr-only" htmlFor="settings-search">{copy.settingsSearch}</label>
         <input id="settings-search" type="search" value={query} placeholder={copy.settingsSearch}
           onChange={(event) => setQuery(event.target.value)} />
-        <a className="command" href="#appearance" aria-current="location">{copy.appearance}</a>
+        <a className="command" href="#appearance" aria-current={atSecurity ? undefined : 'location'}
+          onClick={() => setCategory('appearance')}>{copy.appearance}</a>
+        {security && <>
+          <h2>{labels.application}</h2>
+          <a className="command" href="#security" aria-current={atSecurity ? 'location' : undefined}
+            onClick={() => setCategory('security')}>{labels.security}</a>
+        </>}
       </aside>
-      <section className="settings-category" aria-labelledby="appearance">
+      <section className="settings-category" aria-labelledby="appearance" hidden={atSecurity}>
         <div className="category-heading">
           <h2 id="appearance" tabIndex={-1}>{copy.appearance}</h2>
           <button type="button" disabled={readOnly || state?.reading || state?.readFailed ||
@@ -104,6 +115,9 @@ export function SettingsSurface({ settings, copy, locale, readOnly }: {
           <SettingRow key={definition.id} definition={definition} copy={copy} settings={settings} readOnly={readOnly} />)}
         {!!state?.catalog.length && definitions.length === 0 && <p role="status">{copy.settingsNoResults}</p>}
       </section>
+      {security && <div className="security-pane" hidden={!atSecurity}>
+        <SecuritySettings access={security} copy={copy} locale={locale} query={normalized} readOnly={readOnly} />
+      </div>}
     </div>
   );
 }

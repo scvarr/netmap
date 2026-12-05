@@ -8,11 +8,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth_models import (
-    ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS,
+    ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS, AUTH_POLICY_ADMIN, AUTH_POLICY_ROLE_ID,
     AdminPasswordReset, AppRole, AppRoleAssignment, LocalUser, PersonalGroup,
 )
-from app.auth_policy import ConfigurationError, LOGIN_PATTERN, POLICY, WebConfig, initial_password
-from app.auth_service import audit, has_app_access, now, password_hash, revoke_all
+from app.auth_policy import ConfigurationError, LOGIN_PATTERN, PolicyId, WebConfig, initial_password
+from app.auth_policy_store import effective_policy, lock_policy
+from app.auth_service import audit, has_app_access, has_permission, now, password_hash, revoke_all
 from app.database import make_auth_engine
 
 logger = logging.getLogger(__name__)
@@ -22,8 +23,8 @@ def bootstrap(db: Session) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(4912710002)"))
     admin = db.get(LocalUser, ADMIN_ID)
     if admin is not None:
-        if not admin.enabled or not has_app_access(db, ADMIN_ID):
-            raise ConfigurationError("Initial administrator is missing required application access.")
+        if not (admin.enabled and has_app_access(db, ADMIN_ID) and has_permission(db, ADMIN_ID, AUTH_POLICY_ADMIN)):
+            raise ConfigurationError("Initial administrator is missing required application permissions.")
         return
 
     login = os.environ.get("NETMAP_ADMIN_LOGIN", "")
@@ -31,11 +32,15 @@ def bootstrap(db: Session) -> None:
         raise ConfigurationError("Invalid NETMAP_ADMIN_LOGIN.")
     db.add(LocalUser(id=ADMIN_ID, login=login.lower(), password_hash=password_hash(initial_password(login)),
                      enabled=True, must_change_password=True))
-    db.add(AppRole(id=ADMIN_ROLE_ID, key="application-administrator", permission=APP_ACCESS))
+    db.add_all([
+        AppRole(id=ADMIN_ROLE_ID, key="application-administrator", permission=APP_ACCESS),
+        AppRole(id=AUTH_POLICY_ROLE_ID, key="authentication-policy-administrator", permission=AUTH_POLICY_ADMIN),
+    ])
     db.flush()
     db.add(PersonalGroup(id=ADMIN_GROUP_ID, member_id=ADMIN_ID))
     db.flush()
     db.add(AppRoleAssignment(group_id=ADMIN_GROUP_ID, role_id=ADMIN_ROLE_ID))
+    db.add(AppRoleAssignment(group_id=ADMIN_GROUP_ID, role_id=AUTH_POLICY_ROLE_ID))
     audit(db, "admin_bootstrapped", subject=ADMIN_ID)
 
 
@@ -49,9 +54,10 @@ def prepare_reset(db: Session) -> UUID:
     admin = db.get(LocalUser, ADMIN_ID)
     if admin is None:
         raise ConfigurationError("Initial administrator has not been bootstrapped.")
+    policy = effective_policy(lock_policy(db))
     secret = initial_password(admin.login)
     clear_expired_reset_credentials(db)
-    intent = AdminPasswordReset(expires_at=now() + POLICY.reset_confirmation, status="pending",
+    intent = AdminPasswordReset(expires_at=now() + policy.duration(PolicyId.RESET_CONFIRMATION), status="pending",
                                 staged_hash=password_hash(secret))
     db.add(intent)
     db.flush()

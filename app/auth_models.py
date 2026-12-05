@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, LargeBinary, String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -10,6 +11,18 @@ ADMIN_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582601")
 ADMIN_GROUP_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582602")
 ADMIN_ROLE_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582603")
 APP_ACCESS = "app.access"
+AUTH_POLICY_ADMIN = "app.auth_policy.manage"
+AUTH_POLICY_ROLE_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582604")
+
+
+class AuthPolicyState(Base):
+    __tablename__ = "auth_policy_state"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_auth_policy_singleton"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    revision: Mapped[UUID | None]
+    overrides: Mapped[dict[str, int]] = mapped_column(JSONB)
+
 
 
 class LocalUser(Base):
@@ -22,6 +35,8 @@ class LocalUser(Base):
     must_change_password: Mapped[bool] = mapped_column(Boolean)
     current_password_failures: Mapped[int] = mapped_column(Integer, server_default="0")
     current_password_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    current_password_window_limit: Mapped[int | None]
+    current_password_window_cooldown: Mapped[int | None]
     settings_revision: Mapped[UUID | None]
 
 
@@ -63,6 +78,8 @@ class LoginThrottle(Base):
     source: Mapped[str] = mapped_column(String(45), primary_key=True)
     failures: Mapped[int] = mapped_column(Integer)
     until: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    window_limit: Mapped[int]
+    window_cooldown: Mapped[int]
 
 
 class SecurityEvent(Base):
@@ -75,6 +92,7 @@ class SecurityEvent(Base):
     subject_id: Mapped[UUID | None]
     reason: Mapped[str | None] = mapped_column(String(48))
     operation_id: Mapped[UUID | None] = mapped_column(unique=True)
+    policy_change: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class AdminPasswordReset(Base):

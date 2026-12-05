@@ -1,3 +1,4 @@
+from datetime import timedelta
 from hashlib import sha256
 from ipaddress import ip_address
 from math import ceil
@@ -9,10 +10,13 @@ from pydantic import BaseModel, SecretStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth_models import LocalUser
-from app.auth_policy import LOGIN_PATTERN, POLICY, password_allowed
+from app.auth_models import AUTH_POLICY_ADMIN, LocalUser
+from app.auth_policy import (
+    AuthPolicy, LOGIN_PATTERN, PASSWORD_VERIFICATION_LIMIT, PolicyId, password_allowed,
+)
+from app.auth_policy_store import effective_policy, lock_policy
 from app.auth_service import (
-    DUMMY_HASH, SignedIn, apply_failure, audit, current_session, has_app_access, issue_session,
+    DUMMY_HASH, SignedIn, apply_failure, audit, current_session, has_app_access, has_permission, issue_session,
     lock_throttle, matches_password, now, password_hash, remove_expired_sessions, revoke_all,
 )
 
@@ -32,12 +36,13 @@ class PasswordChange(BaseModel):
 class SessionState(BaseModel):
     state: Literal["anonymous", "password_change_required", "authenticated"]
     login: str | None = None
-    password_min: int = POLICY.password_min
-    password_max: int = POLICY.password_max
+    password_min: int
+    password_max: int
 
 
 class ProtectedSessionState(SessionState):
     settings_context: str
+    can_manage_auth_policy: bool
 
 
 def settings_context(signed_in: SignedIn) -> str:
@@ -90,8 +95,10 @@ def token_of(request: Request) -> str | None:
     return request.cookies.get(request.app.state.web_config.cookie)
 
 
-def authorise(db: Session, request: Request, *, full: bool = False) -> SignedIn:
-    signed_in = current_session(db, token_of(request))
+def authorise(
+    db: Session, request: Request, *, full: bool = False, policy: AuthPolicy | None = None,
+) -> SignedIn:
+    signed_in = current_session(db, token_of(request), policy)
     if signed_in is None:
         raise Denied("no_session", 401)
     if full and signed_in.user.must_change_password:
@@ -101,16 +108,20 @@ def authorise(db: Session, request: Request, *, full: bool = False) -> SignedIn:
     return signed_in
 
 
-def session_state(user: LocalUser) -> SessionState:
+def session_state(user: LocalUser | None, policy: AuthPolicy) -> SessionState:
     return SessionState(
-        state="password_change_required" if user.must_change_password else "authenticated",
-        login=user.login,
+        state="anonymous" if user is None else (
+            "password_change_required" if user.must_change_password else "authenticated"
+        ),
+        login=user.login if user else None,
+        password_min=policy.value(PolicyId.PASSWORD_MIN),
+        password_max=policy.value(PolicyId.PASSWORD_MAX),
     )
 
 
-def set_cookie(request: Request, response: Response, token: str) -> None:
+def set_cookie(request: Request, response: Response, token: str, policy: AuthPolicy) -> None:
     config = request.app.state.web_config
-    response.set_cookie(config.cookie, token, max_age=int(POLICY.session_absolute.total_seconds()),
+    response.set_cookie(config.cookie, token, max_age=int(policy.duration(PolicyId.SESSION_ABSOLUTE).total_seconds()),
                         secure=config.secure, httponly=True, samesite="strict", path="/")
 
 
@@ -119,11 +130,11 @@ def session(request: Request, response: Response, source: Source) -> SessionStat
     with Session(request.app.state.auth_engine) as db, db.begin():
         signed_in = current_session(db, token_of(request))
         if signed_in is None:
-            return SessionState(state="anonymous")
+            return session_state(None, effective_policy(lock_policy(db)))
         if not has_app_access(db, signed_in.user.id):
             raise Denied("access_denied", 403, signed_in)
         signed_in.session.last_seen_at = now()
-        return session_state(signed_in.user)
+        return session_state(signed_in.user, signed_in.policy)
 
 
 @router.post("/login")
@@ -139,28 +150,29 @@ def login(request: Request, response: Response, source: Source, form: Annotated[
 
     password = form.password.get_secret_value()
     with Session(engine) as db, db.begin():
-        throttle = lock_throttle(db, source)
-        if throttle.failures >= POLICY.login_failure_limit:
+        policy = effective_policy(lock_policy(db))
+        throttle = lock_throttle(db, source, policy)
+        if throttle.failures >= throttle.window_limit:
             audit(db, "login_failed", reason="rate_limited")
             retry = max(1, ceil((throttle.until - now()).total_seconds()))
             return error_response("rate_limited", 429, **{"Retry-After": str(retry)})
 
         user = None
-        if LOGIN_PATTERN.fullmatch(form.login) and len(password) <= POLICY.password_max:
+        if LOGIN_PATTERN.fullmatch(form.login) and len(password) <= PASSWORD_VERIFICATION_LIMIT:
             user = db.scalar(select(LocalUser).where(LocalUser.login == form.login.lower()).with_for_update())
         encoded = user.password_hash if user and user.enabled else DUMMY_HASH
-        verified = matches_password(encoded, password if len(password) <= POLICY.password_max else "")
+        verified = matches_password(encoded, password if len(password) <= PASSWORD_VERIFICATION_LIMIT else "")
         if not (verified and user and user.enabled and has_app_access(db, user.id)):
             apply_failure(throttle)
             audit(db, "login_failed", reason="invalid_credentials")
             return error_response("invalid_credentials", 401)
 
         db.delete(throttle)
-        remove_expired_sessions(db, user.id)
-        token = issue_session(db, user.id)
-        result = session_state(user)
+        remove_expired_sessions(db, user.id, policy)
+        token = issue_session(db, user.id, policy)
+        result = session_state(user, policy)
         audit(db, "login_succeeded", actor=user.id, subject=user.id)
-    set_cookie(request, response, token)
+    set_cookie(request, response, token, policy)
     return result
 
 
@@ -171,9 +183,10 @@ def change_password(
     with Session(request.app.state.auth_engine) as db, db.begin():
         signed_in = authorise(db, request)
         user = signed_in.user
+        policy = signed_in.policy
         current = form.current_password.get_secret_value()
         new = form.new_password.get_secret_value()
-        if not password_allowed(new):
+        if not password_allowed(new, policy.value(PolicyId.PASSWORD_MIN), policy.value(PolicyId.PASSWORD_MAX)):
             return error_response("password_policy", 422)
 
         # authorise() already holds the account row lock for session and credential changes.
@@ -182,18 +195,21 @@ def change_password(
         if until is None or until <= at:
             user.current_password_failures = 0
             user.current_password_until = None
-        elif user.current_password_failures >= POLICY.current_password_failure_limit:
+            user.current_password_window_limit = policy.value(PolicyId.CURRENT_PASSWORD_FAILURE_LIMIT)
+            user.current_password_window_cooldown = policy.value(PolicyId.CURRENT_PASSWORD_COOLDOWN)
+        elif user.current_password_failures >= user.current_password_window_limit:
             code = "current_password_rate_limited"
             audit(db, "access_denied", actor=user.id, reason=code)
             retry = max(1, ceil((until - at).total_seconds()))
             return error_response(code, 429, **{"Retry-After": str(retry)})
 
-        if len(current) > POLICY.password_max or not matches_password(user.password_hash, current):
+        if len(current) > PASSWORD_VERIFICATION_LIMIT or not matches_password(user.password_hash, current):
             user.current_password_failures += 1
-            if user.current_password_failures == POLICY.current_password_failure_limit:
-                user.current_password_until = now() + POLICY.current_password_cooldown
+            cooldown = timedelta(seconds=user.current_password_window_cooldown)
+            if user.current_password_failures == user.current_password_window_limit:
+                user.current_password_until = now() + cooldown
             elif user.current_password_until is None:
-                user.current_password_until = at + POLICY.current_password_cooldown
+                user.current_password_until = at + cooldown
             # Commit the failed check and its audit without changing credentials or sessions.
             audit(db, "access_denied", actor=user.id, reason="current_password_invalid")
             return error_response("current_password_invalid", 403)
@@ -202,13 +218,15 @@ def change_password(
 
         user.current_password_failures = 0
         user.current_password_until = None
+        user.current_password_window_limit = None
+        user.current_password_window_cooldown = None
         user.password_hash = password_hash(new)
         user.must_change_password = False
         revoke_all(db, user.id)
-        token = issue_session(db, user.id)
-        result = session_state(user)
+        token = issue_session(db, user.id, policy)
+        result = session_state(user, policy)
         audit(db, "password_changed", actor=user.id, subject=user.id)
-    set_cookie(request, response, token)
+    set_cookie(request, response, token, policy)
     return result
 
 
@@ -231,5 +249,7 @@ def protected(request: Request, source: Source) -> ProtectedSessionState:
         signed_in = authorise(db, request, full=True)
         signed_in.session.last_seen_at = now()
         return ProtectedSessionState(
-            **session_state(signed_in.user).model_dump(), settings_context=settings_context(signed_in),
+            **session_state(signed_in.user, signed_in.policy).model_dump(),
+            settings_context=settings_context(signed_in),
+            can_manage_auth_policy=has_permission(db, signed_in.user.id, AUTH_POLICY_ADMIN),
         )

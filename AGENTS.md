@@ -32,6 +32,12 @@ Permanent NetMap rules:
   presentation constructs, not canonical topology entities.
 - Identity never depends on labels, numbering, coordinates, layout/order, or
   presentation. Immutable versions remain immutable.
+- Give each operational parameter one typed source with an owner, default,
+  allowed values and an activation point. Store system overrides in PostgreSQL,
+  user preferences with the user, and deployment settings in the environment.
+  Keep protocol invariants in named constants and visual sizes in shared CSS
+  tokens. Consumers use the declared value and client metadata comes from the
+  server catalog. Add settings only for current consumers.
 - Avoid speculative abstractions for later milestones; complete one bounded
   milestone at a time.
 - Codex implements code, never changes or pushes `main`; a FINAL branch diff

@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { AppShell, settingsPanelId, settingsTabId } from './app-shell';
 import { messages, type Copy, type Locale, type Theme } from './i18n';
 import { SettingsFeedback, SettingsSurface } from './settings-surface';
+import { pendingPolicyIntent } from './security-settings';
+import { securityMessages } from './security-i18n';
 import { useUserSettings } from './user-settings';
 import './style.css';
 
@@ -10,6 +12,7 @@ type View = 'checking' | 'anonymous' | 'password_change_required' | 'authenticat
 type Identity = { state: 'anonymous'; login: null } | {
   state: 'password_change_required' | 'authenticated'; login: string; password_min: number; password_max: number;
   settings_context?: string;
+  can_manage_auth_policy?: boolean;
 };
 type Failure = 'invalid_credentials' | 'rate_limited' | 'current_password_invalid' | 'current_password_rate_limited' | 'password_policy'
   | 'password_unchanged' | 'no_session' | 'access_denied' | 'invalid_request' | 'required' | 'mismatch';
@@ -88,6 +91,8 @@ function App() {
   const [route, setRoute] = useState<Route>('/login');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closingSettings = useRef(false);
+  const policyDraft = useRef(false);
+  const [policyNotice, setPolicyNotice] = useState<'discarded' | 'signInToCheck' | null>(null);
   const sessionContext = useRef<string | null>(null);
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -128,13 +133,22 @@ function App() {
 
   function applyIdentity(value: Identity, goToStart = false) {
     const path = window.location.pathname;
+    const recoverPolicy = value.state === 'authenticated' && value.can_manage_auth_policy &&
+      pendingPolicyIntent(value.login) && value.settings_context !== sessionContext.current;
     const destination = value.state === 'anonymous' ? '/login'
       : value.state === 'password_change_required' ? '/password'
+        : recoverPolicy ? '/settings'
         : !goToStart && (path === '/password' || path === '/settings') ? path : '/start';
     if (window.location.pathname !== destination) history.replaceState(null, '', destination);
     lastPath.current = destination;
     const context = value.state === 'authenticated' ? value.settings_context ?? null : null;
     const keepSettingsOpen = context !== null && context === sessionContext.current && !closingSettings.current;
+    if (context !== sessionContext.current || value.state !== 'authenticated' || !value.can_manage_auth_policy) {
+      endPolicyDraft();
+    }
+    if (value.state === 'authenticated') {
+      setPolicyNotice((notice) => notice === 'signInToCheck' ? null : notice);
+    }
     sessionContext.current = context;
     closingSettings.current = false;
     setSettingsOpen((open) => destination === '/settings' || (keepSettingsOpen && open));
@@ -144,7 +158,21 @@ function App() {
     settings.activate(context);
   }
 
+  function endPolicyDraft() {
+    if (policyDraft.current) {
+      policyDraft.current = false;
+      setPolicyNotice('discarded');
+    }
+  }
+
+  function allowDiscardPolicyDraft() {
+    if (!policyDraft.current) return true;
+    if (!window.confirm(securityMessages[locale].discard)) return false;
+    return true;
+  }
+
   function clearProtectedContext() {
+    endPolicyDraft();
     sessionContext.current = null;
     closingSettings.current = false;
     setSettingsOpen(false);
@@ -229,12 +257,19 @@ function App() {
     function hideBeforeCaching(event: PageTransitionEvent) {
       if (event.persisted) document.body.hidden = true;
     }
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (!policyDraft.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    }
     void checkSession();
+    window.addEventListener('beforeunload', beforeUnload);
     window.addEventListener('popstate', revalidate);
     window.addEventListener('pageshow', restore);
     window.addEventListener('pagehide', hideBeforeCaching);
     return () => {
       channel?.close();
+      window.removeEventListener('beforeunload', beforeUnload);
       window.removeEventListener('popstate', revalidate);
       window.removeEventListener('pageshow', restore);
       window.removeEventListener('pagehide', hideBeforeCaching);
@@ -251,7 +286,8 @@ function App() {
   }
 
   function closeSettings() {
-    if (busy.current) return;
+    if (busy.current || !allowDiscardPolicyDraft()) return;
+    policyDraft.current = false;
     if (route === '/settings') {
       closingSettings.current = true;
       navigate('/start');
@@ -262,7 +298,7 @@ function App() {
   }
 
   async function mutate(action: Action, payload?: Record<string, string>) {
-    if (busy.current) return;
+    if (busy.current || (action === 'logout' && !allowDiscardPolicyDraft())) return;
     busy.current = true;
     if (action !== 'login') settings.activate(null);
     setPending(action);
@@ -282,6 +318,7 @@ function App() {
         recordPasswordOutcome(null);
       }
       if (result === null) {
+        policyDraft.current = false;
         applyIdentity({ state: 'anonymous', login: null });
       } else if (result.state === 'authenticated') {
         const protectedIdentity = await request('protected', 'GET');
@@ -341,8 +378,6 @@ function App() {
       const new_password = value('replacement');
       const confirmation = value('confirmation');
       if (!current_password || !new_password || !confirmation) return setFailure('required');
-      const length = Array.from(new_password).length;
-      if (length < identity.password_min || length > identity.password_max) return setFailure('password_policy');
       if (new_password !== confirmation) return setFailure('mismatch');
       void mutate('password', { current_password, new_password });
     }
@@ -404,6 +439,12 @@ function App() {
               {(restricted || view === 'authenticated') && <p>{copy.signOutToTryNewPassword}</p>}
             </div>
           )}
+          {policyNotice && view !== 'checking' && (
+            <div className="notice policy-notice" role="status">
+              <p>{securityMessages[locale][policyNotice]}</p>
+              <button type="button" onClick={() => setPolicyNotice(null)}>{securityMessages[locale].dismiss}</button>
+            </div>
+          )}
           {(view === 'anonymous' || passwordForm) && (
             <form key={route} onSubmit={submit} noValidate aria-busy={pending !== null}>
               {restricted && <p className="description">{copy.changeReason}</p>}
@@ -442,7 +483,17 @@ function App() {
           )}
           {authenticated && settingsOpen && (
             <div id={settingsPanelId} role="tabpanel" aria-labelledby={settingsTabId} hidden={!atSettings}>
-              <SettingsSurface settings={settings} copy={copy} locale={locale} readOnly={authBusy} />
+              <SettingsSurface settings={settings} copy={copy} locale={locale} readOnly={authBusy}
+                security={identity.can_manage_auth_policy && identity.settings_context ? {
+                  login: identity.login,
+                  context: identity.settings_context,
+                  onDirty: (dirty) => { policyDraft.current = dirty; },
+                  onSessionChanged: (revoked) => {
+                    if (revoked) authChannel.current?.postMessage('changed');
+                    if (pendingPolicyIntent(identity.login) && !policyDraft.current) setPolicyNotice('signInToCheck');
+                    invalidateSession();
+                  },
+                } : undefined} />
             </div>
           )}
           {start && failure && <p className="notice error" role="alert">{copy[failure]}</p>}

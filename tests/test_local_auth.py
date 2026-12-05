@@ -4,15 +4,17 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from hashlib import sha256
+from threading import Event
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-from app.auth_models import ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID
-from app.auth_policy import ConfigurationError, POLICY, WebConfig
+from app import auth_routes
+from app.auth_models import ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID
+from app.auth_policy import CATALOG, ConfigurationError, PolicyId, WebConfig
 from app.database import make_auth_engine
 from app.main import app
 
@@ -51,7 +53,7 @@ def event_count(engine, kind):
 
 @contextmanager
 def failing_audit(engine, kind):
-    assert kind in {"admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout"}
+    assert kind in {"admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout", "auth_policy_change"}
     execute(engine, f"""
         CREATE FUNCTION integration_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
@@ -95,8 +97,8 @@ def deployed():
         assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0003"
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
-        assert all(report.returncode == 0 for report in reports)
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0004"
+        assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0005"
         with engine.connect() as conn:
             row = conn.execute(text("""
                 SELECT password_hash, must_change_password, current_password_failures, current_password_until
@@ -133,7 +135,10 @@ def deployed():
         assert event_count(engine, "admin_bootstrapped") == 1
         assert scalar(engine, "SELECT id FROM local_users") == ADMIN_ID
         assert scalar(engine, "SELECT id FROM personal_groups") == ADMIN_GROUP_ID
-        assert scalar(engine, "SELECT id FROM app_roles") == ADMIN_ROLE_ID
+        with engine.connect() as conn:
+            assert set(conn.execute(text("SELECT role_id FROM app_role_assignments")).scalars()) == {
+                ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID,
+            }
         old_hash = scalar(engine, "SELECT password_hash FROM local_users")
         assert old_hash.startswith("$argon2id$")
         assert admin("bootstrap", changes={"NETMAP_ADMIN_LOGIN": "new-login", "NETMAP_ADMIN_PASSWORD": ""}) == "ready"
@@ -222,7 +227,7 @@ def test_throttle_independent_failure_audit_and_no_secret_echo(engine):
     before = event_count(engine, "login_failed")
     secret = "private-" + uuid4().hex
     with browser() as client, browser("127.0.0.2") as independent:
-        for index in range(POLICY.login_failure_limit):
+        for index in range(CATALOG[PolicyId.LOGIN_FAILURE_LIMIT].default):
             username = os.environ["NETMAP_ADMIN_LOGIN"] if index % 2 else "nonexistent"
             failed = login(client, secret, username)
             assert failed.status_code == 401 and failed.json() == {"code": "invalid_credentials"}
@@ -502,3 +507,293 @@ def test_web_configuration_fails_closed(monkeypatch):
     monkeypatch.setenv("NETMAP_PUBLIC_ORIGIN", "https://netmap.example")
     monkeypatch.setenv("NETMAP_LOCAL_HTTP", "0")
     assert WebConfig.from_env().cookie == "__Host-netmap_session"
+
+
+POLICY_ENDPOINT = "/auth/security-policy"
+POLICY_PASSWORD = "security-policy-test-password"
+
+
+def bind_policy(client):
+    identity = client.get("/auth/protected").json()
+    client.headers["X-NetMap-Settings-Context"] = identity["settings_context"]
+    return identity["can_manage_auth_policy"]
+
+
+def policy_change(revision, changes, **confirmation):
+    return {
+        "operation_id": str(uuid4()), "revision": revision, "changes": changes,
+        "confirmed": True, "confirm_session_revocation": False,
+    } | confirmation
+
+
+@pytest.fixture
+def policy_engine(engine):
+    yield engine
+    execute(engine, "UPDATE auth_policy_state SET revision = NULL, overrides = '{}'")
+
+
+def test_policy_permissions_and_intent_access(policy_engine):
+    user, group = uuid4(), uuid4()
+    execute(policy_engine, """
+        INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
+        SELECT :id, 'policy-delegate', password_hash, true, false FROM local_users WHERE id = :admin
+    """, id=user, admin=ADMIN_ID)
+    execute(policy_engine, "INSERT INTO personal_groups VALUES (:group, :user)", group=group, user=user)
+    execute(policy_engine, "INSERT INTO app_role_assignments VALUES (:group, :role)", group=group, role=ADMIN_ROLE_ID)
+    try:
+        with browser() as owner, browser("127.0.0.2") as delegate:
+            intent = policy_change(None, {"reset_confirmation": 20})
+            receipt = f"{POLICY_ENDPOINT}/operations/{intent['operation_id']}"
+            assert owner.get(POLICY_ENDPOINT).status_code == 401
+            assert login(owner).json()["state"] == "password_change_required"
+            assert owner.get(POLICY_ENDPOINT).json()["code"] == "password_change_required"
+            assert owner.post(POLICY_ENDPOINT, json=intent).status_code == 403
+            assert owner.get(receipt).status_code == 403
+            assert change(owner, POLICY_PASSWORD).status_code == 200
+            assert bind_policy(owner)
+            assert owner.post(POLICY_ENDPOINT, json=intent).json()["status"] == "applied"
+
+            assert login(delegate, username="policy-delegate").status_code == 200
+            assert not bind_policy(delegate)
+            assert delegate.get(POLICY_ENDPOINT).json()["code"] == "policy_access_denied"
+            assert delegate.post(POLICY_ENDPOINT, json=intent).status_code == 403
+            assert delegate.get(receipt).status_code == 403
+            execute(policy_engine, "INSERT INTO app_role_assignments VALUES (:group, :role)",
+                    group=group, role=AUTH_POLICY_ROLE_ID)
+            assert delegate.get(POLICY_ENDPOINT).status_code == 200
+            assert delegate.get(receipt).json()["status"] == "unknown"
+            execute(policy_engine, "DELETE FROM app_role_assignments WHERE group_id = :group AND role_id = :role",
+                    group=group, role=AUTH_POLICY_ROLE_ID)
+            assert delegate.get(POLICY_ENDPOINT).json()["code"] == "policy_access_denied"
+            assert delegate.get("/auth/protected").status_code == 200
+            assert owner.get(receipt).json()["status"] == "applied"
+    finally:
+        execute(policy_engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group)
+        execute(policy_engine, "DELETE FROM personal_groups WHERE id = :group", group=group)
+        execute(policy_engine, "DELETE FROM local_users WHERE id = :user", user=user)
+
+
+def test_policy_validation_concurrent_writes_and_audit_rollback(policy_engine):
+    with browser() as first, browser() as second:
+        assert login(first).status_code == 200
+        assert change(first, POLICY_PASSWORD).status_code == 200
+        assert login(second, POLICY_PASSWORD).status_code == 200
+        assert bind_policy(first) and bind_policy(second)
+        original = first.get(POLICY_ENDPOINT).json()
+        assert {k: v["default"] for k, v in original["catalog"].items()} == {
+            "password_min": 12, "password_max": 128, "session_absolute": 24, "session_idle": 60,
+            "login_failure_limit": 5, "login_cooldown": 60, "current_password_failure_limit": 5,
+            "current_password_cooldown": 60, "reset_confirmation": 10,
+        }
+        assert all(row["source"] == "default" for row in original["effective"].values())
+        for values in [
+            {"password_min": 11, "reset_confirmation": 30},
+            {"password_min": 40, "password_max": 39},
+            {"session_absolute": 1, "session_idle": 61},
+            {"login_failure_limit": 0}, {"login_cooldown": 86401}, {"reset_confirmation": 61},
+        ]:
+            invalid = policy_change(original["revision"], values, confirm_session_revocation=True)
+            assert first.post(POLICY_ENDPOINT, json=invalid).json()["status"] == "invalid_policy"
+        assert first.post(POLICY_ENDPOINT, json=policy_change(None, {"password_min": True})).status_code == 422
+        assert first.post(POLICY_ENDPOINT, json=policy_change(None, {"session_idle": 10})).json() == {
+            "status": "confirmation_required", "sessions_revoked": False,
+        }
+        assert first.get(POLICY_ENDPOINT).json() == original
+
+        intents = [policy_change(None, {"reset_confirmation": value}) for value in (20, 30)]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda pair: pair[0].post(POLICY_ENDPOINT, json=pair[1]).json(),
+                                     zip((first, second), intents)))
+        assert sorted(result["status"] for result in outcomes) == ["applied", "revision_conflict"]
+        winner = outcomes.index({"status": "applied", "sessions_revoked": False})
+        applied = intents[winner]
+        audit_payload = scalar(policy_engine, "SELECT policy_change FROM security_audit WHERE operation_id = :id",
+                               id=applied["operation_id"])
+        assert audit_payload["before"]["effective"] == original["effective"]
+        assert audit_payload["after"]["effective"]["reset_confirmation"] == {
+            "value": applied["changes"]["reset_confirmation"], "source": "override",
+        }
+        assert audit_payload["scope"] == "application.security"
+        assert first.post(POLICY_ENDPOINT, json=applied).json() == outcomes[winner]
+        assert first.post(POLICY_ENDPOINT, json=applied | {"changes": {"reset_confirmation": 60}}).json()[
+            "status"
+        ] == "intent_conflict"
+
+        snapshot = first.get(POLICY_ENDPOINT).json()
+        intent = policy_change(snapshot["revision"], {"session_absolute": 2, "reset_confirmation": None},
+                               confirm_session_revocation=True)
+        with failing_audit(policy_engine, "auth_policy_change"):
+            assert first.post(POLICY_ENDPOINT, json=intent).status_code == 503
+        assert first.get(f"{POLICY_ENDPOINT}/operations/{intent['operation_id']}").json()["status"] == "unknown"
+        assert first.get(POLICY_ENDPOINT).json() == snapshot
+        assert second.get("/auth/protected").status_code == 200
+        reset = policy_change(snapshot["revision"], {"reset_confirmation": None})
+        assert first.post(POLICY_ENDPOINT, json=reset).json()["status"] == "applied"
+        assert first.get(POLICY_ENDPOINT).json()["effective"]["reset_confirmation"] == original["effective"][
+            "reset_confirmation"
+        ]
+
+
+@pytest.fixture
+def policy_login_peer(policy_engine):
+    user, group = uuid4(), uuid4()
+    execute(policy_engine, """
+        INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
+        SELECT :id, 'policy-login-peer', password_hash, true, false FROM local_users WHERE id = :admin
+    """, id=user, admin=ADMIN_ID)
+    execute(policy_engine, "INSERT INTO personal_groups VALUES (:group, :user)", group=group, user=user)
+    execute(policy_engine, "INSERT INTO app_role_assignments VALUES (:group, :role)", group=group, role=ADMIN_ROLE_ID)
+    try:
+        yield "policy-login-peer"
+    finally:
+        execute(policy_engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group)
+        execute(policy_engine, "DELETE FROM personal_groups WHERE id = :group", group=group)
+        execute(policy_engine, "DELETE FROM local_users WHERE id = :user", user=user)
+
+
+def test_policy_serializes_issuance_and_revocation(policy_engine, policy_login_peer, monkeypatch):
+    issuing, release, saving = Event(), Event(), Event()
+    issue_session = auth_routes.issue_session
+
+    def pause_issuance(db, user_id, policy):
+        issuing.set()
+        assert release.wait(5)
+        return issue_session(db, user_id, policy)
+
+    with browser() as owner, browser("127.0.0.2") as concurrent, browser("127.0.0.3") as fresh:
+        assert login(owner).status_code == 200
+        assert change(owner, POLICY_PASSWORD).status_code == 200
+        assert bind_policy(owner)
+        monkeypatch.setattr(auth_routes, "issue_session", pause_issuance)
+        intent = policy_change(None, {"session_absolute": 2, "session_idle": 25}, confirm_session_revocation=True)
+
+        def save():
+            saving.set()
+            return owner.post(POLICY_ENDPOINT, json=intent)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            issuing_result = pool.submit(login, concurrent, None, policy_login_peer)
+            try:
+                assert issuing.wait(5)
+                saved = pool.submit(save)
+                assert saving.wait(5)
+                assert not saved.done()
+            finally:
+                release.set()
+            assert issuing_result.result().status_code == 200
+            assert saved.result().json() == {"status": "applied", "sessions_revoked": True}
+        assert owner.get("/auth/protected").status_code == 401
+        assert concurrent.get("/auth/protected").status_code == 401
+        assert login(fresh, POLICY_PASSWORD).headers["set-cookie"].find("Max-Age=7200") >= 0
+        assert bind_policy(fresh)
+        receipt = f"{POLICY_ENDPOINT}/operations/{intent['operation_id']}"
+        assert fresh.get(receipt).json()["status"] == "applied"
+        assert fresh.post(POLICY_ENDPOINT, json=intent).json()["status"] == "applied"
+        assert fresh.get("/auth/protected").status_code == 200
+        execute(policy_engine, "UPDATE local_sessions SET last_seen_at = now() - interval '26 minutes'")
+        assert fresh.get("/auth/session").json()["state"] == "anonymous"
+
+
+def test_policy_credential_and_limit_cutovers(policy_engine):
+    with browser() as owner, browser("127.0.0.2") as attempts:
+        assert login(owner).status_code == 200
+        assert change(owner, POLICY_PASSWORD).status_code == 200
+        assert bind_policy(owner)
+        previous_reset = admin("prepare-reset")
+        expires = "SELECT expires_at FROM admin_password_resets WHERE id = :id"
+        previous_expiry = scalar(policy_engine, expires, id=previous_reset)
+        new_password = "new-exact-length-password"
+        assert len(new_password) < len(POLICY_PASSWORD)
+        assert login(attempts, "invalid").status_code == 401
+        assert change(owner, new_password, "invalid").status_code == 403
+        started = policy_change(None, {
+            "password_min": len(new_password), "password_max": len(new_password),
+            "login_failure_limit": 1, "login_cooldown": 15,
+            "current_password_failure_limit": 1, "current_password_cooldown": 15,
+            "reset_confirmation": 1,
+        })
+        assert owner.post(POLICY_ENDPOINT, json=started).json()["status"] == "applied"
+        assert scalar(policy_engine, expires, id=previous_reset) == previous_expiry
+        new_reset = admin("prepare-reset")
+        assert (previous_expiry - scalar(policy_engine, expires, id=new_reset)).total_seconds() > 480
+        assert login(attempts, "invalid").status_code == 401
+        assert change(owner, new_password, "invalid").status_code == 403
+
+        # The old rules still determine when these two windows become lockouts.
+        for _ in range(3):
+            assert login(attempts, "invalid").status_code == 401
+            assert change(owner, new_password, "invalid").status_code == 403
+        login_until = "SELECT until FROM login_throttle WHERE source = '127.0.0.2'"
+        current_until = "SELECT current_password_until FROM local_users WHERE id = :id"
+        login_locked = scalar(policy_engine, login_until)
+        current_locked = scalar(policy_engine, current_until, id=ADMIN_ID)
+        assert int(login(attempts, "invalid").headers["Retry-After"]) > 15
+        assert int(change(owner, new_password, "invalid").headers["Retry-After"]) > 15
+        assert scalar(policy_engine, login_until) == login_locked
+        assert scalar(policy_engine, current_until, id=ADMIN_ID) == current_locked
+
+        execute(policy_engine, "UPDATE login_throttle SET until = now()")
+        execute(policy_engine, "UPDATE local_users SET current_password_until = now() WHERE id = :id", id=ADMIN_ID)
+        assert login(attempts, "invalid").status_code == 401
+        assert change(owner, new_password, "invalid").status_code == 403
+        assert 1 <= int(login(attempts, "invalid").headers["Retry-After"]) <= 15
+        assert 1 <= int(change(owner, new_password, "invalid").headers["Retry-After"]) <= 15
+        execute(policy_engine, "UPDATE local_users SET current_password_until = now() WHERE id = :id", id=ADMIN_ID)
+
+        with browser("127.0.0.3") as fresh:
+            result = login(fresh, POLICY_PASSWORD)
+            assert result.status_code == 200
+            assert result.json()["password_max"] == len(new_password)
+            assert change(fresh, "too short", POLICY_PASSWORD).json()["code"] == "password_policy"
+            assert change(fresh, new_password, POLICY_PASSWORD).status_code == 200
+        assert admin("reset-admin-password", new_reset) == "applied"
+        with browser("127.0.0.4") as recovered:
+            assert login(recovered).json()["state"] == "password_change_required"
+            assert change(recovered, "too short").json()["code"] == "password_policy"
+            assert change(recovered, new_password).status_code == 200
+
+
+
+def test_policy_migrates_existing_initial_administrator(deployed):
+    database = "netmap_auth_upgrade_test"
+    with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("CREATE DATABASE netmap_auth_upgrade_test"))
+    historic = create_engine(deployed.url.set(database=database), hide_parameters=True)
+    env = {"POSTGRES_DB": database}
+    try:
+        assert command("alembic", "upgrade", "g2_0004", changes=env).returncode == 0
+        execute(historic, """
+            INSERT INTO local_users
+                (id, login, password_hash, enabled, must_change_password,
+                 current_password_failures, current_password_until)
+            VALUES (:admin, 'existing-admin', 'existing-hash', true, true, 3, '2030-01-01')
+        """, admin=ADMIN_ID)
+        execute(historic, "INSERT INTO personal_groups VALUES (:group, :admin)", group=ADMIN_GROUP_ID, admin=ADMIN_ID)
+        execute(historic, "INSERT INTO app_roles VALUES (:role, 'application-administrator', 'app.access')",
+                role=ADMIN_ROLE_ID)
+        execute(historic, "INSERT INTO app_role_assignments VALUES (:group, :role)",
+                group=ADMIN_GROUP_ID, role=ADMIN_ROLE_ID)
+        execute(historic, "INSERT INTO login_throttle VALUES ('127.0.0.1', 4, '2030-01-01')")
+        execute(historic, """
+            INSERT INTO local_sessions VALUES (decode(repeat('aa', 32), 'hex'), :admin, '2030-01-01', now())
+        """, admin=ADMIN_ID)
+        result = command("alembic", "upgrade", "head", changes=env)
+        assert result.returncode == 0, result.stderr
+        assert admin("bootstrap", changes=env) == "ready"
+        assert scalar(historic, "SELECT password_hash FROM local_users") == "existing-hash"
+        assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
+        assert scalar(historic, "SELECT role_id FROM app_role_assignments WHERE role_id = :id",
+                      id=AUTH_POLICY_ROLE_ID) == AUTH_POLICY_ROLE_ID
+        assert scalar(historic, "SELECT overrides FROM auth_policy_state") == {}
+        with historic.connect() as conn:
+            assert tuple(conn.execute(text("""
+                SELECT failures, window_limit, window_cooldown FROM login_throttle
+            """)).one()) == (4, 5, 60)
+            assert tuple(conn.execute(text("""
+                SELECT current_password_failures, current_password_window_limit, current_password_window_cooldown
+                FROM local_users
+            """)).one()) == (3, 5, 60)
+    finally:
+        historic.dispose()
+        with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.execute(text("DROP DATABASE netmap_auth_upgrade_test"))

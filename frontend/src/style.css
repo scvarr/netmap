@@ -361,3 +361,10 @@ footer { padding: 12px 16px; text-align: center; color: var(--muted); font-size:
 @media (max-width: 400px) {
   .preferences { width: 100%; flex-wrap: wrap; }
 }
+
+.settings-sidebar .command:not([aria-current]):not(:hover) { background: transparent; }
+.security-group { margin-block-start: var(--space); }
+.security-group h3 { margin: 0; font-size: inherit; }
+.security-actions { display: flex; flex-wrap: wrap; gap: var(--gap); margin-block-start: var(--space); }
+.policy-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+.settings-page > .policy-notice { margin: var(--space); }
