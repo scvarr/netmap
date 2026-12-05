@@ -91,6 +91,7 @@ button, input, select { font: inherit; }
 }
 
 .brand { font-size: 17px; font-weight: 650; }
+.app-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .brand svg { width: 26px; height: 26px; fill: var(--surface); color: var(--focus); }
 .preferences { gap: 16px; }
 .preferences label { position: relative; color: var(--muted); font-size: 13px; }
@@ -109,7 +110,22 @@ button, input, select { font: inherit; }
 select { appearance: none; padding: 0 22px 0 6px; min-height: 32px; }
 select option { color: var(--text); background: var(--surface); }
 
-main { display: grid; place-items: center; padding: 24px 16px; }
+.access-area { display: grid; place-items: center; padding: 24px 16px; }
+.workspace-area { min-width: 0; min-height: 0; }
+.workspace-area > .panel { margin: 24px auto; width: min(calc(100% - 32px), 400px); }
+.start-center { padding: clamp(16px, 3vw, 40px); }
+.start-task {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 400px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.start-task h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.start-center > .notice { width: fit-content; max-width: 400px; }
 .panel {
   width: min(100%, 400px);
   background: var(--surface);
@@ -141,7 +157,7 @@ input { width: 100%; padding: 0 9px; }
 button { cursor: pointer; padding: 0 12px; font-weight: 600; }
 button:hover:not(:disabled) { background: var(--over); }
 button:disabled, input:disabled { cursor: default; opacity: .72; }
-button:focus-visible, input:focus-visible, select:focus-visible {
+button:focus-visible, input:focus-visible, select:focus-visible, .start-link:focus-visible {
   border-color: transparent;
   outline: 2px solid var(--focus);
   outline-offset: 0;
@@ -170,8 +186,55 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .password-outcome p + p { margin-top: 4px; }
 .error { border-color: var(--error-border); color: var(--error); background: var(--error-bg); }
 .success { border-color: var(--success-border); color: var(--success); background: var(--success-bg); }
-.subject { overflow-wrap: anywhere; }
+.start-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+}
+.start-link:hover, .start-link[aria-current="page"] { background: var(--over); }
+.user-menu { position: relative; min-width: 0; }
+.user-trigger { display: flex; align-items: center; gap: 8px; max-width: min(185px, 75vw); }
+.user-trigger span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.user-trigger::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.user-actions {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  width: min(224px, calc(100vw - 32px));
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+}
+.user-actions[hidden] { display: none; }
+.account-summary { display: grid; gap: 3px; padding: 4px 8px 8px; overflow-wrap: anywhere; }
+.account-summary span { color: var(--muted); font-size: 12px; }
+.user-actions button { text-align: start; border-color: transparent; padding: 0 8px; }
 footer { padding: 12px 16px; text-align: center; color: var(--muted); font-size: 12px; }
+.application footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 7px clamp(16px, 3vw, 40px);
+}
 
 .sr-only {
   position: absolute;
@@ -191,4 +254,5 @@ footer { padding: 12px 16px; text-align: center; color: var(--muted); font-size:
 
 @media (max-width: 400px) {
   .preferences { width: 100%; flex-wrap: wrap; }
+  .user-menu { margin-inline-start: auto; }
 }

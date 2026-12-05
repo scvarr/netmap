@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { version } from '../package.json';
+import { AppShell } from './app-shell';
 import { messages, type Copy, type Locale, type Theme } from './i18n';
 import './style.css';
 
@@ -11,6 +11,7 @@ type Identity = { state: 'anonymous'; login: null } | {
 type Failure = 'invalid_credentials' | 'rate_limited' | 'current_password_invalid' | 'current_password_rate_limited' | 'password_policy'
   | 'password_unchanged' | 'no_session' | 'access_denied' | 'invalid_request' | 'required' | 'mismatch';
 type Action = 'login' | 'password' | 'logout';
+type Route = '/login' | '/password' | '/start';
 type PasswordOutcome = 'confirmed' | 'unknown' | null;
 const passwordOutcomeKey = 'netmap.passwordChangeUnconfirmed';
 const failures: readonly string[] = [
@@ -81,11 +82,13 @@ function App() {
     return saved === 'light' || saved === 'dark' ? saved : 'system';
   });
   const [view, setView] = useState<View>('checking');
+  const [route, setRoute] = useState<Route>('/login');
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
   const [passwordOutcome, setPasswordOutcome] = useState<PasswordOutcome>(initialPasswordOutcome);
   const busy = useRef(false);
+  const historyChanged = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const copy = messages[locale];
 
@@ -101,9 +104,14 @@ function App() {
 
   useEffect(() => {
     if (view !== 'checking') heading.current?.focus();
-  }, [view]);
+  }, [view, route]);
 
-  function applyIdentity(value: Identity) {
+  function applyIdentity(value: Identity, goToStart = false) {
+    const destination = value.state === 'anonymous' ? '/login'
+      : value.state === 'password_change_required' ? '/password'
+        : !goToStart && window.location.pathname === '/password' ? '/password' : '/start';
+    if (window.location.pathname !== destination) history.replaceState(null, '', destination);
+    setRoute(destination);
     setIdentity(value);
     setView(value.state);
   }
@@ -135,10 +143,41 @@ function App() {
         setIdentity(null);
         setView('unavailable');
       }
-    } finally { busy.current = false; }
+    } finally {
+      busy.current = false;
+      historyChanged.current = false;
+    }
   }
 
-  useEffect(() => { void checkSession(); }, []);
+  useEffect(() => {
+    function revalidate() {
+      if (busy.current) historyChanged.current = true;
+      else void checkSession();
+    }
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload();
+    }
+    function hideBeforeCaching(event: PageTransitionEvent) {
+      if (event.persisted) document.body.hidden = true;
+    }
+    void checkSession();
+    window.addEventListener('popstate', revalidate);
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('pagehide', hideBeforeCaching);
+    return () => {
+      window.removeEventListener('popstate', revalidate);
+      window.removeEventListener('pageshow', restore);
+      window.removeEventListener('pagehide', hideBeforeCaching);
+    };
+  }, []);
+
+  function navigate(destination: Route, replace = false) {
+    if (busy.current || window.location.pathname === destination) return;
+    if (destination === '/password' && passwordOutcome === 'confirmed') recordPasswordOutcome(null);
+    if (replace) history.replaceState(null, '', destination);
+    else history.pushState(null, '', destination);
+    void checkSession();
+  }
 
   async function mutate(action: Action, payload?: Record<string, string>) {
     if (busy.current) return;
@@ -154,6 +193,7 @@ function App() {
         if (result?.state !== 'authenticated') throw new Error();
         passwordConfirmed = true;
         recordPasswordOutcome('confirmed');
+        history.replaceState(null, '', '/start');
       } else if (action === 'login' || passwordOutcome === 'confirmed') {
         recordPasswordOutcome(null);
       }
@@ -162,7 +202,7 @@ function App() {
       } else if (result.state === 'authenticated') {
         const protectedIdentity = await request('protected', 'GET');
         if (!protectedIdentity) throw new Error();
-        applyIdentity(protectedIdentity);
+        applyIdentity(protectedIdentity, true);
       } else {
         applyIdentity(result);
       }
@@ -187,7 +227,10 @@ function App() {
       busy.current = false;
       setPending(null);
     }
-    if (readSession) await checkSession();
+    if (readSession || historyChanged.current) {
+      historyChanged.current = false;
+      await checkSession();
+    }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -200,7 +243,7 @@ function App() {
       const password = value('password');
       if (!login || !password) return setFailure('required');
       void mutate('login', { login, password });
-    } else if (identity?.state === 'password_change_required') {
+    } else if (identity && identity.state !== 'anonymous' && route === '/password') {
       const current_password = value('current');
       const new_password = value('replacement');
       const confirmation = value('confirmation');
@@ -212,39 +255,24 @@ function App() {
     }
   }
 
-  const restricted = view === 'password_change_required' && identity?.state === 'password_change_required';
+  const authenticated = view === 'authenticated' && identity?.state === 'authenticated';
+  const restricted = view === 'password_change_required';
+  const passwordForm = route === '/password' && identity?.state !== 'anonymous' && identity !== null
+    ? (restricted || authenticated ? identity : null) : null;
+  const start = authenticated && route === '/start';
   const titles = {
     checking: copy.checking, anonymous: copy.signIn, password_change_required: copy.change,
-    authenticated: copy.protected, unavailable: copy.unavailable,
+    authenticated: start ? copy.start : copy.change, unavailable: copy.unavailable,
   };
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div className="brand">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-            <path d="M6 17 12 6l6 11M6 17h12" />
-            <circle cx="12" cy="6" r="2.4" /><circle cx="6" cy="17" r="2.4" /><circle cx="18" cy="17" r="2.4" />
-          </svg>
-          <span>NetMap</span>
-        </div>
-        <div className="preferences">
-          <label>{copy.language}
-            <select value={locale} onChange={(event) => setLocale(event.target.value === 'en' ? 'en' : 'ru')}>
-              <option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option>
-            </select>
-          </label>
-          <label>{copy.theme}
-            <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
-              <option value="system">{copy.system}</option><option value="light">{copy.light}</option>
-              <option value="dark">{copy.dark}</option>
-            </select>
-          </label>
-        </div>
-      </header>
-
-      <main>
-        <section className="panel" aria-labelledby="page-title">
+    <AppShell copy={copy} locale={locale} theme={theme} setLocale={setLocale} setTheme={setTheme}
+      account={authenticated ? {
+        login: identity.login, busy: pending !== null, atStart: start,
+        start: () => navigate('/start'), change: () => navigate('/password'), logout: () => void mutate('logout'),
+      } : undefined}>
+      <main className={authenticated ? 'workspace-area' : 'access-area'}>
+        <section className={start ? 'start-center' : 'panel'} aria-labelledby="page-title">
           <h1 id="page-title" tabIndex={-1} ref={heading}>{titles[view]}</h1>
           {view === 'checking' && <span className="sr-only" role="status">{copy.checking}</span>}
           {view !== 'checking' && passwordOutcome === 'confirmed' && (
@@ -257,8 +285,8 @@ function App() {
               {(restricted || view === 'authenticated') && <p>{copy.signOutToTryNewPassword}</p>}
             </div>
           )}
-          {(view === 'anonymous' || restricted) && (
-            <form key={view} onSubmit={submit} noValidate aria-busy={pending !== null}>
+          {(view === 'anonymous' || passwordForm) && (
+            <form key={route} onSubmit={submit} noValidate aria-busy={pending !== null}>
               {restricted && <p className="description">{copy.changeReason}</p>}
               {failure && <p className="notice error" role="alert">{copy[failure]}</p>}
               <fieldset disabled={pending !== null}>
@@ -270,36 +298,37 @@ function App() {
                   </div>
                   <PasswordField name="password" label={copy.password} autocomplete="current-password" copy={copy} />
                 </>}
-                {restricted && <>
-                  <input className="sr-only" name="username" value={identity.login} type="text"
+                {passwordForm && <>
+                  <input className="sr-only" name="username" value={passwordForm.login} type="text"
                     autoComplete="username" tabIndex={-1} aria-hidden="true" readOnly />
                   <PasswordField name="current" label={copy.current} autocomplete="current-password" copy={copy} />
                   <PasswordField name="replacement" label={copy.replacement} autocomplete="new-password"
                     copy={copy} describedBy="password-policy" />
                   <PasswordField name="confirmation" label={copy.confirmation} autocomplete="new-password"
                     copy={copy} describedBy="password-policy" />
-                  <p className="description" id="password-policy">{copy.policy(identity.password_min, identity.password_max)}</p>
+                  <p className="description" id="password-policy">{copy.policy(passwordForm.password_min, passwordForm.password_max)}</p>
                 </>}
                 <div className="actions">
                   <button className="primary" type="submit">
-                    {restricted ? (pending === 'password' ? copy.changing : copy.changeSubmit)
+                    {passwordForm ? (pending === 'password' ? copy.changing : copy.changeSubmit)
                       : (pending === 'login' ? copy.submitting : copy.submit)}
                   </button>
                   {restricted && <button type="button" onClick={() => void mutate('logout')}>
                     {pending === 'logout' ? copy.signingOut : copy.signOut}
                   </button>}
+                  {authenticated && <button type="button" onClick={() => navigate('/start', true)}>{copy.cancel}</button>}
                 </div>
               </fieldset>
             </form>
           )}
-          {view === 'authenticated' && (
-            <div className="flow">
-              <p>{copy.signedIn} <strong className="subject">{identity?.login}</strong></p>
+          {start && (
+            <section className="start-task" aria-labelledby="account-task">
+              <h2 id="account-task">{copy.account}</h2>
               {failure && <p className="notice error" role="alert">{copy[failure]}</p>}
-              <button type="button" disabled={pending !== null} onClick={() => void mutate('logout')}>
-                {pending === 'logout' ? copy.signingOut : copy.signOut}
+              <button type="button" disabled={pending !== null} onClick={() => navigate('/password')}>
+                {copy.changeSubmit}
               </button>
-            </div>
+            </section>
           )}
           {view === 'unavailable' && (
             <div className="flow">
@@ -309,8 +338,7 @@ function App() {
           )}
         </section>
       </main>
-      <footer>{copy.version} {version}</footer>
-    </div>
+    </AppShell>
   );
 }
 
