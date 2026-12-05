@@ -17,6 +17,8 @@ class AuthPolicy:
     session_idle: timedelta = timedelta(minutes=60)
     login_failure_limit: int = 5
     login_cooldown: timedelta = timedelta(seconds=60)
+    current_password_failure_limit: int = 5
+    current_password_cooldown: timedelta = timedelta(seconds=60)
     reset_confirmation: timedelta = timedelta(minutes=10)
 
 

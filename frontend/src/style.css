@@ -93,8 +93,21 @@ button, input, select { font: inherit; }
 .brand { font-size: 17px; font-weight: 650; }
 .brand svg { width: 26px; height: 26px; fill: var(--surface); color: var(--focus); }
 .preferences { gap: 16px; }
-.preferences label { color: var(--muted); font-size: 13px; }
-select { padding: 0 6px; min-height: 32px; }
+.preferences label { position: relative; color: var(--muted); font-size: 13px; }
+.preferences label::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 9px;
+  top: calc(50% - 5px);
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+select { appearance: none; padding: 0 22px 0 6px; min-height: 32px; }
+select option { color: var(--text); background: var(--surface); }
 
 main { display: grid; place-items: center; padding: 24px 16px; }
 .panel {
@@ -129,8 +142,9 @@ button { cursor: pointer; padding: 0 12px; font-weight: 600; }
 button:hover:not(:disabled) { background: var(--over); }
 button:disabled, input:disabled { cursor: default; opacity: .72; }
 button:focus-visible, input:focus-visible, select:focus-visible {
+  border-color: transparent;
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
 
 .icon-button {
@@ -152,6 +166,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .flow > button { justify-self: start; }
 .description { color: var(--muted); }
 .notice { padding: 8px 10px; border: 1px solid; border-radius: var(--radius); }
+.password-outcome { margin-bottom: 14px; }
+.password-outcome p + p { margin-top: 4px; }
 .error { border-color: var(--error-border); color: var(--error); background: var(--error-bg); }
 .success { border-color: var(--success-border); color: var(--success); background: var(--success-bg); }
 .subject { overflow-wrap: anywhere; }

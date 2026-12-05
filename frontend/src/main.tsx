@@ -8,12 +8,14 @@ type View = 'checking' | 'anonymous' | 'password_change_required' | 'authenticat
 type Identity = { state: 'anonymous'; login: null } | {
   state: 'password_change_required' | 'authenticated'; login: string; password_min: number; password_max: number;
 };
-type Failure = 'invalid_credentials' | 'rate_limited' | 'current_password_invalid' | 'password_policy'
+type Failure = 'invalid_credentials' | 'rate_limited' | 'current_password_invalid' | 'current_password_rate_limited' | 'password_policy'
   | 'password_unchanged' | 'no_session' | 'access_denied' | 'invalid_request' | 'required' | 'mismatch';
 type Action = 'login' | 'password' | 'logout';
+type PasswordOutcome = 'confirmed' | 'unknown' | null;
+const passwordOutcomeKey = 'netmap.passwordChangeUnconfirmed';
 const failures: readonly string[] = [
-  'invalid_credentials', 'rate_limited', 'current_password_invalid', 'password_policy', 'password_unchanged',
-  'no_session', 'access_denied', 'invalid_request',
+  'invalid_credentials', 'rate_limited', 'current_password_invalid', 'current_password_rate_limited',
+  'password_policy', 'password_unchanged', 'no_session', 'access_denied', 'invalid_request',
 ];
 
 class ApiError extends Error {
@@ -41,6 +43,11 @@ function readPreference(key: string) {
 
 function savePreference(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* Preferences still work for this page. */ }
+}
+
+function initialPasswordOutcome(): PasswordOutcome {
+  try { return sessionStorage.getItem(passwordOutcomeKey) === '1' ? 'unknown' : null; }
+  catch { return null; }
 }
 
 function PasswordField({ name, label, autocomplete, copy, describedBy }: {
@@ -77,7 +84,7 @@ function App() {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
-  const [changed, setChanged] = useState(false);
+  const [passwordOutcome, setPasswordOutcome] = useState<PasswordOutcome>(initialPasswordOutcome);
   const busy = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const copy = messages[locale];
@@ -99,6 +106,14 @@ function App() {
   function applyIdentity(value: Identity) {
     setIdentity(value);
     setView(value.state);
+  }
+
+  function recordPasswordOutcome(outcome: PasswordOutcome) {
+    setPasswordOutcome(outcome);
+    try {
+      if (outcome === 'unknown') sessionStorage.setItem(passwordOutcomeKey, '1');
+      else sessionStorage.removeItem(passwordOutcomeKey);
+    } catch { /* The notice still works for this page. */ }
   }
 
   async function checkSession() {
@@ -130,22 +145,30 @@ function App() {
     busy.current = true;
     setPending(action);
     setFailure(null);
-    setChanged(false);
+    if (action === 'password') recordPasswordOutcome('unknown');
     let readSession = false;
+    let passwordConfirmed = false;
     try {
       const result = await request(action, 'POST', payload);
+      if (action === 'password') {
+        if (result?.state !== 'authenticated') throw new Error();
+        passwordConfirmed = true;
+        recordPasswordOutcome('confirmed');
+      } else if (action === 'login' || passwordOutcome === 'confirmed') {
+        recordPasswordOutcome(null);
+      }
       if (result === null) {
         applyIdentity({ state: 'anonymous', login: null });
       } else if (result.state === 'authenticated') {
         const protectedIdentity = await request('protected', 'GET');
         if (!protectedIdentity) throw new Error();
         applyIdentity(protectedIdentity);
-        setChanged(action === 'password');
       } else {
         applyIdentity(result);
       }
     } catch (error) {
       if (error instanceof ApiError) {
+        if (action === 'password' && !passwordConfirmed) recordPasswordOutcome(null);
         if (error.code === 'already_signed_in' || error.code === 'password_change_required') {
           readSession = true;
         } else if (failures.includes(error.code)) {
@@ -224,6 +247,16 @@ function App() {
         <section className="panel" aria-labelledby="page-title">
           <h1 id="page-title" tabIndex={-1} ref={heading}>{titles[view]}</h1>
           {view === 'checking' && <span className="sr-only" role="status">{copy.checking}</span>}
+          {view !== 'checking' && passwordOutcome === 'confirmed' && (
+            <p className="notice success password-outcome" role="status">{copy.changed}</p>
+          )}
+          {view !== 'checking' && passwordOutcome === 'unknown' && pending !== 'password' && (
+            <div className="notice error password-outcome" role="status">
+              <p>{copy.passwordUnconfirmed}</p>
+              {view === 'anonymous' && <p>{copy.tryNewPassword}</p>}
+              {(restricted || view === 'authenticated') && <p>{copy.signOutToTryNewPassword}</p>}
+            </div>
+          )}
           {(view === 'anonymous' || restricted) && (
             <form key={view} onSubmit={submit} noValidate aria-busy={pending !== null}>
               {restricted && <p className="description">{copy.changeReason}</p>}
@@ -262,7 +295,6 @@ function App() {
           {view === 'authenticated' && (
             <div className="flow">
               <p>{copy.signedIn} <strong className="subject">{identity?.login}</strong></p>
-              {changed && <p className="notice success" role="status">{copy.changed}</p>}
               {failure && <p className="notice error" role="alert">{copy[failure]}</p>}
               <button type="button" disabled={pending !== null} onClick={() => void mutate('logout')}>
                 {pending === 'logout' ? copy.signingOut : copy.signOut}

@@ -29,7 +29,7 @@ NetMap не меняет реквизиты существующей БД. Не�
 
 Установите `NETMAP_LOCAL_HTTP=1` и `NETMAP_PUBLIC_ORIGIN=http://localhost:5174`.
 
-```powershell
+```bat
 docker compose -p netmap-g2 up --build --wait
 docker compose -p netmap-g2 ps
 ```
@@ -50,7 +50,7 @@ docker compose -p netmap-g2 ps
 доступен на порту 443. Для другого адреса/порта укажите
 `NETMAP_TLS_BIND`/`NETMAP_TLS_PORT` и включите нестандартный порт в origin.
 
-```powershell
+```bat
 docker compose -p netmap-g2 -f compose.yaml -f compose.tls.yaml up --build --wait
 docker compose -p netmap-g2 -f compose.yaml -f compose.tls.yaml ps
 ```
@@ -64,7 +64,8 @@ PostgreSQL не публикуется на хост.
 запуска Uvicorn. `g2_0001` остаётся начальной ревизией. Forward-ревизия
 `g2_0002` добавляет локальную идентичность, персональную группу,
 роли приложения и групповые назначения, сессии, ограничение входа,
-аудит и записи подтверждённых сбросов. Том штатного G2 сохраняется.
+аудит и записи подтверждённых сбросов. Ревизия `g2_0003` добавляет счётчик
+и срок ограничения проверки текущего пароля. Том штатного G2 сохраняется.
 Архивный G1 работает в отдельном проекте `netmap`.
 [Исполняемый архив G1](docs/ARCHIVE.md#исполняемый-архив-g1).
 
@@ -80,7 +81,7 @@ PostgreSQL не публикуется на хост.
 | `GET /api/health` | Readiness PostgreSQL. HTTP 200 или 503. |
 | `GET /api/auth/session` | Состояние `anonymous`, `password_change_required` или `authenticated`, имя при наличии сессии и границы длины пароля. |
 | `POST /api/auth/login` | JSON `login` и `password`. Устанавливает cookie. Единый 401 при неверных реквизитах, 429 с `Retry-After` при ограничении. |
-| `POST /api/auth/password` | JSON `current_password` и `new_password`. Аннулирует все предыдущие сессии и возвращает новую полноценную сессию. |
+| `POST /api/auth/password` | JSON `current_password` и `new_password`. Аннулирует предыдущие сессии и возвращает полноценную сессию. При ограничении проверки текущего пароля возвращает 429 с `Retry-After`. |
 | `GET /api/auth/protected` | Полноценная сессия и актуальное право `app.access` требуются на сервере. HTTP 401 при отсутствии сессии, 403 при запрете. |
 | `POST /api/auth/logout` | Завершает текущую сессию, очищает cookie. HTTP 204. |
 
@@ -88,6 +89,10 @@ PostgreSQL не публикуется на хост.
 попыток с одного IP за 60 секунд ввод с этого IP ограничивается на 60 секунд.
 Заблокированные попытки не продлевают ограничение. Для паролей используется
 Argon2id, для хранения случайных токенов сессий — SHA-256.
+Проверка текущего пароля имеет отдельный лимит по аккаунту. Пять неверных
+проверок за 60 секунд блокируют проверку на 60 секунд во всех его сессиях.
+При потере ответа после смены пароля повторная проверка читает состояние
+сессии. Если смену подтвердить не удалось, интерфейс предлагает ручной вход.
 [Политика и границы авторизации](docs/contracts/02-workspace-access.md#локальная-аутентификация-r01-01).
 
 ## Сброс пароля первоначального администратора
@@ -95,15 +100,22 @@ Argon2id, для хранения случайных токенов сессий
 Требуется доступ к Docker на сервере. Запишите новый частный начальный пароль
 в `NETMAP_ADMIN_PASSWORD` файла `.env`. В рабочем развёртывании добавьте
 `-f compose.yaml -f compose.tls.yaml` сразу после `-p netmap-g2` во всех
-трёх командах. Подготовьте намерение и сохраните выведенный UUID.
+трёх вызовах Docker Compose. Подготовьте намерение в Windows `cmd.exe`.
 
-```powershell
-docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin prepare-reset
-docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin reset-admin-password <UUID>
-docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin reset-status <UUID>
+```bat
+set "NETMAP_RESET_ID="
+for /f "delims=" %I in ('docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin prepare-reset') do @set "NETMAP_RESET_ID=%I"
+echo %NETMAP_RESET_ID%
 ```
 
-В командах замените `<UUID>` на сохранённое значение без угловых скобок.
+Сохраните выведенный UUID и подтвердите сброс. В новом окне `cmd.exe`
+восстановите переменную командой `set "NETMAP_RESET_ID=ваш-uuid"`.
+
+```bat
+docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin reset-admin-password "%NETMAP_RESET_ID%"
+docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin reset-status "%NETMAP_RESET_ID%"
+```
+
 Подтверждение действительно 10 минут. Оно применяет именно пароль,
 зафиксированный при подготовке, отзывает все сессии первоначального
 администратора, требует сменить пароль и атомарно записывает событие аудита.
@@ -120,14 +132,15 @@ docker compose -p netmap-g2 run --rm --no-deps backend python -m app.auth_admin 
 выберите отдельные роль, секреты и тестовый логин, задайте
 `NETMAP_LOCAL_HTTP=1`, `NETMAP_PUBLIC_ORIGIN=http://localhost:15174`,
 `NETMAP_FRONTEND_PORT=15174` и `NETMAP_BACKEND_PORT=18001`.
-Ниже `$netmapTestEnv` — абсолютный путь к этому файлу.
+Задайте в `cmd.exe` переменную `NETMAP_TEST_ENV_FILE` с абсолютным путём к этому файлу.
 На чистом проекте сначала поднимите только БД.
 
-```powershell
-docker compose --env-file $netmapTestEnv -p netmap-r01-01-db up --wait db
+```bat
+set "NETMAP_TEST_ENV_FILE=C:\NetMap-Tests\r01-01.env"
+docker compose --env-file "%NETMAP_TEST_ENV_FILE%" -p netmap-r01-01-db up --wait db
 docker build --target test -t netmap-r01-01-test .
-docker run --rm --network netmap-r01-01-db_default --env-file $netmapTestEnv -e NETMAP_AUTH_INTEGRATION=1 netmap-r01-01-test python -m pytest -q tests/test_health.py tests/test_local_auth.py
-docker compose --env-file $netmapTestEnv -p netmap-r01-01-db down --volumes
+docker run --rm --network netmap-r01-01-db_default --env-file "%NETMAP_TEST_ENV_FILE%" -e NETMAP_AUTH_INTEGRATION=1 netmap-r01-01-test python -m pytest -q tests/test_health.py tests/test_local_auth.py
+docker compose --env-file "%NETMAP_TEST_ENV_FILE%" -p netmap-r01-01-db down --volumes
 ```
 
 Для `docker run --env-file` используйте отдельное тестовое окружение
@@ -135,18 +148,17 @@ docker compose --env-file $netmapTestEnv -p netmap-r01-01-db down --volumes
 и Compose по-разному разбирают такие кавычки. Браузерная проверка также
 использует новый проект и реальное соединение с backend.
 
-```powershell
-$env:NETMAP_TEST_PROJECT = 'netmap-r01-01-browser'
-$env:NETMAP_TEST_ENV_FILE = $netmapTestEnv
-$env:NETMAP_TEST_ORIGIN = 'http://localhost:15174'
-docker compose --env-file $netmapTestEnv -p $env:NETMAP_TEST_PROJECT up --build --wait
-$env:NETMAP_TEST_ADMIN_LOGIN = (docker compose --env-file $netmapTestEnv -p $env:NETMAP_TEST_PROJECT exec -T backend printenv NETMAP_ADMIN_LOGIN)
-$env:NETMAP_TEST_ADMIN_PASSWORD = (docker compose --env-file $netmapTestEnv -p $env:NETMAP_TEST_PROJECT exec -T backend printenv NETMAP_ADMIN_PASSWORD)
+```bat
+set "NETMAP_TEST_PROJECT=netmap-r01-01-browser"
+set "NETMAP_TEST_ORIGIN=http://localhost:15174"
+docker compose --env-file "%NETMAP_TEST_ENV_FILE%" -p "%NETMAP_TEST_PROJECT%" up --build --wait
+for /f "delims=" %I in ('docker compose --env-file "%NETMAP_TEST_ENV_FILE%" -p "%NETMAP_TEST_PROJECT%" exec -T backend printenv NETMAP_ADMIN_LOGIN') do @set "NETMAP_TEST_ADMIN_LOGIN=%I"
+for /f "delims=" %I in ('docker compose --env-file "%NETMAP_TEST_ENV_FILE%" -p "%NETMAP_TEST_PROJECT%" exec -T backend printenv NETMAP_ADMIN_PASSWORD') do @set "NETMAP_TEST_ADMIN_PASSWORD=%I"
 npm --prefix frontend ci
 npm --prefix frontend exec -- playwright install chromium
 npm --prefix frontend test
 npm --prefix frontend audit
-docker compose --env-file $netmapTestEnv -p $env:NETMAP_TEST_PROJECT down --volumes
+docker compose --env-file "%NETMAP_TEST_ENV_FILE%" -p "%NETMAP_TEST_PROJECT%" down --volumes
 ```
 
 Снимки сохраняются в `frontend/test-results`. Команды `down --volumes` выше

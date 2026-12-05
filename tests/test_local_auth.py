@@ -76,10 +76,27 @@ def deployed():
         assert scalar(engine, "SELECT to_regclass('alembic_version')") is None
         assert command("alembic", "upgrade", "g2_0001").returncode == 0
         execute(engine, "CREATE TABLE upgrade_sentinel (value integer); INSERT INTO upgrade_sentinel VALUES (42)")
+        assert command("alembic", "upgrade", "g2_0002").returncode == 0
+        existing = uuid4()
+        execute(engine, """
+            INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
+            VALUES (:id, 'migration-sentinel', 'existing-hash', true, true);
+        """, id=existing)
+        execute(engine, """
+            INSERT INTO local_sessions VALUES (decode(repeat('aa', 32), 'hex'), :id, now() + interval '1 day', now())
+        """, id=existing)
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports)
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0002"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0003"
+        with engine.connect() as conn:
+            row = conn.execute(text("""
+                SELECT password_hash, must_change_password, current_password_failures, current_password_until
+                FROM local_users WHERE id = :id
+            """), {"id": existing}).one()
+        assert tuple(row) == ("existing-hash", True, 0, None)
+        assert scalar(engine, "SELECT count(*) FROM local_sessions WHERE user_id = :id", id=existing) == 1
+        execute(engine, "DELETE FROM local_users WHERE id = :id", id=existing)
         assert scalar(engine, "SELECT value FROM upgrade_sentinel") == 42
         execute(engine, "DROP TABLE upgrade_sentinel")
         assert command("alembic", "check").returncode == 0
@@ -117,6 +134,7 @@ def deployed():
 @pytest.fixture
 def engine(deployed):
     execute(deployed, "DELETE FROM login_throttle")
+    execute(deployed, "UPDATE local_users SET current_password_failures = 0, current_password_until = NULL")
     assert admin("reset-admin-password", admin("prepare-reset")) == "applied"
     return deployed
 
@@ -208,6 +226,44 @@ def test_throttle_independent_failure_audit_and_no_secret_echo(engine):
     assert event_count(engine, "login_failed") == before + 7
     assert scalar(engine, "SELECT count(*) FROM security_audit WHERE security_audit::text LIKE :secret",
                   secret=f"%{secret}%") == 0
+
+
+def test_current_password_limit_serialises_attempts_across_sessions_and_expires(engine):
+    new = "phrase-" + uuid4().hex
+    with browser() as first, browser("127.0.0.2") as second, browser("127.0.0.3") as fresh:
+        assert login(first).status_code == login(second).status_code == 200
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            attempts = [
+                pool.submit(change, client, new, "wrong")
+                for client in (first, second) * 4
+            ]
+            concurrent_login = pool.submit(login, fresh)
+            results = [attempt.result(timeout=15) for attempt in attempts]
+            assert concurrent_login.result(timeout=15).status_code == 200
+        assert [response.status_code for response in results].count(403) == 5
+        assert [response.status_code for response in results].count(429) == 3
+        assert {response.json()["code"] for response in results} == {
+            "current_password_invalid", "current_password_rate_limited",
+        }
+        assert first.post("/auth/logout").status_code == 204
+        assert login(first).status_code == 200
+        until = scalar(engine, "SELECT current_password_until FROM local_users WHERE id = :id", id=ADMIN_ID)
+        limited = change(first, new)
+        assert limited.status_code == change(fresh, new).status_code == 429
+        assert 0 < int(limited.headers["Retry-After"]) <= 60
+        assert scalar(engine, "SELECT current_password_until FROM local_users WHERE id = :id", id=ADMIN_ID) == until
+        assert scalar(engine, """SELECT count(*) FROM security_audit WHERE kind = 'access_denied'
+                      AND reason = 'current_password_invalid' AND actor_id = :id""", id=ADMIN_ID) >= 5
+        assert scalar(engine, """SELECT count(*) FROM security_audit WHERE kind = 'access_denied'
+                      AND reason = 'current_password_rate_limited' AND actor_id = :id""", id=ADMIN_ID) == 5
+
+        execute(engine, "UPDATE local_users SET current_password_until = now() WHERE id = :id", id=ADMIN_ID)
+        assert change(second, new, "wrong").status_code == 403
+        assert scalar(engine, "SELECT current_password_failures FROM local_users WHERE id = :id", id=ADMIN_ID) == 1
+        assert change(second, new).status_code == 200
+        assert scalar(engine, "SELECT current_password_failures FROM local_users WHERE id = :id", id=ADMIN_ID) == 0
+        assert first.get("/auth/session").json()["state"] == "anonymous"
+        assert fresh.get("/auth/session").json()["state"] == "anonymous"
 
 
 def test_audit_failure_rolls_back_credentials_and_sessions(engine):

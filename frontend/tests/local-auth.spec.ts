@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 function compose(...args: string[]) {
   const project = process.env.NETMAP_TEST_PROJECT;
@@ -114,4 +114,171 @@ test('real backend outage and retry', async ({ page }, info) => {
   }
   await page.getByRole('button', { name: 'Повторить проверку' }).click();
   await expect(page.getByRole('heading', { name: 'Вход' })).toBeFocused({ timeout: 10000 });
+});
+
+test('corrective focus and live system color scheme', async ({ page }, info) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Вход', exact: true })).toBeFocused();
+  const root = page.locator('html');
+  const language = page.getByLabel('Язык');
+  const theme = page.getByLabel('Тема');
+  const login = page.getByLabel('Имя пользователя');
+  const button = page.getByRole('button', { name: 'Войти', exact: true });
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(theme).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(language).toBeFocused();
+  await expect(language).toHaveCSS('outline', 'rgb(40, 105, 183) solid 2px');
+  await expect(language).toHaveCSS('outline-offset', '0px');
+  await expect(language).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  await expect(language).toHaveCSS('appearance', 'none');
+  await expect(root).toHaveCSS('background-color', 'rgb(238, 242, 246)');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(page.locator('select:open')).toHaveCount(1);
+  await expect(language.locator('option').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: info.outputPath('focus-system-light.png') });
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(root).toHaveCSS('background-color', 'rgb(17, 24, 32)');
+  await expect(language).toHaveCSS('outline', 'rgb(139, 189, 255) solid 2px');
+  await expect(language).toHaveCSS('color-scheme', 'dark');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(page.locator('select:open')).toHaveCount(1);
+  await expect(language.locator('option').first()).toHaveCSS('background-color', 'rgb(27, 36, 48)');
+  await expect(language.locator('option').first()).toHaveCSS('color', 'rgb(226, 232, 240)');
+  await expect(language).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: info.outputPath('focus-system-dark.png') });
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(login).toBeFocused();
+  await expect(login).toHaveCSS('outline', 'rgb(139, 189, 255) solid 2px');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  await expect(button).toHaveCSS('outline', 'rgb(139, 189, 255) solid 2px');
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(language).toHaveCSS('color-scheme', 'light');
+  await expect(language.locator('option').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await theme.selectOption('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(root).toHaveCSS('background-color', 'rgb(238, 242, 246)');
+});
+
+async function openPasswordForm(page: Page) {
+  const login = process.env.NETMAP_TEST_ADMIN_LOGIN;
+  const initial = process.env.NETMAP_TEST_ADMIN_PASSWORD;
+  if (!login || !initial) throw new Error('Supply the isolated browser test credentials.');
+  reset();
+  await page.goto('/');
+  await page.getByLabel('Имя пользователя').fill(login);
+  await page.getByLabel('Пароль', { exact: true }).fill(initial);
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Смена пароля' })).toBeVisible();
+  const next = randomUUID() + ' temporary test phrase';
+  await page.getByLabel('Текущий пароль').fill(initial);
+  await page.getByLabel('Новый пароль', { exact: true }).fill(next);
+  await page.getByLabel('Подтверждение пароля').fill(next);
+  return { login, initial, next };
+}
+
+function passwordRequests(page: Page) {
+  const methods: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/password') methods.push(request.method());
+  });
+  return methods;
+}
+
+test('corrective password outcome when the committed response is lost', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The same commit and replay boundary is exercised once.');
+  const { login, next } = await openPasswordForm(page);
+  const methods = passwordRequests(page);
+  await page.route('**/api/auth/password', async (route) => {
+    const request = route.request();
+    // Forward to the real backend without a browser cookie jar. Discard its Set-Cookie with the response.
+    const response = await fetch(request.url(), {
+      method: 'POST', headers: await request.allHeaders(), body: request.postData(),
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()).state).toBe('authenticated');
+    await route.abort();
+  }, { times: 1 });
+  await page.getByRole('button', { name: 'Изменить пароль' }).click();
+  await expect(page.getByRole('heading', { name: 'Сервер недоступен' })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Не удалось подтвердить смену пароля.');
+  await page.getByRole('button', { name: 'Повторить проверку' }).click();
+  await expect(page.getByRole('heading', { name: 'Вход', exact: true })).toBeFocused();
+  await expect(page.getByRole('status')).toContainText('Попробуйте войти вручную с новым паролем.');
+  await page.reload();
+  await expect(page.getByRole('status')).toContainText('Попробуйте войти вручную с новым паролем.');
+  const stored = await page.evaluate(() => Object.entries(sessionStorage));
+  expect(stored).toEqual([['netmap.passwordChangeUnconfirmed', '1']]);
+  await page.screenshot({ path: info.outputPath('password-outcome-manual-sign-in.png') });
+
+  await page.getByLabel('Имя пользователя').fill(login);
+  await page.getByLabel('Пароль', { exact: true }).fill(next);
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Доступ к NetMap' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect(methods).toEqual(['POST']);
+});
+
+function database(sql: string) {
+  return compose('exec', '-T', 'db', 'sh', '-c',
+    'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"', 'netmap-test', sql);
+}
+
+test('corrective password outcome when the transaction fails before commit', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The same rollback boundary is exercised once.');
+  const { login, initial } = await openPasswordForm(page);
+  const methods = passwordRequests(page);
+  database(`
+    CREATE FUNCTION browser_reject_password_change() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+        IF NEW.kind = 'password_changed' THEN RAISE EXCEPTION 'Injected audit failure'; END IF;
+        RETURN NEW;
+    END; $$;
+    CREATE TRIGGER browser_reject_password_change BEFORE INSERT ON security_audit
+    FOR EACH ROW EXECUTE FUNCTION browser_reject_password_change();
+  `);
+  try {
+    const failure = page.waitForResponse('**/api/auth/password');
+    await page.getByRole('button', { name: 'Изменить пароль' }).click();
+    expect((await failure).status()).toBe(503);
+    await expect(page.getByRole('heading', { name: 'Сервер недоступен' })).toBeFocused();
+  } finally {
+    database('DROP TRIGGER browser_reject_password_change ON security_audit; DROP FUNCTION browser_reject_password_change();');
+  }
+  await page.getByRole('button', { name: 'Повторить проверку' }).click();
+  await expect(page.getByRole('heading', { name: 'Смена пароля' })).toBeFocused();
+  await expect(page.getByRole('status')).toContainText('Не удалось подтвердить смену пароля.');
+  await page.getByRole('button', { name: 'Выйти' }).click();
+  await expect(page.getByRole('status')).toContainText('Попробуйте войти вручную с новым паролем.');
+  await page.getByLabel('Имя пользователя').fill(login);
+  await page.getByLabel('Пароль', { exact: true }).fill(initial);
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Смена пароля' })).toBeFocused();
+  expect(methods).toEqual(['POST']);
+});
+
+test('corrective confirmed password outcome survives a failed read', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The same follow-up read boundary is exercised once.');
+  await openPasswordForm(page);
+  const methods = passwordRequests(page);
+  await page.route('**/api/auth/protected', (route) => route.abort(), { times: 1 });
+  await page.getByRole('button', { name: 'Изменить пароль' }).click();
+  await expect(page.getByRole('heading', { name: 'Сервер недоступен' })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Пароль изменён.');
+  await page.getByRole('button', { name: 'Повторить проверку' }).click();
+  await expect(page.getByRole('heading', { name: 'Доступ к NetMap' })).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Пароль изменён.');
+  expect(methods).toEqual(['POST']);
 });

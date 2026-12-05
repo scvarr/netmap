@@ -166,11 +166,33 @@ def change_password(
         new = form.new_password.get_secret_value()
         if not password_allowed(new):
             return error_response("password_policy", 422)
+
+        # authorise() already holds the account row lock for session and credential changes.
+        at = now()
+        until = user.current_password_until
+        if until is None or until <= at:
+            user.current_password_failures = 0
+            user.current_password_until = None
+        elif user.current_password_failures >= POLICY.current_password_failure_limit:
+            code = "current_password_rate_limited"
+            audit(db, "access_denied", actor=user.id, reason=code)
+            retry = max(1, ceil((until - at).total_seconds()))
+            return error_response(code, 429, **{"Retry-After": str(retry)})
+
         if len(current) > POLICY.password_max or not matches_password(user.password_hash, current):
-            raise Denied("current_password_invalid", 403, signed_in)
+            user.current_password_failures += 1
+            if user.current_password_failures == POLICY.current_password_failure_limit:
+                user.current_password_until = now() + POLICY.current_password_cooldown
+            elif user.current_password_until is None:
+                user.current_password_until = at + POLICY.current_password_cooldown
+            # Commit the failed check and its audit without changing credentials or sessions.
+            audit(db, "access_denied", actor=user.id, reason="current_password_invalid")
+            return error_response("current_password_invalid", 403)
         if new == current:
             return error_response("password_unchanged", 422)
 
+        user.current_password_failures = 0
+        user.current_password_until = None
         user.password_hash = password_hash(new)
         user.must_change_password = False
         revoke_all(db, user.id)
