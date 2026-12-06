@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { version } from '../package.json';
+import { administrationMessages } from './administration-i18n';
 import type { Copy, Locale, Theme } from './i18n';
 import { PreferenceOptions } from './settings-surface';
 
 export const settingsTabId = 'settings-tab';
 export const settingsPanelId = 'settings-panel';
 
+export type WorkTab = {
+  id: string; panel: string; label: string; closeLabel: string; active: boolean;
+  open: () => void; close: () => void;
+};
+
 type Account = {
-  login: string; busy: boolean; atStart: boolean; atSettings: boolean; settingsOpen: boolean;
-  start: () => void; settings: () => void; closeSettings: () => void; change: () => void; logout: () => void;
+  login: string; busy: boolean; atStart: boolean; tabs: WorkTab[];
+  administration: { label: string; open: () => void }[];
+  start: () => void; settings: () => void; change: () => void; logout: () => void;
 };
 
 function CommandPopup({ id, label, name, className, busy, children }: {
@@ -69,6 +76,33 @@ function followStart(event: MouseEvent<HTMLAnchorElement>, account: Account) {
   }
 }
 
+export function WorkTabs({ tabs, name, busy }: { tabs: WorkTab[]; name: string; busy: boolean }) {
+  if (!tabs.length) return null;
+  return <div className="work-tabs" role="tablist" aria-label={name}
+    onKeyDown={(event) => {
+      if (!(event.target instanceof HTMLElement) || event.target.getAttribute('role') !== 'tab') return;
+      const current = tabs.findIndex((tab) => tab.id === (event.target as HTMLElement).id);
+      const offset = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+      const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1]
+        : offset ? tabs[(current + offset + tabs.length) % tabs.length] : undefined;
+      if (next) {
+        event.preventDefault();
+        document.getElementById(next.id)?.focus();
+      }
+    }}>
+    {tabs.map((tab) => <div className="work-tab" data-active={tab.active} key={tab.id}>
+      <button type="button" className="command" role="tab" id={tab.id} aria-selected={tab.active}
+        aria-controls={tab.panel} aria-disabled={busy || undefined} onClick={tab.open}>{tab.label}</button>
+      <button type="button" className="command tab-close" aria-label={tab.closeLabel} title={tab.closeLabel}
+        aria-disabled={busy || undefined} onClick={tab.close}>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="m4 4 8 8m0-8-8 8" />
+        </svg>
+      </button>
+    </div>)}
+  </div>;
+}
+
 export function AppShell({ account, copy, locale, theme, preferencesDisabled, setLocale, setTheme, children }: {
   account?: Account; copy: Copy; locale: Locale; theme: Theme; preferencesDisabled: boolean;
   setLocale: (locale: Locale) => void; setTheme: (theme: Theme) => void; children: ReactNode;
@@ -90,12 +124,16 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
               aria-disabled={account.busy || undefined} onClick={(event) => followStart(event, account)}>{brand}</a>
             <button type="button" className="command" aria-disabled={account.busy || undefined}
               onClick={account.settings}>{copy.settings}</button>
+            {account.administration.length > 0 && <CommandPopup id="administration-actions"
+              label={administrationMessages[locale].menu} className="administration-menu" busy={account.busy}>
+              {(run) => account.administration.map((entry) => <button type="button" key={entry.label}
+                onClick={() => run(entry.open)}>{entry.label}</button>)}
+            </CommandPopup>}
             <CommandPopup id="window-actions" label={copy.windows} className="windows-menu" busy={account.busy}>
-              {(run) => account.settingsOpen ? <>
-                <button type="button" aria-current={account.atSettings || undefined}
-                  onClick={() => run(account.settings)}>{copy.settings}</button>
-                <button type="button" onClick={() => run(account.closeSettings)}>{copy.closeSettings}</button>
-              </> : <p className="popup-note" tabIndex={-1}>{copy.noWindows}</p>}
+              {(run) => account.tabs.length ? account.tabs.map((tab) => <div className="window-actions-row" key={tab.id}>
+                <button type="button" aria-current={tab.active || undefined} onClick={() => run(tab.open)}>{tab.label}</button>
+                <button type="button" onClick={() => run(tab.close)}>{tab.closeLabel}</button>
+              </div>) : <p className="popup-note" tabIndex={-1}>{copy.noWindows}</p>}
             </CommandPopup>
           </nav>
           <CommandPopup id="user-actions" label={account.login} className="user-menu"

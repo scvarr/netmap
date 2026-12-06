@@ -13,7 +13,7 @@ const settled = (page: Page) => expect(page.getByText(/Сохраняем лич
 function provision(restricted = false, managePolicy = false) {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project?.match(/^netmap-r01-(03a-browser-|ux-01$|03b-review$)/) || !envFile) {
+  if (!project?.match(/^netmap-r01-(03a-browser-|04-browser$|ux-01$|03b-review$)/) || !envFile) {
     throw new Error('Supply an isolated settings verification project.');
   }
   const login = 'appearance-' + randomUUID();
@@ -23,7 +23,7 @@ function provision(restricted = false, managePolicy = false) {
     'from uuid import uuid4',
     'from sqlalchemy.orm import Session',
     'from app.database import make_auth_engine',
-    'from app.auth_models import LocalUser, PersonalGroup, AppRoleAssignment, ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID',
+    'from app.auth_models import LocalUser, AppGroup, AppRoleAssignment, ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID',
     'from app.auth_service import password_hash',
     'with Session(make_auth_engine()) as db, db.begin():',
     '    assert db.bind.url.database == "netmap_auth_test"',
@@ -31,7 +31,7 @@ function provision(restricted = false, managePolicy = false) {
     '    db.add(LocalUser(id=user, login=sys.argv[1], password_hash=password_hash(sys.argv[2]),',
     '                     enabled=True, must_change_password=sys.argv[3] == "true"))',
     '    db.flush()',
-    '    db.add(PersonalGroup(id=group, member_id=user))',
+    '    db.add(AppGroup(id=group, member_id=user))',
     '    db.flush()',
     '    db.add(AppRoleAssignment(group_id=group, role_id=ADMIN_ROLE_ID))',
     '    if sys.argv[4] == "true":',

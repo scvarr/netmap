@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 function compose(...args: string[]) {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project || !/^netmap-r01-(01-|03a-browser-|ux-01$)/.test(project) || !envFile) {
+  if (!project || !/^netmap-r01-(01-|03a-browser-|04-browser$|ux-01$)/.test(project) || !envFile) {
     throw new Error('Supply an isolated verification project.');
   }
   return execFileSync('docker', ['compose', '--env-file', envFile, '-p', project, ...args], {

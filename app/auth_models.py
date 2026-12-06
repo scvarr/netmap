@@ -13,6 +13,17 @@ ADMIN_ROLE_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582603")
 APP_ACCESS = "app.access"
 AUTH_POLICY_ADMIN = "app.auth_policy.manage"
 AUTH_POLICY_ROLE_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582604")
+APP_ACCESS_ROLE_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582609")
+MANAGE_USERS = "app.users.manage"
+MANAGE_GROUPS = "app.groups.manage"
+MANAGE_MEMBERSHIP = "app.membership.manage"
+MANAGE_ASSIGNMENTS = "app.assignments.manage"
+LOCAL_ADMIN_ROLES = {
+    MANAGE_USERS: UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582605"),
+    MANAGE_GROUPS: UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582606"),
+    MANAGE_MEMBERSHIP: UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582607"),
+    MANAGE_ASSIGNMENTS: UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582608"),
+}
 
 
 class AuthPolicyState(Base):
@@ -40,11 +51,23 @@ class LocalUser(Base):
     settings_revision: Mapped[UUID | None]
 
 
-class PersonalGroup(Base):
-    __tablename__ = "personal_groups"
+class AppGroup(Base):
+    __tablename__ = "app_groups"
+    __table_args__ = (
+        CheckConstraint("(member_id IS NULL) <> (name IS NULL)", name="ck_app_group_kind"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    member_id: Mapped[UUID] = mapped_column(ForeignKey("local_users.id"), unique=True)
+    member_id: Mapped[UUID | None] = mapped_column(ForeignKey("local_users.id"), unique=True)
+    name: Mapped[str | None] = mapped_column(String(64), unique=True)
+
+
+class AppGroupMember(Base):
+    __tablename__ = "app_group_members"
+    __table_args__ = (Index("ix_app_group_members_user", "user_id"),)
+
+    group_id: Mapped[UUID] = mapped_column(ForeignKey("app_groups.id"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("local_users.id"), primary_key=True)
 
 
 class AppRole(Base):
@@ -58,7 +81,7 @@ class AppRole(Base):
 class AppRoleAssignment(Base):
     __tablename__ = "app_role_assignments"
 
-    group_id: Mapped[UUID] = mapped_column(ForeignKey("personal_groups.id"), primary_key=True)
+    group_id: Mapped[UUID] = mapped_column(ForeignKey("app_groups.id"), primary_key=True)
     role_id: Mapped[UUID] = mapped_column(ForeignKey("app_roles.id"), primary_key=True)
 
 
@@ -93,6 +116,7 @@ class SecurityEvent(Base):
     reason: Mapped[str | None] = mapped_column(String(48))
     operation_id: Mapped[UUID | None] = mapped_column(unique=True)
     policy_change: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    administration_change: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class AdminPasswordReset(Base):

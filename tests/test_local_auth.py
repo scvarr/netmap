@@ -12,8 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-from app import auth_routes
-from app.auth_models import ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID
+from app import auth_routes, local_administration, user_settings
+from app.auth_models import (
+    ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS_ROLE_ID, AUTH_POLICY_ROLE_ID, LOCAL_ADMIN_ROLES,
+)
 from app.auth_policy import CATALOG, ConfigurationError, PolicyId, WebConfig
 from app.database import make_auth_engine
 from app.main import app
@@ -53,7 +55,7 @@ def event_count(engine, kind):
 
 @contextmanager
 def failing_audit(engine, kind):
-    assert kind in {"admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout", "auth_policy_change"}
+    assert kind in {"admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout", "auth_policy_change", "local_administration"}
     execute(engine, f"""
         CREATE FUNCTION integration_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
@@ -98,7 +100,7 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0005"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0006"
         with engine.connect() as conn:
             row = conn.execute(text("""
                 SELECT password_hash, must_change_password, current_password_failures, current_password_until
@@ -110,7 +112,7 @@ def deployed():
         assert scalar(engine, "SELECT settings_revision FROM local_users WHERE id = :id", id=existing) is None
         assert scalar(engine, "SELECT count(*) FROM user_setting_overrides") == 0
         execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group)
-        execute(engine, "DELETE FROM personal_groups WHERE id = :group", group=group)
+        execute(engine, "DELETE FROM app_groups WHERE id = :group", group=group)
         execute(engine, "DELETE FROM app_roles WHERE id = :role", role=role)
         execute(engine, "DELETE FROM local_users WHERE id = :id", id=existing)
         assert scalar(engine, "SELECT value FROM upgrade_sentinel") == 42
@@ -127,17 +129,17 @@ def deployed():
 
         with failing_audit(engine, "admin_bootstrapped"):
             assert command("app.auth_admin", "bootstrap").returncode != 0
-        for table in ("local_users", "personal_groups", "app_roles", "app_role_assignments", "security_audit"):
+        for table in ("local_users", "app_groups", "app_roles", "app_role_assignments", "security_audit"):
             assert scalar(engine, f"SELECT count(*) FROM {table}") == 0
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             assert list(pool.map(lambda _: admin("bootstrap"), range(4))) == ["ready"] * 4
         assert event_count(engine, "admin_bootstrapped") == 1
         assert scalar(engine, "SELECT id FROM local_users") == ADMIN_ID
-        assert scalar(engine, "SELECT id FROM personal_groups") == ADMIN_GROUP_ID
+        assert scalar(engine, "SELECT id FROM app_groups") == ADMIN_GROUP_ID
         with engine.connect() as conn:
             assert set(conn.execute(text("SELECT role_id FROM app_role_assignments")).scalars()) == {
-                ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID,
+                ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID, *LOCAL_ADMIN_ROLES.values(),
             }
         old_hash = scalar(engine, "SELECT password_hash FROM local_users")
         assert old_hash.startswith("$argon2id$")
@@ -363,7 +365,7 @@ def test_persistent_guardrails(engine):
     for sql in (
         "DELETE FROM local_users",
         "UPDATE local_users SET enabled = false",
-        "DELETE FROM personal_groups",
+        "DELETE FROM app_groups",
         "DELETE FROM app_role_assignments",
         "UPDATE app_roles SET permission = 'revoked'",
         "DELETE FROM security_audit",
@@ -381,7 +383,7 @@ def test_effective_access_and_disabling_are_checked_on_existing_sessions(engine)
         INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
         VALUES (:id, 'authz-local', (SELECT password_hash FROM local_users WHERE id = :admin), true, false)
     """, id=user_id, admin=ADMIN_ID)
-    execute(engine, "INSERT INTO personal_groups VALUES (:group, :user)", group=group_id, user=user_id)
+    execute(engine, "INSERT INTO app_groups (id, member_id) VALUES (:group, :user)", group=group_id, user=user_id)
     execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)", group=group_id, role=ADMIN_ROLE_ID)
     try:
         with browser() as client:
@@ -399,7 +401,7 @@ def test_effective_access_and_disabling_are_checked_on_existing_sessions(engine)
             assert client.get("/auth/session").json()["state"] == "anonymous"
     finally:
         execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group_id)
-        execute(engine, "DELETE FROM personal_groups WHERE id = :group", group=group_id)
+        execute(engine, "DELETE FROM app_groups WHERE id = :group", group=group_id)
         execute(engine, "DELETE FROM local_users WHERE id = :user", user=user_id)
 
 
@@ -411,7 +413,7 @@ def test_personal_settings_transactions_and_access(engine):
         INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
         VALUES (:id, 'preferences-local', (SELECT password_hash FROM local_users WHERE id = :admin), true, false)
     """, id=user_id, admin=ADMIN_ID)
-    execute(engine, "INSERT INTO personal_groups VALUES (:group, :user)", group=group_id, user=user_id)
+    execute(engine, "INSERT INTO app_groups (id, member_id) VALUES (:group, :user)", group=group_id, user=user_id)
     execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)", group=group_id, role=ADMIN_ROLE_ID)
 
     def bind(client):
@@ -493,7 +495,7 @@ def test_personal_settings_transactions_and_access(engine):
             assert mutate(first, cleared.json()["revision"], operation="reset", id="ui.theme").status_code == 401
     finally:
         execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group_id)
-        execute(engine, "DELETE FROM personal_groups WHERE id = :group", group=group_id)
+        execute(engine, "DELETE FROM app_groups WHERE id = :group", group=group_id)
         execute(engine, "DELETE FROM local_users WHERE id = :user", user=user_id)
 
 
@@ -538,7 +540,7 @@ def test_policy_permissions_and_intent_access(policy_engine):
         INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
         SELECT :id, 'policy-delegate', password_hash, true, false FROM local_users WHERE id = :admin
     """, id=user, admin=ADMIN_ID)
-    execute(policy_engine, "INSERT INTO personal_groups VALUES (:group, :user)", group=group, user=user)
+    execute(policy_engine, "INSERT INTO app_groups (id, member_id) VALUES (:group, :user)", group=group, user=user)
     execute(policy_engine, "INSERT INTO app_role_assignments VALUES (:group, :role)", group=group, role=ADMIN_ROLE_ID)
     try:
         with browser() as owner, browser("127.0.0.2") as delegate:
@@ -569,7 +571,7 @@ def test_policy_permissions_and_intent_access(policy_engine):
             assert owner.get(receipt).json()["status"] == "applied"
     finally:
         execute(policy_engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group)
-        execute(policy_engine, "DELETE FROM personal_groups WHERE id = :group", group=group)
+        execute(policy_engine, "DELETE FROM app_groups WHERE id = :group", group=group)
         execute(policy_engine, "DELETE FROM local_users WHERE id = :user", user=user)
 
 
@@ -641,13 +643,13 @@ def policy_login_peer(policy_engine):
         INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
         SELECT :id, 'policy-login-peer', password_hash, true, false FROM local_users WHERE id = :admin
     """, id=user, admin=ADMIN_ID)
-    execute(policy_engine, "INSERT INTO personal_groups VALUES (:group, :user)", group=group, user=user)
+    execute(policy_engine, "INSERT INTO app_groups (id, member_id) VALUES (:group, :user)", group=group, user=user)
     execute(policy_engine, "INSERT INTO app_role_assignments VALUES (:group, :role)", group=group, role=ADMIN_ROLE_ID)
     try:
         yield "policy-login-peer"
     finally:
         execute(policy_engine, "DELETE FROM app_role_assignments WHERE group_id = :group", group=group)
-        execute(policy_engine, "DELETE FROM personal_groups WHERE id = :group", group=group)
+        execute(policy_engine, "DELETE FROM app_groups WHERE id = :group", group=group)
         execute(policy_engine, "DELETE FROM local_users WHERE id = :user", user=user)
 
 
@@ -777,6 +779,19 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         execute(historic, """
             INSERT INTO local_sessions VALUES (decode(repeat('aa', 32), 'hex'), :admin, '2030-01-01', now())
         """, admin=ADMIN_ID)
+        assert command("alembic", "upgrade", "g2_0005", changes=env).returncode == 0
+        receipt_id, settings_revision, policy_revision = uuid4(), uuid4(), uuid4()
+        execute(historic, """
+            UPDATE local_users SET settings_revision = :revision WHERE id = :admin;
+        """, admin=ADMIN_ID, revision=settings_revision)
+        execute(historic, "INSERT INTO user_setting_overrides VALUES (:admin, 'ui.locale', 'en')", admin=ADMIN_ID)
+        execute(historic, """
+            UPDATE auth_policy_state SET revision = :revision, overrides = '{"password_min": 13}'
+        """, revision=policy_revision)
+        execute(historic, """
+            INSERT INTO security_audit (id, at, kind, actor_id, operation_id, policy_change)
+            VALUES (gen_random_uuid(), now(), 'auth_policy_change', :admin, :receipt, '{"before": 1, "after": 2}')
+        """, admin=ADMIN_ID, receipt=receipt_id)
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
         assert admin("bootstrap", changes=env) == "ready"
@@ -784,7 +799,17 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
         assert scalar(historic, "SELECT role_id FROM app_role_assignments WHERE role_id = :id",
                       id=AUTH_POLICY_ROLE_ID) == AUTH_POLICY_ROLE_ID
-        assert scalar(historic, "SELECT overrides FROM auth_policy_state") == {}
+        assert scalar(historic, "SELECT overrides FROM auth_policy_state") == {"password_min": 13}
+        assert scalar(historic, "SELECT revision FROM auth_policy_state") == policy_revision
+        assert scalar(historic, "SELECT id FROM app_groups WHERE member_id = :admin", admin=ADMIN_ID) == ADMIN_GROUP_ID
+        assert scalar(historic, "SELECT value FROM user_setting_overrides WHERE user_id = :admin", admin=ADMIN_ID) == "en"
+        assert scalar(historic, "SELECT settings_revision FROM local_users") == settings_revision
+        assert scalar(historic, "SELECT policy_change FROM security_audit WHERE operation_id = :receipt",
+                      receipt=receipt_id) == {"before": 1, "after": 2}
+        with historic.connect() as conn:
+            assert set(conn.execute(text("SELECT role_id FROM app_role_assignments")).scalars()) == {
+                ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID, *LOCAL_ADMIN_ROLES.values(),
+            }
         with historic.connect() as conn:
             assert tuple(conn.execute(text("""
                 SELECT failures, window_limit, window_cooldown FROM login_throttle
@@ -797,3 +822,214 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         historic.dispose()
         with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
             conn.execute(text("DROP DATABASE netmap_auth_upgrade_test"))
+
+
+ADMINISTRATION = "/auth/administration"
+INITIAL_LOCAL_PASSWORD = "temporary initial local passphrase 041"
+LOCAL_PASSWORD = "user replacement local passphrase 041"
+
+
+def bind_administration(client):
+    protected = client.get("/auth/protected")
+    assert protected.status_code == 200
+    client.headers["X-NetMap-Settings-Context"] = protected.json()["settings_context"]
+    return protected.json()
+
+
+def administration_change(client, action, *, operation_id=None, **fields):
+    payload = {"action": action, "operation_id": str(operation_id or uuid4()), "confirmed": True, **fields}
+    return client.post(ADMINISTRATION, json=payload)
+
+
+def applied(client, action, **fields):
+    response = administration_change(client, action, **fields)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "applied", result
+    return result
+
+
+def create_local_user(client, login):
+    return applied(client, "create_user", login=login, initial_password=INITIAL_LOCAL_PASSWORD)
+
+
+def test_local_group_access_and_revocation(engine, monkeypatch):
+    with (
+        browser() as owner, browser("127.0.0.2") as first, browser("127.0.0.3") as second,
+        browser("127.0.0.4") as peer, browser("127.0.0.5") as another,
+    ):
+        assert login(owner).status_code == 200
+        assert change(owner, LOCAL_PASSWORD).status_code == 200
+        assert bind_administration(owner)["can_manage_users"]
+        alice = create_local_user(owner, "r0104-alice")
+        bob = create_local_user(owner, "r0104-bob")
+        assert alice["user_id"] != bob["user_id"] and alice["group_id"] != bob["group_id"]
+        records = owner.get(ADMINISTRATION).json()
+        for user in (alice, bob):
+            group = next(group for group in records["groups"] if group["id"] == user["group_id"])
+            assert group["personal"] and group["members"] == [user["user_id"]] and not group["app_access"]
+        for user_id in (alice["user_id"], bob["user_id"]):
+            assert scalar(engine, "SELECT password_hash FROM local_users WHERE id = :id", id=UUID(user_id)).startswith("$argon2id$")
+        assert login(first, INITIAL_LOCAL_PASSWORD, "r0104-alice").status_code == 401
+        assert login(another, INITIAL_LOCAL_PASSWORD, "r0104-bob").status_code == 401
+
+        assert administration_change(owner, "set_membership", group_id=alice["group_id"], user_id=bob["user_id"],
+                                     member=True).json()["status"] == "protected_target"
+        with pytest.raises(IntegrityError):
+            execute(engine, "INSERT INTO app_group_members VALUES (:group, :user)",
+                    group=UUID(alice["group_id"]), user=UUID(bob["user_id"]))
+        assert administration_change(owner, "set_user_enabled", user_id=str(ADMIN_ID),
+                                     enabled=False).json()["status"] == "protected_target"
+        assert administration_change(owner, "set_app_access", group_id=str(ADMIN_GROUP_ID),
+                                     granted=False).json()["status"] == "protected_target"
+
+        group_a = applied(owner, "create_group", name="R01-04 A")["group_id"]
+        group_b = applied(owner, "create_group", name="R01-04 B")["group_id"]
+        with pytest.raises(IntegrityError):
+            execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)",
+                    group=UUID(group_a), role=next(iter(LOCAL_ADMIN_ROLES.values())))
+        for group in (group_a, group_b):
+            applied(owner, "set_membership", group_id=group, user_id=alice["user_id"], member=True)
+            applied(owner, "set_app_access", group_id=group, granted=True)
+            assert scalar(engine, "SELECT role_id FROM app_role_assignments WHERE group_id = :id",
+                          id=UUID(group)) == APP_ACCESS_ROLE_ID
+        assert login(first, INITIAL_LOCAL_PASSWORD, "r0104-alice").json()["state"] == "password_change_required"
+        assert first.get(ADMINISTRATION).json()["code"] == "password_change_required"
+        assert change(first, LOCAL_PASSWORD, INITIAL_LOCAL_PASSWORD).status_code == 200
+        assert login(second, LOCAL_PASSWORD, "r0104-alice").status_code == 200
+        assert login(peer, LOCAL_PASSWORD, "r0104-alice").status_code == 200
+        for client in (first, second, peer):
+            identity = bind_administration(client)
+            assert not any(identity[key] for key in ("can_manage_users", "can_manage_groups", "can_manage_auth_policy"))
+
+        assert first.get(ADMINISTRATION).status_code == 403
+        for action, fields in (
+            ("create_user", {"login": "forbidden", "initial_password": INITIAL_LOCAL_PASSWORD}),
+            ("set_user_enabled", {"user_id": str(ADMIN_ID), "enabled": False}),
+            ("create_group", {"name": "forbidden"}),
+            ("set_membership", {"group_id": str(ADMIN_GROUP_ID), "user_id": alice["user_id"], "member": True}),
+            ("set_app_access", {"group_id": alice["group_id"], "granted": True}),
+        ):
+            assert administration_change(first, action, **fields).json()["code"] == "administration_denied"
+        assert administration_change(
+            owner, "set_app_access", group_id=alice["group_id"], granted=True, role_id=str(AUTH_POLICY_ROLE_ID),
+        ).status_code == 422
+        operation = uuid4()
+        applied(owner, "set_app_access", operation_id=operation, group_id=group_a, granted=False)
+        assert first.get(f"{ADMINISTRATION}/operations/{operation}").status_code == 403
+        assert first.get("/auth/protected").status_code == 200
+        assert first.get("/auth/settings").status_code == 200
+
+        # Pause the revoke before it commits. Competing protected work reaches the
+        # shared lock while the ACL writer holds the exclusive lock.
+        revoking, release, write_entered, read_entered = Event(), Event(), Event(), Event()
+        change_group = local_administration.change_group
+        settings_owner = user_settings.settings_owner
+        current_session = auth_routes.current_session
+
+        def held_revoke(db, command):
+            result = change_group(db, command)
+            if command.group_id == UUID(group_b):
+                revoking.set()
+                assert release.wait(5)
+            return result
+
+        def late_write(db, request):
+            write_entered.set()
+            return settings_owner(db, request)
+
+        def late_read(db, token, policy=None):
+            if token == peer.cookies.get(COOKIE):
+                read_entered.set()
+            return current_session(db, token, policy)
+
+        monkeypatch.setattr(local_administration, "change_group", held_revoke)
+        monkeypatch.setattr(user_settings, "settings_owner", late_write)
+        monkeypatch.setattr(auth_routes, "current_session", late_read)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            revoke = pool.submit(applied, owner, "set_app_access", group_id=group_b, granted=False)
+            try:
+                assert revoking.wait(5)
+                write = pool.submit(first.post, "/auth/settings", json={
+                    "operation": "set", "revision": None, "id": "ui.locale", "value": "en",
+                })
+                read = pool.submit(peer.get, "/auth/protected")
+                assert write_entered.wait(5) and read_entered.wait(5)
+                assert not write.done() and not read.done()
+            finally:
+                release.set()
+            assert revoke.result()["status"] == "applied"
+            assert write.result().json()["code"] == "access_denied"
+            assert read.result().json()["code"] == "access_denied"
+        assert scalar(engine, "SELECT count(*) FROM user_setting_overrides WHERE user_id = :id",
+                      id=UUID(alice["user_id"])) == 0
+
+        applied(owner, "set_app_access", group_id=group_a, granted=True)
+        assert first.get("/auth/protected").status_code == 200
+        applied(owner, "set_user_enabled", user_id=alice["user_id"], enabled=False)
+        assert scalar(engine, "SELECT count(*) FROM local_sessions WHERE user_id = :id", id=UUID(alice["user_id"])) == 0
+        assert all(client.get("/auth/protected").status_code == 401 for client in (first, second, peer))
+        applied(owner, "set_membership", group_id=group_a, user_id=alice["user_id"], member=False)
+        applied(owner, "set_membership", group_id=group_a, user_id=bob["user_id"], member=True)
+        assert login(another, INITIAL_LOCAL_PASSWORD, "r0104-bob").json()["state"] == "password_change_required"
+        assert change(another, LOCAL_PASSWORD, INITIAL_LOCAL_PASSWORD).status_code == 200
+        # A fixture-only policy assignment models an existing group with a
+        # different permission. The administration API cannot create it.
+        policy_group = UUID(applied(owner, "create_group", name="R01-04 policy fixture")["group_id"])
+        execute(engine, "INSERT INTO app_group_members VALUES (:group, :user)",
+                group=policy_group, user=UUID(bob["user_id"]))
+        execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)",
+                group=policy_group, role=AUTH_POLICY_ROLE_ID)
+        assert bind_administration(another)["can_manage_auth_policy"]
+        assert administration_change(owner, "set_membership", group_id=str(policy_group), user_id=alice["user_id"],
+                                     member=True).json()["status"] == "protected_target"
+        assert administration_change(owner, "set_app_access", group_id=str(policy_group),
+                                     granted=True).json()["status"] == "protected_target"
+        applied(owner, "set_membership", group_id=group_a, user_id=bob["user_id"], member=False)
+        assert another.get("/auth/protected").json()["code"] == "access_denied"
+        assert login(another, LOCAL_PASSWORD, "r0104-bob").status_code == 401
+        assert login(another, LOCAL_PASSWORD).json()["login"] == os.environ["NETMAP_ADMIN_LOGIN"]
+        applied(owner, "set_user_enabled", user_id=alice["user_id"], enabled=True)
+        assert first.get("/auth/protected").status_code == 401
+        assert login(first, LOCAL_PASSWORD, "r0104-alice").status_code == 401
+
+
+def test_local_administration_receipts_and_audit_atomicity(engine):
+    with browser() as owner, browser("127.0.0.2") as fresh, browser("127.0.0.3") as anonymous:
+        assert login(owner).status_code == 200
+        assert change(owner, LOCAL_PASSWORD).status_code == 200
+        bind_administration(owner)
+        assert login(fresh, LOCAL_PASSWORD).status_code == 200
+        bind_administration(fresh)
+        operation = uuid4()
+        payload = {"operation_id": operation, "login": "r0104-receipt", "initial_password": INITIAL_LOCAL_PASSWORD}
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            reports = list(pool.map(lambda client: applied(client, "create_user", **payload), (owner, fresh)))
+        assert reports[0] == reports[1]
+        assert scalar(engine, "SELECT count(*) FROM local_users WHERE login = 'r0104-receipt'") == 1
+        assert scalar(engine, "SELECT count(*) FROM app_groups WHERE member_id = :id", id=UUID(reports[0]["user_id"])) == 1
+        endpoint = f"{ADMINISTRATION}/operations/{operation}"
+        assert anonymous.get(endpoint).status_code == 401
+        assert fresh.get(endpoint).json() == reports[0]
+        assert fresh.get(f"{ADMINISTRATION}/operations/{uuid4()}").json()["status"] == "unknown"
+        assert administration_change(owner, "create_user", **(payload | {"login": "different"})).json()["status"] == "intent_conflict"
+        assert administration_change(owner, "create_group", name="unconfirmed", confirmed=1).status_code == 422
+        audit = scalar(engine, "SELECT administration_change FROM security_audit WHERE operation_id = :id", id=operation)
+        assert audit["intent"] == {"action": "create_user", "login": "r0104-receipt", "confirmed": True}
+        assert INITIAL_LOCAL_PASSWORD not in repr(audit)
+        assert "$argon2" not in repr(audit)
+
+        applied(owner, "set_app_access", group_id=reports[0]["group_id"], granted=True)
+        assert login(anonymous, INITIAL_LOCAL_PASSWORD, "r0104-receipt").status_code == 200
+        assert change(anonymous, LOCAL_PASSWORD, INITIAL_LOCAL_PASSWORD).status_code == 200
+        operation = uuid4()
+        with failing_audit(engine, "local_administration"):
+            assert administration_change(owner, "create_user", operation_id=operation, login="r0104-rollback",
+                                         initial_password=INITIAL_LOCAL_PASSWORD).status_code == 503
+            assert administration_change(owner, "set_user_enabled", user_id=reports[0]["user_id"],
+                                         enabled=False).status_code == 503
+            assert administration_change(owner, "set_app_access", group_id=reports[0]["group_id"],
+                                         granted=False).status_code == 503
+        assert fresh.get(f"{ADMINISTRATION}/operations/{operation}").json()["status"] == "unknown"
+        assert scalar(engine, "SELECT count(*) FROM local_users WHERE login = 'r0104-rollback'") == 0
+        assert anonymous.get("/auth/protected").status_code == 200

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AppShell, settingsPanelId, settingsTabId } from './app-shell';
+import { AppShell, WorkTabs, settingsPanelId, settingsTabId, type WorkTab } from './app-shell';
+import { Administration, hasPendingAdministration, type AdministrationSection } from './administration';
+import { administrationMessages } from './administration-i18n';
 import { messages, type Copy, type Locale, type Theme } from './i18n';
 import { SettingsFeedback, SettingsSurface } from './settings-surface';
 import { pendingPolicyIntent } from './security-settings';
@@ -13,11 +15,14 @@ type Identity = { state: 'anonymous'; login: null } | {
   state: 'password_change_required' | 'authenticated'; login: string; password_min: number; password_max: number;
   settings_context?: string;
   can_manage_auth_policy?: boolean;
+  can_manage_users?: boolean;
+  can_manage_groups?: boolean;
 };
 type Failure = 'invalid_credentials' | 'rate_limited' | 'current_password_invalid' | 'current_password_rate_limited' | 'password_policy'
   | 'password_unchanged' | 'no_session' | 'access_denied' | 'invalid_request' | 'required' | 'mismatch';
 type Action = 'login' | 'password' | 'logout';
-type Route = '/login' | '/password' | '/start' | '/settings';
+const administrationRoutes = { users: '/administration/users', groups: '/administration/groups' } as const;
+type Route = '/login' | '/password' | '/start' | '/settings' | typeof administrationRoutes[AdministrationSection];
 type PasswordOutcome = 'confirmed' | 'unknown' | null;
 const passwordOutcomeKey = 'netmap.passwordChangeUnconfirmed';
 const failures: readonly string[] = [
@@ -90,6 +95,9 @@ function App() {
   const [view, setView] = useState<View>('checking');
   const [route, setRoute] = useState<Route>('/login');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [administrationOpen, setAdministrationOpen] = useState<AdministrationSection[]>([]);
+  const [administrationFilters, setAdministrationFilters] = useState({ users: '', groups: '' });
+  const closingAdministration = useRef<AdministrationSection | null>(null);
   const closingSettings = useRef(false);
   const policyDraft = useRef(false);
   const [policyNotice, setPolicyNotice] = useState<'discarded' | 'signInToCheck' | null>(null);
@@ -118,6 +126,7 @@ function App() {
   const locale = authenticated ? (personalLocale === 'en' ? 'en' : 'ru') : browserLocale;
   const theme = authenticated ? (personalTheme === 'light' || personalTheme === 'dark' ? personalTheme : 'system') : browserTheme;
   const copy = messages[locale];
+  const administrationCopy = administrationMessages[locale];
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -133,16 +142,34 @@ function App() {
 
   function applyIdentity(value: Identity, goToStart = false) {
     const path = window.location.pathname;
+    const permitted = value.state === 'authenticated' ? availableAdministration(value) : [];
+    const requested = permitted.find((section) => administrationRoutes[section] === path);
+    const context = value.state === 'authenticated' ? value.settings_context ?? null : null;
+    const sameContext = context !== null && context === sessionContext.current;
+    const recoverySection = !sameContext && value.state === 'authenticated' && hasPendingAdministration(value.login)
+      ? permitted[0] : undefined;
     const recoverPolicy = value.state === 'authenticated' && value.can_manage_auth_policy &&
       pendingPolicyIntent(value.login) && value.settings_context !== sessionContext.current;
     const destination = value.state === 'anonymous' ? '/login'
       : value.state === 'password_change_required' ? '/password'
         : recoverPolicy ? '/settings'
+        : requested ? administrationRoutes[requested]
+        : recoverySection ? administrationRoutes[recoverySection]
         : !goToStart && (path === '/password' || path === '/settings') ? path : '/start';
     if (window.location.pathname !== destination) history.replaceState(null, '', destination);
     lastPath.current = destination;
-    const context = value.state === 'authenticated' ? value.settings_context ?? null : null;
-    const keepSettingsOpen = context !== null && context === sessionContext.current && !closingSettings.current;
+    const keepSettingsOpen = sameContext && !closingSettings.current;
+    const closed = closingAdministration.current;
+    closingAdministration.current = null;
+    setAdministrationFilters((filters) => ({
+      users: sameContext && closed !== 'users' && permitted.includes('users') ? filters.users : '',
+      groups: sameContext && closed !== 'groups' && permitted.includes('groups') ? filters.groups : '',
+    }));
+    const revealed = permitted.find((section) => administrationRoutes[section] === destination);
+    setAdministrationOpen((open) => {
+      const keep = sameContext ? open.filter((section) => section !== closed && permitted.includes(section)) : [];
+      return revealed && !keep.includes(revealed) ? [...keep, revealed] : keep;
+    });
     if (context !== sessionContext.current || value.state !== 'authenticated' || !value.can_manage_auth_policy) {
       endPolicyDraft();
     }
@@ -176,6 +203,8 @@ function App() {
     sessionContext.current = null;
     closingSettings.current = false;
     setSettingsOpen(false);
+    setAdministrationOpen([]);
+    setAdministrationFilters({ users: '', groups: '' });
     settings.activate(null);
     setIdentity(null);
   }
@@ -297,6 +326,18 @@ function App() {
     }
   }
 
+  function closeAdministration(section: AdministrationSection) {
+    if (busy.current) return;
+    if (route === administrationRoutes[section]) {
+      closingAdministration.current = section;
+      navigate('/start');
+    } else {
+      setAdministrationOpen((open) => open.filter((entry) => entry !== section));
+      setAdministrationFilters((filters) => ({ ...filters, [section]: '' }));
+      heading.current?.focus();
+    }
+  }
+
   async function mutate(action: Action, payload?: Record<string, string>) {
     if (busy.current || (action === 'logout' && !allowDiscardPolicyDraft())) return;
     busy.current = true;
@@ -388,44 +429,44 @@ function App() {
     ? (restricted || authenticated ? identity : null) : null;
   const start = authenticated && route === '/start';
   const atSettings = authenticated && route === '/settings';
+  const administration = authenticated ? availableAdministration(identity) : [];
+  const adminSection = administration.find((section) => route === administrationRoutes[section]);
   const localControls = view === 'anonymous' || restricted || view === 'unavailable';
   const authBusy = pending !== null || revalidating;
   const titles = {
     checking: copy.checking, anonymous: copy.signIn, password_change_required: copy.change,
-    authenticated: start ? copy.start : atSettings ? copy.settings : copy.change, unavailable: copy.unavailable,
+    authenticated: start ? copy.start : atSettings ? copy.settings : adminSection ? administrationCopy[adminSection] : copy.change,
+    unavailable: copy.unavailable,
   };
+  const tabs: WorkTab[] = [
+    ...(settingsOpen ? [{ id: settingsTabId, panel: settingsPanelId, label: copy.settings,
+      closeLabel: copy.closeSettings, active: atSettings, open: () => navigate('/settings'), close: closeSettings }] : []),
+    ...administrationOpen.map((section) => ({
+      id: `administration-${section}-tab`, panel: `administration-${section}-panel`, label: administrationCopy[section],
+      closeLabel: section === 'users' ? administrationCopy.closeUsers : administrationCopy.closeGroups,
+      active: adminSection === section, open: () => navigate(administrationRoutes[section]),
+      close: () => closeAdministration(section),
+    })),
+  ];
 
   return (
     <AppShell copy={copy} locale={locale} theme={theme} preferencesDisabled={!localControls}
       setLocale={(value) => { setBrowserLocale(value); savePreference('netmap.locale', value); }}
       setTheme={(value) => { setBrowserTheme(value); savePreference('netmap.theme', value); }}
       account={authenticated ? {
-        login: identity.login, busy: authBusy, atStart: start, atSettings, settingsOpen,
-        settings: () => navigate('/settings'), closeSettings,
+        login: identity.login, busy: authBusy, atStart: start, tabs,
+        administration: administration.map((section) => ({
+          label: administrationCopy[section], open: () => navigate(administrationRoutes[section]),
+        })),
+        settings: () => navigate('/settings'),
         start: () => navigate('/start'), change: () => navigate('/password'), logout: () => void mutate('logout'),
       } : undefined}>
       <main className={authenticated ? 'workspace-area' : 'access-area'}>
-        {authenticated && settingsOpen && (
-          <div className="work-tabs">
-            <div className="work-tab" data-active={atSettings}>
-              <div role="tablist" aria-label={copy.windows}>
-                <button type="button" className="command" role="tab" id={settingsTabId} aria-selected={atSettings}
-                  aria-controls={settingsPanelId} aria-disabled={authBusy || undefined}
-                  onClick={() => navigate('/settings')}>{copy.settings}</button>
-              </div>
-              <button type="button" className="command tab-close" aria-label={copy.closeSettings}
-                title={copy.closeSettings} aria-disabled={authBusy || undefined} onClick={closeSettings}>
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-                  <path d="m4 4 8 8m0-8-8 8" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        )}
+        {authenticated && <WorkTabs tabs={tabs} name={copy.windows} busy={authBusy} />}
         {authenticated && !atSettings && <div className="settings-feedback"><SettingsFeedback settings={settings} copy={copy} /></div>}
         <section key={authenticated ? identity.settings_context : view}
-          className={start ? 'start-center' : atSettings ? 'settings-page' : 'panel'} aria-labelledby="page-title">
-          <h1 id="page-title" className={start || atSettings ? 'sr-only' : undefined} tabIndex={-1} ref={heading}>
+          className={start ? 'start-center' : atSettings || adminSection ? 'settings-page' : 'panel'} aria-labelledby="page-title">
+          <h1 id="page-title" className={start || atSettings || adminSection ? 'sr-only' : undefined} tabIndex={-1} ref={heading}>
             {titles[view]}
           </h1>
           {view === 'checking' && <span className="sr-only" role="status">{copy.checking}</span>}
@@ -496,6 +537,16 @@ function App() {
                 } : undefined} />
             </div>
           )}
+          {authenticated && administrationOpen.map((section) => <div key={section}
+            id={`administration-${section}-panel`} role="tabpanel" aria-labelledby={`administration-${section}-tab`}
+            hidden={adminSection !== section}>
+            {adminSection === section && identity.settings_context && <Administration
+              section={section} login={identity.login} context={identity.settings_context}
+              filter={administrationFilters[section]} setFilter={(filter) => {
+                setAdministrationFilters((filters) => ({ ...filters, [section]: filter }));
+              }}
+              locale={locale} readOnly={authBusy} onSessionChanged={invalidateSession} />}
+          </div>)}
           {start && failure && <p className="notice error" role="alert">{copy[failure]}</p>}
           {view === 'unavailable' && (
             <div className="flow">
@@ -507,6 +558,13 @@ function App() {
       </main>
     </AppShell>
   );
+}
+
+function availableAdministration(identity: Extract<Identity, { login: string }>): AdministrationSection[] {
+  const sections: AdministrationSection[] = [];
+  if (identity.can_manage_users) sections.push('users');
+  if (identity.can_manage_groups) sections.push('groups');
+  return sections;
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.auth_models import (
-    APP_ACCESS, AppRole, AppRoleAssignment, LocalSession, LocalUser, LoginThrottle, PersonalGroup,
+    APP_ACCESS, AppGroup, AppGroupMember, AppRole, AppRoleAssignment, LocalSession, LocalUser, LoginThrottle,
     SecurityEvent,
 )
 from app.auth_policy import AuthPolicy, PolicyId
@@ -60,12 +60,16 @@ def has_app_access(db: Session, user_id: UUID) -> bool:
 
 
 def has_permission(db: Session, user_id: UUID, permission: str) -> bool:
+    memberships = select(AppGroupMember.group_id).where(AppGroupMember.user_id == user_id)
     return db.scalar(
         select(AppRole.id)
         .join(AppRoleAssignment, AppRoleAssignment.role_id == AppRole.id)
-        .join(PersonalGroup, PersonalGroup.id == AppRoleAssignment.group_id)
-        .where(PersonalGroup.member_id == user_id, AppRole.permission == permission)
-        .with_for_update(read=True, of=(AppRole, AppRoleAssignment, PersonalGroup))
+        .join(AppGroup, AppGroup.id == AppRoleAssignment.group_id)
+        .where(
+            or_(AppGroup.member_id == user_id, AppGroup.id.in_(memberships)),
+            AppRole.permission == permission,
+        )
+        .with_for_update(read=True, of=(AppRole, AppRoleAssignment, AppGroup))
         .limit(1)
     ) is not None
 

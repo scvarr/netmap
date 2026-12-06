@@ -14,6 +14,7 @@ from app.auth_policy_routes import router as auth_policy_router
 from app.auth_routes import Denied, error_response, router
 from app.auth_service import audit
 from app.database import check_database, make_auth_engine, make_engine
+from app.local_administration import router as administration_router
 from app.user_settings import router as settings_router
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ app = FastAPI(title="NetMap G2", lifespan=lifespan, docs_url=None, redoc_url=Non
 app.include_router(router)
 app.include_router(settings_router)
 app.include_router(auth_policy_router)
+app.include_router(administration_router)
 
 
 @app.middleware("http")

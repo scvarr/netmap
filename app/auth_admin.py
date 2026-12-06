@@ -8,12 +8,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth_models import (
-    ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS, AUTH_POLICY_ADMIN, AUTH_POLICY_ROLE_ID,
-    AdminPasswordReset, AppRole, AppRoleAssignment, LocalUser, PersonalGroup,
+    ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS, APP_ACCESS_ROLE_ID, AUTH_POLICY_ADMIN, AUTH_POLICY_ROLE_ID,
+    LOCAL_ADMIN_ROLES, AdminPasswordReset, AppGroup, AppRole, AppRoleAssignment, LocalUser,
 )
 from app.auth_policy import ConfigurationError, LOGIN_PATTERN, PolicyId, WebConfig, initial_password
 from app.auth_policy_store import effective_policy, lock_policy
-from app.auth_service import audit, has_app_access, has_permission, now, password_hash, revoke_all
+from app.auth_service import audit, has_permission, now, password_hash, revoke_all
 from app.database import make_auth_engine
 
 logger = logging.getLogger(__name__)
@@ -21,9 +21,12 @@ logger = logging.getLogger(__name__)
 
 def bootstrap(db: Session) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(4912710002)"))
+    lock_policy(db, write=True)
     admin = db.get(LocalUser, ADMIN_ID)
     if admin is not None:
-        if not (admin.enabled and has_app_access(db, ADMIN_ID) and has_permission(db, ADMIN_ID, AUTH_POLICY_ADMIN)):
+        if not admin.enabled or not all(
+            has_permission(db, ADMIN_ID, permission) for permission in (APP_ACCESS, AUTH_POLICY_ADMIN, *LOCAL_ADMIN_ROLES)
+        ):
             raise ConfigurationError("Initial administrator is missing required application permissions.")
         return
 
@@ -34,13 +37,15 @@ def bootstrap(db: Session) -> None:
                      enabled=True, must_change_password=True))
     db.add_all([
         AppRole(id=ADMIN_ROLE_ID, key="application-administrator", permission=APP_ACCESS),
+        AppRole(id=APP_ACCESS_ROLE_ID, key="application-access", permission=APP_ACCESS),
         AppRole(id=AUTH_POLICY_ROLE_ID, key="authentication-policy-administrator", permission=AUTH_POLICY_ADMIN),
+        *(AppRole(id=role, key=permission, permission=permission) for permission, role in LOCAL_ADMIN_ROLES.items()),
     ])
     db.flush()
-    db.add(PersonalGroup(id=ADMIN_GROUP_ID, member_id=ADMIN_ID))
+    db.add(AppGroup(id=ADMIN_GROUP_ID, member_id=ADMIN_ID))
     db.flush()
-    db.add(AppRoleAssignment(group_id=ADMIN_GROUP_ID, role_id=ADMIN_ROLE_ID))
-    db.add(AppRoleAssignment(group_id=ADMIN_GROUP_ID, role_id=AUTH_POLICY_ROLE_ID))
+    db.add_all(AppRoleAssignment(group_id=ADMIN_GROUP_ID, role_id=role)
+               for role in (ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID, *LOCAL_ADMIN_ROLES.values()))
     audit(db, "admin_bootstrapped", subject=ADMIN_ID)
 
 

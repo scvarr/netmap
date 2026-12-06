@@ -235,6 +235,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .popup-trigger[aria-expanded="true"] { background: var(--over); }
 .popup-actions {
   position: absolute;
+  z-index: 1;
   top: calc(100% + 2px);
   inset-inline-end: 0;
   width: min(200px, calc(100vw - 16px));
@@ -246,6 +247,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   border-radius: var(--desktop-radius);
 }
 .windows-menu .popup-actions { width: min(166px, calc(100vw - 16px)); }
+.administration-menu .popup-actions { inset-inline: 0 auto; }
+.window-actions-row { display: grid; }
+.window-actions-row + .window-actions-row { border-top: 1px solid var(--border); }
 .popup-actions[hidden] { display: none; }
 .account-summary { display: grid; padding: 4px 6px; overflow-wrap: anywhere; border-bottom: 1px solid var(--border); }
 .account-summary span, .popup-note { color: var(--muted); font-size: 12px; }
@@ -258,6 +262,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .work-tabs {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   padding: var(--gap) var(--space) 0;
   background: var(--canvas);
   border-bottom: 1px solid var(--border);
@@ -280,6 +285,59 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 #settings-panel { container: settings-panel / inline-size; }
 #settings-panel[hidden] { display: none; }
 .settings-page > .password-outcome { margin: var(--space); }
+
+.workspace-area, .settings-page { min-width: 0; }
+.administration, .administration-dialog {
+  --radius: var(--desktop-radius);
+  --control: var(--command-height);
+}
+.administration {
+  --group-table-min-width: 36rem;
+  display: grid;
+  gap: var(--space);
+  padding: var(--space);
+  background: var(--surface);
+}
+.administration-toolbar, .administration-row-actions, .administration-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space);
+}
+.administration-toolbar input { width: min(18rem, 100%); }
+.administration-toolbar button { flex: none; }
+.administration-table { overflow-x: auto; }
+.administration table { width: 100%; border-collapse: collapse; text-align: start; }
+.administration-groups { min-width: var(--group-table-min-width); }
+.administration-row-actions button { white-space: nowrap; }
+.administration td, .administration th {
+  text-align: start;
+  padding: var(--gap) var(--space);
+  border-bottom: 1px solid var(--border);
+}
+.administration th[scope="row"] { overflow-wrap: anywhere; }
+.administration tbody tr:hover, .administration tbody tr:focus-within { background: var(--over); }
+.administration small { display: block; color: var(--muted); font-size: 12px; }
+.administration-dialog {
+  max-inline-size: min(28rem, calc(100% - 2 * var(--space)));
+  inline-size: 100%;
+  max-block-size: calc(100% - 2 * var(--space));
+  padding: calc(2 * var(--space));
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.administration-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.administration-dialog form, .administration-dialog label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.administration-dialog form { gap: var(--space); }
+.administration-dialog h2 { font-size: inherit; margin: 0; }
+.administration-dialog label { display: grid; gap: var(--gap); }
+.administration-dialog select { min-width: 0; }
 .settings-layout {
   --settings-group-width: 38rem;
   --settings-content-width: 78rem;

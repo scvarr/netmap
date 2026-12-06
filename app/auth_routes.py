@@ -10,7 +10,7 @@ from pydantic import BaseModel, SecretStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth_models import AUTH_POLICY_ADMIN, LocalUser
+from app.auth_models import AUTH_POLICY_ADMIN, LOCAL_ADMIN_ROLES, MANAGE_USERS, LocalUser
 from app.auth_policy import (
     AuthPolicy, LOGIN_PATTERN, PASSWORD_VERIFICATION_LIMIT, PolicyId, password_allowed,
 )
@@ -43,6 +43,8 @@ class SessionState(BaseModel):
 class ProtectedSessionState(SessionState):
     settings_context: str
     can_manage_auth_policy: bool
+    can_manage_users: bool
+    can_manage_groups: bool
 
 
 def settings_context(signed_in: SignedIn) -> str:
@@ -144,7 +146,7 @@ def login(request: Request, response: Response, source: Source, form: Annotated[
     if token:
         with Session(engine) as db, db.begin():
             signed_in = current_session(db, token)
-            if signed_in is not None:
+            if signed_in is not None and has_app_access(db, signed_in.user.id):
                 code = "password_change_required" if signed_in.user.must_change_password else "already_signed_in"
                 raise Denied(code, 403, signed_in)
 
@@ -252,4 +254,9 @@ def protected(request: Request, source: Source) -> ProtectedSessionState:
             **session_state(signed_in.user, signed_in.policy).model_dump(),
             settings_context=settings_context(signed_in),
             can_manage_auth_policy=has_permission(db, signed_in.user.id, AUTH_POLICY_ADMIN),
+            can_manage_users=has_permission(db, signed_in.user.id, MANAGE_USERS),
+            can_manage_groups=any(
+                has_permission(db, signed_in.user.id, permission)
+                for permission in LOCAL_ADMIN_ROLES if permission != MANAGE_USERS
+            ),
         )
