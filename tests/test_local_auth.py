@@ -3,6 +3,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import timedelta
 from hashlib import sha256
 from threading import Event
 from uuid import UUID, uuid4
@@ -12,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-from app import auth_routes, local_administration, user_settings, workspace_assignments, workspaces
+from app import auth_routes, auth_service, local_administration, user_settings, workspace_assignments, workspaces
 from app.auth_models import (
     ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS_ROLE_ID, AUTH_POLICY_ROLE_ID, LOCAL_ADMIN_ROLES,
     MANAGE_ASSIGNMENTS, MANAGE_MEMBERSHIP, WORKSPACE_CREATE_ROLE_ID,
@@ -1269,6 +1270,39 @@ def assignment_command(client, workspace, group, role, revision=None, operation=
         "group_id": group, "role": role, "expected_revision": revision,
         "operation_id": str(operation or uuid4()), "confirmed": True,
     })
+
+
+def test_workspace_background_checks_respect_session_idle(engine, monkeypatch):
+    with browser() as client:
+        assert login(client).status_code == 200
+        assert change(client, LOCAL_PASSWORD).status_code == 200
+        bind_administration(client)
+        workspace = workspace_command(client, "Idle policy workspace").json()["workspace_id"]
+        digest = sha256(client.cookies[COOKIE].encode()).digest()
+        statement = "SELECT last_seen_at FROM local_sessions WHERE token_hash = :digest"
+        baseline = scalar(engine, statement, digest=digest)
+        current = baseline
+        monkeypatch.setattr(auth_service, "now", lambda: current)
+        monkeypatch.setattr(auth_routes, "now", lambda: current)
+        endpoint = f"{WORKSPACES}/effective?id={workspace}"
+        idle = timedelta(minutes=60)
+        tick = timedelta(seconds=15)
+        for elapsed in (tick, tick * 2):
+            current = baseline + elapsed
+            assert client.get(endpoint).json()[0]["role"] == "owner"
+            assert scalar(engine, statement, digest=digest) == baseline
+        current = baseline + idle - tick
+        assert client.get(f"{WORKSPACES}/{workspace}").status_code == 200
+        activity = scalar(engine, statement, digest=digest)
+        assert activity == current
+        for current in (baseline + idle, activity + idle - tick, activity + idle):
+            response = client.get(endpoint)
+            if current < activity + idle:
+                assert response.json()[0]["role"] == "owner"
+            else:
+                assert response.status_code == 401
+                assert response.json() == {"code": "no_session"}
+            assert scalar(engine, statement, digest=digest) == activity
 
 
 def assignment_revision(client, workspace, group):

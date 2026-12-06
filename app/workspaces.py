@@ -147,7 +147,7 @@ def read_open_workspaces(request: Request, source: Source,
                          id: Annotated[list[UUID], Query(min_length=1, max_length=OPEN_WORKSPACES_BATCH_LIMIT)],
                          ) -> list[WorkspaceSummary]:
     with Session(request.app.state.auth_engine) as db, db.begin():
-        actor = context_actor(db, request)
+        actor = context_actor(db, request, record_activity=False)
         return workspace_summaries(db, actor.user.id, workspace_ids=id)
 
 

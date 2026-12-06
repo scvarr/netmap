@@ -124,6 +124,7 @@ function App() {
   const workspaceReadVersion = useRef(0);
   const backgroundWorkspaceRead = useRef<AbortController | null>(null);
   const workspaceFocusCheck = useRef(false);
+  const directoryEditor = useRef<{ id: string; setCanEdit: (allowed: boolean) => void } | null>(null);
   const workspaceDrafts = useRef<Record<string, WorkspaceDraft>>({});
   const [, renderDrafts] = useState(0);
   const [workspaceNotice, setWorkspaceNotice] = useState<CheckedWorkspace['error']>();
@@ -207,7 +208,10 @@ function App() {
         if (!checked.data.workspace.can_manage_access && context) forgetAccessOutcome(context, checked.id);
         revealWorkspace(checked.data, checked.surface);
       }
-      else if (checked?.error === 'workspace_unavailable') dropWorkspace(checked.id);
+      else if (checked?.error === 'workspace_unavailable') {
+        dropWorkspace(checked.id);
+        setDeniedWorkspace(new Set([checked.id]));
+      }
       if (destination === '/start' || destination === '/settings' || destination === '/workspaces' ||
           destination === '/administration/users' || destination === '/administration/groups') {
         applicationRoute.current = destination;
@@ -262,6 +266,7 @@ function App() {
   function clearWorkspaceContext() {
     backgroundWorkspaceRead.current?.abort();
     workspaceFocusCheck.current = false;
+    directoryEditor.current = null;
     const context = sessionContext.current;
     if (context) forgetSessionAccessOutcomes(context);
     updateWorkspaces(() => []);
@@ -281,8 +286,16 @@ function App() {
     updateWorkspaces((roots) => roots.filter((root) => root.data.workspace.id !== id));
     delete workspaceDrafts.current[id];
     workspaceOperation.forgetRefresh(id);
-    setDeniedWorkspace((previous) => new Set([...(previous ?? []), id]));
-    setDirectoryVersion((version) => version + 1);
+  }
+
+  function watchDirectoryEditor(id: string, setCanEdit: (allowed: boolean) => void) {
+    const target = { id, setCanEdit };
+    directoryEditor.current = target;
+    void refreshOpenWorkspaces();
+    return () => {
+      if (directoryEditor.current !== target) return;
+      directoryEditor.current = null;
+    };
   }
 
   async function checkWorkspace(path: string, context?: string): Promise<CheckedWorkspace | null> {
@@ -306,13 +319,17 @@ function App() {
     }
   }
 
-  function workspaceDenied(error: unknown, workspaceId?: string) {
+  function workspaceDenied(error: unknown, workspaceId?: string, refreshDirectory = true) {
     if (sessionDenied(error)) {
       invalidateSession();
       return true;
     }
     if (isWorkspaceUnavailable(error) && workspaceId) {
       dropWorkspace(workspaceId);
+      if (refreshDirectory) {
+        setDeniedWorkspace(new Set([workspaceId]));
+        setDirectoryVersion((version) => version + 1);
+      }
       if (workspaceLocation(window.location.pathname)?.id === workspaceId) {
         history.replaceState(null, '', '/workspaces');
         lastPath.current = '/workspaces';
@@ -328,6 +345,7 @@ function App() {
       return true;
     }
     if (error instanceof WorkspaceError && error.code === 'workspace_metadata_denied' && workspaceId) {
+      if (directoryEditor.current?.id === workspaceId) directoryEditor.current.setCanEdit(false);
       void refreshWorkspaceAuthority(workspaceId);
       setDirectoryVersion((version) => version + 1);
       return true;
@@ -337,6 +355,7 @@ function App() {
 
   function updateWorkspaceAuthority(workspace: Workspace) {
     const id = workspace.id;
+    if (directoryEditor.current?.id === id) directoryEditor.current.setCanEdit(workspace.can_edit_metadata);
     const root = openedWorkspaces.current.find((entry) => entry.data.workspace.id === id);
     if (!root) return;
     if (!workspace.can_manage_access && sessionContext.current) forgetAccessOutcome(sessionContext.current, id);
@@ -378,7 +397,8 @@ function App() {
   async function refreshOpenWorkspaces() {
     const context = sessionContext.current;
     if (!context || document.hidden || backgroundWorkspaceRead.current || busy.current) return;
-    const ids = openedWorkspaces.current.map(({ data }) => data.workspace.id);
+    const editor = directoryEditor.current;
+    const ids = [...new Set([...openedWorkspaces.current.map(({ data }) => data.workspace.id), ...(editor ? [editor.id] : [])])];
     if (!ids.length) return;
     const version = workspaceReadVersion.current;
     const controller = new AbortController();
@@ -389,20 +409,24 @@ function App() {
         const query = new URLSearchParams(ids.slice(offset, offset + openWorkspacesBatchLimit).map((id) => ['id', id]));
         const rows = await workspaceRequest<Workspace[]>(context, '/effective?' + query, undefined, controller.signal);
         for (const workspace of rows) summaries.set(workspace.id, workspace);
-        if (controller.signal.aborted || sessionContext.current !== context || workspaceReadVersion.current !== version) return;
+        if (controller.signal.aborted || sessionContext.current !== context || workspaceReadVersion.current !== version ||
+            directoryEditor.current !== editor) return;
       }
-      let accessChanged = false;
+      const edited = editor && summaries.get(editor.id);
+      if (editor && edited) editor.setCanEdit(edited.can_edit_metadata);
+      const missing = ids.filter((id) => !summaries.has(id));
+      if (missing.length) {
+        setDeniedWorkspace(new Set(missing));
+        for (const id of missing) workspaceDenied(new WorkspaceError('workspace_unavailable'), id, false);
+      }
       for (const { data: { workspace: previous } } of openedWorkspaces.current) {
         const current = summaries.get(previous.id);
-        if (!current) workspaceDenied(new WorkspaceError('workspace_unavailable'), previous.id);
-        else if (current.role !== previous.role || current.metadata_revision !== previous.metadata_revision ||
+        if (current && (current.role !== previous.role || current.metadata_revision !== previous.metadata_revision ||
             current.can_manage_access !== previous.can_manage_access ||
-            current.can_edit_metadata !== previous.can_edit_metadata) {
+            current.can_edit_metadata !== previous.can_edit_metadata)) {
           updateWorkspaceAuthority(current);
-          accessChanged = true;
         }
       }
-      if (accessChanged) setDirectoryVersion((value) => value + 1);
     } catch (error) {
       if (!controller.signal.aborted && sessionContext.current === context && workspaceReadVersion.current === version &&
           sessionDenied(error)) invalidateSession();
@@ -1007,7 +1031,7 @@ function App() {
               filter={directoryFilter} setFilter={setDirectoryFilter} version={directoryVersion} busy={authBusy}
               operation={workspaceOperation} open={openWorkspace} onDenied={workspaceDenied}
               onDraftChange={(dirty) => { directoryDirty.current = dirty; }} discardVersion={directoryDiscard}
-              deniedWorkspace={deniedWorkspace} readMetadata={readWorkspaceMetadata} />
+              deniedWorkspace={deniedWorkspace} readMetadata={readWorkspaceMetadata} watchEditor={watchDirectoryEditor} />
           </div>}
           {start && failure && <p className="notice error" role="alert">{copy[failure]}</p>}
           {view === 'unavailable' && (

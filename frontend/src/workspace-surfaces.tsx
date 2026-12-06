@@ -166,27 +166,30 @@ type Editor = { workspace: Workspace | null; metadata: Metadata; returnFocus: HT
   conflicted?: boolean; reviewed?: Workspace };
 
 export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, version, busy, operation,
-  open, onDenied, onDraftChange, discardVersion, deniedWorkspace, readMetadata }: {
+  open, onDenied, onDraftChange, discardVersion, deniedWorkspace, readMetadata, watchEditor }: {
   visible: boolean; context: string; copy: WorkspaceCopy; filter: string; setFilter: (filter: string) => void;
   version: number; busy: boolean; operation: WorkspaceOperation; open: (id: string) => void;
   onDenied: (error: unknown, workspaceId?: string) => boolean;
   onDraftChange: (dirty: boolean) => void; discardVersion: number; deniedWorkspace?: ReadonlySet<string>;
   readMetadata: ReadWorkspaceMetadata;
+  watchEditor: (id: string, setCanEdit: (allowed: boolean) => void) => () => void;
 }) {
   const [results, setResults] = useState<WorkspaceListResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [editing, setEditing] = useState<Editor | null>(null);
+  const [canEdit, setCanEdit] = useState(true);
   const search = useRef<HTMLInputElement>(null);
   const editingRef = useRef<Editor | null>(null);
+  const listRead = useRef<AbortController | null>(null);
   const formDraft = editing && metadataOf(editing.workspace);
   const dirty = Boolean(editing && formDraft &&
     (editing.metadata.name !== formDraft.name || editing.metadata.description !== formDraft.description));
   const blocked = busy || operation.running || operation.id !== null || operation.refresh !== null;
   const staleEditor = editing?.conflicted;
-  const metadataDenied = !!editing?.workspace && results?.items.find(({ id }) => id === editing.workspace?.id)
-    ?.can_edit_metadata === false;
+  const editorWorkspaceId = editing?.workspace?.id;
+  const metadataDenied = !!editorWorkspaceId && !canEdit;
   const identifiers = workspaceIdentifiers(results?.items ?? []);
   const apply = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (visible && editing?.reviewed && !staleEditor) apply.current?.focus(); },
@@ -205,10 +208,20 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
   }, [visible, context]);
 
   useLayoutEffect(() => {
+    if (!deniedWorkspace) return;
+    listRead.current?.abort();
+    setLoading(false);
+    setResults((previous) => previous && { ...previous, items: previous.items.filter(({ id }) => !deniedWorkspace.has(id)) });
+    const id = editingRef.current?.workspace?.id;
+    if (id && deniedWorkspace.has(id)) setEditor(null);
+  }, [deniedWorkspace]);
+
+  useLayoutEffect(() => {
     setFailed(false);
     setLoading(visible);
     if (!visible) return;
     const controller = new AbortController();
+    listRead.current = controller;
     const timer = window.setTimeout(async () => {
       try {
         const response = await workspaceRequest<WorkspaceListResult>(
@@ -227,19 +240,24 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
       }
     }, filter ? 180 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [visible, context, filter, version, retry, deniedWorkspace]);
+  }, [visible, context, filter, version, retry]);
+
+  useLayoutEffect(() => {
+    if (!visible || !editorWorkspaceId) return;
+    return watchEditor(editorWorkspaceId, (allowed) => {
+      setCanEdit(allowed);
+      setResults((previous) => previous && { ...previous, items: previous.items.map((workspace) =>
+        workspace.id === editorWorkspaceId && workspace.can_edit_metadata !== allowed
+          ? { ...workspace, can_edit_metadata: allowed } : workspace) });
+    });
+  }, [visible, context, editorWorkspaceId]);
 
   useEffect(() => { setEditor(null); }, [discardVersion]);
-  useEffect(() => {
-    if (!deniedWorkspace) return;
-    setResults((previous) => previous && { ...previous, items: previous.items.filter(({ id }) => !deniedWorkspace.has(id)) });
-    const id = editingRef.current?.workspace?.id;
-    if (id && deniedWorkspace.has(id)) setEditor(null);
-  }, [deniedWorkspace]);
   useEffect(() => () => { editingRef.current = null; onDraftChange(false); }, []);
 
   function edit(workspace: Workspace | null, returnFocus: HTMLElement) {
     operation.dismiss();
+    setCanEdit(workspace?.can_edit_metadata ?? true);
     setEditor({ workspace, metadata: metadataOf(workspace), returnFocus });
   }
 
@@ -305,7 +323,8 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
           <MetadataFields copy={copy} metadata={editing.metadata} autoFocus readOnly={metadataDenied}
             change={(metadata) => setEditor({ ...editing, metadata })} />
         </fieldset>
-        {staleEditor && editing.workspace && <WorkspaceConflict copy={copy} id={editing.workspace.id}
+        {metadataDenied && <p className="notice" role="status">{copy.metadataDraftRetained}</p>}
+        {!metadataDenied && staleEditor && editing.workspace && <WorkspaceConflict copy={copy} id={editing.workspace.id}
           readMetadata={readMetadata} useRevision={(current) => {
             operation.dismiss();
             setEditor({ ...editing, workspace: current, conflicted: false, reviewed: current });

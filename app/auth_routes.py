@@ -125,13 +125,15 @@ def authorise(
     return signed_in
 
 
-def context_actor(db: Session, request: Request, *, lock_access: bool = False) -> SignedIn:
+def context_actor(db: Session, request: Request, *, lock_access: bool = False,
+                  record_activity: bool = True) -> SignedIn:
     # Access writers take the policy lock exclusively before any account lock and hold it through commit.
     policy = effective_policy(lock_policy(db, write=lock_access))
     actor = authorise(db, request, full=True, policy=policy)
     if request.headers.getlist("x-netmap-settings-context") != [settings_context(actor)]:
         raise Denied("session_changed", 409, actor)
-    actor.session.last_seen_at = now()
+    if record_activity:
+        actor.session.last_seen_at = now()
     return actor
 
 

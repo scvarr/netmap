@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -103,6 +103,40 @@ test('Workspace access follows effective roles across independent browser sessio
     expect(writes).toBe(1);
     await expect(page.getByRole('row', { name: new RegExp(login) })).toBeVisible();
     await page.unroute('**/api/auth/workspaces/*/access');
+    let committed!: (id: string) => void;
+    let releaseWrite!: () => void;
+    const pending = new Promise<string>((resolve) => { committed = resolve; });
+    const releaseResponse = new Promise<void>((resolve) => { releaseWrite = resolve; });
+    await page.route('**/api/auth/workspaces/*/access', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      writes++;
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      committed(route.request().postDataJSON().operation_id);
+      await releaseResponse;
+      await route.fulfill({ response });
+    });
+    const userRow = page.getByRole('row', { name: new RegExp(login) });
+    await userRow.getByRole('button', { name: 'Изменить роль' }).click();
+    await dialog.getByRole('combobox', { name: 'Роль', exact: true }).selectOption('reader');
+    await dialog.getByRole('button', { name: 'Применить' }).click();
+    const intent = await pending;
+    const deliveredWrite = page.waitForResponse((response) =>
+      response.url().endsWith('/access') && response.request().method() === 'POST');
+    try {
+      await page.getByRole('button', { name: 'Общая карта', exact: true }).click();
+      await expect(page.getByRole('table', { name: 'Доступ' })).toHaveCount(0);
+    } finally { releaseWrite(); }
+    await deliveredWrite;
+    const readReceipt = '**/api/auth/workspaces/*/access/operations/' + intent;
+    await page.route(readReceipt, (route) => route.abort(), { times: 1 });
+    await page.getByRole('button', { name: 'Доступ', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Проверить исход' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Назначение обновлено.')).toBeVisible();
+    expect(writes).toBe(2);
+    await page.unroute('**/api/auth/workspaces/*/access');
+    await changeRole('owner');
     const search = page.getByRole('searchbox', { name: 'Поиск назначений' });
     await search.fill('absent');
     await expect(page.getByRole('columnheader', { name: 'Тип группы' })).toBeVisible();
@@ -195,13 +229,57 @@ test('Workspace access follows effective roles across independent browser sessio
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.screenshot({ path: info.outputPath('workspace-access-en-dark.png') });
     await changeRole('owner');
+    await another.goto('/workspaces');
+    const filter = another.getByRole('searchbox', { name: 'Поиск сети по названию' });
+    await filter.fill(sharedName);
+    await another.getByRole('row', { name: new RegExp(sharedName) })
+      .getByRole('button', { name: 'Изменить свойства' }).click();
+    const properties = another.getByRole('dialog', { name: 'Изменить свойства' });
+    const draft = properties.getByLabel('Название', { exact: true });
+    await draft.fill('Черновик из списка');
+    await expect(another.getByRole('tab', { name: sharedName, exact: true })).toHaveCount(0);
+    const current = await ownerApi.get(workspaceApi + '/' + shared);
+    await ownerApi.post(workspaceApi, { action: 'edit', workspace_id: shared,
+      expected_revision: current.metadata_revision, metadata: { name: 'Смена имени ' + suffix } });
+    await another.bringToFront();
+    await another.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(another.getByText('Нет доступных сетей по этому запросу.')).toBeVisible();
+    await changeRole('reader');
+    let directoryReadFailed = false;
+    await another.route(effective, async (route) => {
+      await route.fulfill({ status: 503, json: { code: 'unavailable' } });
+      directoryReadFailed = true;
+    }, { times: 1 });
+    await expect.poll(async () => {
+      await another.evaluate(() => window.dispatchEvent(new Event('focus')));
+      return directoryReadFailed;
+    }).toBe(true);
+    await expect(draft).toHaveValue('Черновик из списка');
+    await another.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(draft).not.toBeEditable();
+    await expect(properties.getByRole('button', { name: 'Применить' })).toHaveCount(0);
+    await another.screenshot({ path: info.outputPath('directory-draft-after-downgrade.png') });
+    await changeRole(null);
+    await another.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(properties).toHaveCount(0);
+    await changeRole('owner');
     const ownerRow = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: ownerLogin, exact: true }) });
     await ownerRow.getByRole('button', { name: 'Revoke assignment' }).click();
     await page.getByRole('dialog', { name: 'Revoke assignment' }).getByRole('button', { name: 'Apply' }).click();
     await expect(page).toHaveURL(/\/workspaces$/);
-    await expect(page.getByRole('tab', { name: sharedName, exact: true })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: new RegExp(suffix) })).toHaveCount(0);
+    await another.clock.install();
     await another.goto('/workspaces/' + shared + '/map');
     await expect(another.getByText('Роль · Владелец')).toBeVisible();
+    const cookie = (await anotherContext.cookies()).find(({ name }) => name === 'netmap_dev_session')!;
+    const digest = createHash('sha256').update(cookie.value).digest('hex');
+    const project = process.env.NETMAP_TEST_PROJECT;
+    if (project !== 'netmap-r01-06-browser') throw new Error('Supply the isolated R01-06 browser project.');
+    execFileSync('docker', ['exec', project + '-db-1', 'psql', '-U', 'netmap', '-d', 'netmap_r0106', '-c',
+      "UPDATE local_sessions SET last_seen_at = now() - interval '61 minute' WHERE token_hash = decode('" + digest + "','hex')"]);
+    await another.clock.fastForward(15_001);
+    await expect(another).toHaveURL(/\/login$/);
+    await expect(another.getByRole('tablist', { name: 'Рабочие контексты' })).toHaveCount(0);
   } finally {
     await context.close();
     await anotherContext.close();

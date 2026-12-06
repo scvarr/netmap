@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { readTrackedIntent, removeTrackedIntent, storeTrackedIntent } from './operation-receipt';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { ownsTrackedIntent, readTrackedIntent, removeTrackedIntent, storeTrackedIntent } from './operation-receipt';
 import { sessionDenied, WorkspaceError, workspaceRequest, type WorkspaceAccessChange, type WorkspaceRole } from './workspace-api';
 import type { WorkspaceCopy } from './workspace-i18n';
 import { isWorkspaceUnavailable, WorkspaceDialog } from './workspace-surfaces';
@@ -46,6 +46,7 @@ export function WorkspaceAccessSurface({ context, workspaceId, copy, onDenied, o
   const [editor, setEditor] = useState<Editor | null>(null);
   const [feedback, setFeedback] = useState<Feedback>();
   const [tracking, setTracking] = useState(() => readTrackedIntent(key));
+  const trackedId = useRef(tracking);
   const [running, setRunning] = useState(false);
   const active = useRef(false);
   const operation = useRef(false);
@@ -64,10 +65,13 @@ export function WorkspaceAccessSurface({ context, workspaceId, copy, onDenied, o
     return false;
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     active.current = true;
-    if (tracking) void check(tracking);
     return () => { active.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (trackedId.current) void check(trackedId.current);
   }, []);
 
   useEffect(() => {
@@ -88,10 +92,19 @@ export function WorkspaceAccessSurface({ context, workspaceId, copy, onDenied, o
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [context, base, filter, version]);
 
+  function owns(id: string) {
+    return active.current && ownsTrackedIntent(key, trackedId.current, id);
+  }
+
+  function finishTracking(id: string) {
+    removeTrackedIntent(key, id);
+    trackedId.current = null;
+    setTracking(null);
+  }
+
   function record(id: string, { status }: Outcome) {
-    if (status !== 'unknown') removeTrackedIntent(key, id);
-    if (!active.current) return;
-    if (status !== 'unknown') setTracking(null);
+    if (!owns(id)) return;
+    if (status !== 'unknown') finishTracking(id);
     if (status === 'applied' || status === 'revision_conflict') {
       setVersion((previous) => previous + 1);
       onChanged();
@@ -102,15 +115,16 @@ export function WorkspaceAccessSurface({ context, workspaceId, copy, onDenied, o
   }
 
   async function readOutcome(id: string) {
+    if (!owns(id)) return;
     try {
       record(id, await workspaceRequest<Outcome>(context, base + '/operations/' + id));
     } catch (error) {
-      if (!denied(error) && active.current) setFeedback('unknown');
+      if (owns(id) && !denied(error)) setFeedback('unknown');
     }
   }
 
   async function check(id: string) {
-    if (operation.current) return;
+    if (operation.current || !owns(id)) return;
     operation.current = true;
     setRunning(true);
     try { await readOutcome(id); }
@@ -121,9 +135,10 @@ export function WorkspaceAccessSurface({ context, workspaceId, copy, onDenied, o
   }
 
   async function submit(change: WorkspaceAccessChange) {
-    if (operation.current || tracking) return;
+    if (operation.current || trackedId.current || readTrackedIntent(key)) return;
     const id = crypto.randomUUID();
     operation.current = true;
+    trackedId.current = id;
     storeTrackedIntent(key, id);
     setTracking(id);
     setRunning(true);
@@ -132,7 +147,7 @@ export function WorkspaceAccessSurface({ context, workspaceId, copy, onDenied, o
     try {
       record(id, await workspaceRequest<Outcome>(context, base, { ...change, operation_id: id, confirmed: true }));
     } catch (error) {
-      if (!denied(error)) await readOutcome(id);
+      if (owns(id) && !denied(error)) await readOutcome(id);
     } finally {
       operation.current = false;
       if (active.current) setRunning(false);
@@ -159,8 +174,8 @@ export function WorkspaceAccessSurface({ context, workspaceId, copy, onDenied, o
         <button type="button" onClick={() => void check(tracking)}>{copy.check}</button>
         <button type="button" onClick={() => {
           if (!window.confirm(copy.stopTrackingPrompt)) return;
-          removeTrackedIntent(key, tracking);
-          setTracking(null);
+          if (!owns(tracking)) return;
+          finishTracking(tracking);
           setFeedback(undefined);
           setVersion((previous) => previous + 1);
         }}>{copy.stopTracking}</button>
