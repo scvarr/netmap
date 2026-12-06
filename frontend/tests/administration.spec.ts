@@ -62,8 +62,9 @@ test('Workspace access follows effective roles across independent browser sessio
     client.post(workspaceApi, { action: 'create', metadata: { name } });
   const { workspace_id: shared } = await create(ownerApi, sharedName);
   const access = workspaceApi + '/' + shared + '/access';
-  const context = await browser.newContext({ baseURL });
-  const anotherContext = await browser.newContext({ baseURL });
+  const viewport = page.viewportSize();
+  const context = await browser.newContext({ baseURL, viewport });
+  const anotherContext = await browser.newContext({ baseURL, viewport });
   const member = await context.newPage();
   const another = await anotherContext.newPage();
   await member.clock.install();
@@ -229,11 +230,72 @@ test('Workspace access follows effective roles across independent browser sessio
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.screenshot({ path: info.outputPath('workspace-access-en-dark.png') });
     await changeRole('owner');
+    await member.bringToFront();
+    await member.getByRole('button', { name: 'Сети', exact: true }).click();
+    const memberFilter = member.getByRole('searchbox', { name: 'Поиск сети по названию' });
+    await memberFilter.fill(sharedName);
+    const sharedRow = member.getByRole('row', { name: new RegExp(sharedName) });
+    const editShared = sharedRow.getByRole('button', { name: 'Изменить свойства' });
+    await expect(editShared).toBeVisible();
+    await sharedRow.getByRole('button', { name: 'Открыть' }).click();
+    await expect(member.getByText('Роль · Владелец')).toBeVisible();
+    await member.getByRole('button', { name: 'Сети', exact: true }).click();
+    await expect(editShared).toBeVisible();
+    const directoryRoute = '**/api/auth/workspaces?q=*';
+    let capturedOwnerList!: () => void;
+    let releaseOwnerList!: () => void;
+    const ownerListCaptured = new Promise<void>((resolve) => { capturedOwnerList = resolve; });
+    const ownerListRelease = new Promise<void>((resolve) => { releaseOwnerList = resolve; });
+    let listReads = 0;
+    await member.route(directoryRoute, async (route) => {
+      listReads++;
+      const response = await route.fetch();
+      capturedOwnerList();
+      await ownerListRelease;
+      await route.fulfill({ response });
+    });
+    await memberFilter.fill(sharedName + ' ');
+    await ownerListCaptured;
+    try {
+      await changeRole('reader');
+      await member.clock.fastForward(15_001);
+      await expect(editShared).toHaveCount(0);
+      await expect(memberFilter).toBeFocused();
+    } finally { releaseOwnerList(); }
+    await expect(member.locator('.workspace-directory tbody')).toHaveAttribute('aria-busy', 'false');
+    await expect(editShared).toHaveCount(0);
+    await expect(memberFilter).toBeFocused();
+    await expect(member.getByRole('columnheader', { name: 'Действия' })).toBeVisible();
+    await member.screenshot({ path: info.outputPath('workspace-directory-reader-after-late-list.png') });
+    await changeRole('owner');
+    await member.clock.fastForward(15_001);
+    await expect(editShared).toBeVisible();
+    await editShared.focus();
+    await changeRole(null);
+    await member.clock.fastForward(15_001);
+    await expect(sharedRow).toHaveCount(0);
+    await expect(member.getByRole('tab', { name: sharedName, exact: true })).toHaveCount(0);
+    await expect(member.getByRole('tab', { name: ownName, exact: true })).toBeVisible();
+    await expect(memberFilter).toBeFocused();
+    await expect(memberFilter).toHaveValue(sharedName + ' ');
+    expect(listReads).toBe(1);
+    await member.unroute(directoryRoute);
+    await changeRole('owner');
+
     await another.goto('/workspaces');
     const filter = another.getByRole('searchbox', { name: 'Поиск сети по названию' });
     await filter.fill(sharedName);
-    await another.getByRole('row', { name: new RegExp(sharedName) })
-      .getByRole('button', { name: 'Изменить свойства' }).click();
+    const editProperties = another.getByRole('row', { name: new RegExp(sharedName) })
+      .getByRole('button', { name: 'Изменить свойства' });
+    await expect(editProperties).toBeVisible();
+    let releaseFilter!: () => void;
+    const filterRelease = new Promise<void>((resolve) => { releaseFilter = resolve; });
+    await another.route(directoryRoute, async (route) => {
+      await filterRelease;
+      await route.continue();
+    }, { times: 1 });
+    await filter.fill(sharedName + ' ');
+    await editProperties.click();
     const properties = another.getByRole('dialog', { name: 'Изменить свойства' });
     const draft = properties.getByLabel('Название', { exact: true });
     await draft.fill('Черновик из списка');
@@ -241,8 +303,7 @@ test('Workspace access follows effective roles across independent browser sessio
     const current = await ownerApi.get(workspaceApi + '/' + shared);
     await ownerApi.post(workspaceApi, { action: 'edit', workspace_id: shared,
       expected_revision: current.metadata_revision, metadata: { name: 'Смена имени ' + suffix } });
-    await another.bringToFront();
-    await another.evaluate(() => window.dispatchEvent(new Event('focus')));
+    releaseFilter();
     await expect(another.getByText('Нет доступных сетей по этому запросу.')).toBeVisible();
     await changeRole('reader');
     let directoryReadFailed = false;
@@ -657,6 +718,11 @@ test('network roots, private URLs, draft closing and receipt recovery', async ({
 
   // Exercise the client boundary on revocation of a previously verified context.
   const revokedId = new URL(alphaUrl).pathname.split('/')[2];
+  let automaticListReads = 0;
+  await page.route('**/api/auth/workspaces?q=*', (route) => {
+    automaticListReads++;
+    return route.continue();
+  });
   await page.route('**/api/auth/workspaces/effective?*', async (route) => {
     const response = await route.fetch();
     const workspaces = await response.json() as { id: string }[];
@@ -667,6 +733,8 @@ test('network roots, private URLs, draft closing and receipt recovery', async ({
   await expect(page.getByText('Запрошенная сеть недоступна.')).toBeVisible();
   await expect(roots.getByRole('tab', { name: renamed })).toHaveCount(0);
   await expect(page.getByText('В сети пока нет объектов.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Загрузить сети' })).toBeVisible();
+  expect(automaticListReads).toBe(0);
 
   await page.getByRole('button', { name: 'Администрирование', exact: true }).click();
   await page.getByRole('button', { name: 'Группы', exact: true }).click();

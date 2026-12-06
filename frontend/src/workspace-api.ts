@@ -10,6 +10,12 @@ export type Workspace = {
   id: string; name: string; description: string | null; metadata_revision: string; active: boolean;
   role: WorkspaceRole; can_read: boolean; can_write: boolean; can_edit_metadata: boolean; can_manage_access: boolean;
 };
+export type WorkspacePermissions = Pick<Workspace,
+  'role' | 'can_read' | 'can_write' | 'can_edit_metadata' | 'can_manage_access'>;
+
+export function workspacePermissions({ role, can_read, can_write, can_edit_metadata, can_manage_access }: Workspace) {
+  return { role, can_read, can_write, can_edit_metadata, can_manage_access };
+}
 export type WorkspaceAccessChange = { group_id: string; expected_revision: string | null; role: WorkspaceRole | null };
 export type SystemMap = { workspace: Workspace; id: string };
 export type WorkspaceListResult = { items: Workspace[]; can_create: boolean };

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   WorkspaceError, workspaceDescriptionLimit, workspaceNameLimit, workspaceRequest,
-  type Metadata, type Workspace, type WorkspaceListResult, type WorkspaceOperation,
+  type Metadata, type Workspace, type WorkspaceListResult, type WorkspaceOperation, type WorkspacePermissions,
 } from './workspace-api';
 import type { WorkspaceCopy } from './workspace-i18n';
 
@@ -165,14 +165,26 @@ export function WorkspaceOperationNotice({ operation, copy }: { operation: Works
 type Editor = { workspace: Workspace | null; metadata: Metadata; returnFocus: HTMLElement;
   conflicted?: boolean; reviewed?: Workspace };
 
+export type DirectoryPermissions = ReadonlyMap<string, Partial<WorkspacePermissions> | null>;
+
+function applyDirectoryPermissions(result: WorkspaceListResult, permissions: DirectoryPermissions): WorkspaceListResult {
+  return { ...result, items: result.items.flatMap((workspace) => {
+    const updated = permissions.get(workspace.id);
+    if (updated === null) return [];
+    return updated ? [{ ...workspace, ...updated }] : [workspace];
+  }) };
+}
+
 export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, version, busy, operation,
-  open, onDenied, onDraftChange, discardVersion, deniedWorkspace, readMetadata, watchEditor }: {
+  open, onDenied, onDraftChange, discardVersion, readMetadata, watchEditor, observePermissions, deferRead, readDirectory }: {
   visible: boolean; context: string; copy: WorkspaceCopy; filter: string; setFilter: (filter: string) => void;
   version: number; busy: boolean; operation: WorkspaceOperation; open: (id: string) => void;
   onDenied: (error: unknown, workspaceId?: string) => boolean;
-  onDraftChange: (dirty: boolean) => void; discardVersion: number; deniedWorkspace?: ReadonlySet<string>;
+  onDraftChange: (dirty: boolean) => void; discardVersion: number;
   readMetadata: ReadWorkspaceMetadata;
-  watchEditor: (id: string, setCanEdit: (allowed: boolean) => void) => () => void;
+  watchEditor: (id: string) => () => void;
+  observePermissions: (apply: (permissions: DirectoryPermissions) => void) => () => void;
+  deferRead: boolean; readDirectory: () => void;
 }) {
   const [results, setResults] = useState<WorkspaceListResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -182,7 +194,8 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
   const [canEdit, setCanEdit] = useState(true);
   const search = useRef<HTMLInputElement>(null);
   const editingRef = useRef<Editor | null>(null);
-  const listRead = useRef<AbortController | null>(null);
+  const pendingPermissions = useRef<Map<string, Partial<WorkspacePermissions> | null> | null>(null);
+  const rowFocus = useRef<{ control: Element; link: HTMLButtonElement | null } | null>(null);
   const formDraft = editing && metadataOf(editing.workspace);
   const dirty = Boolean(editing && formDraft &&
     (editing.metadata.name !== formDraft.name || editing.metadata.description !== formDraft.description));
@@ -207,28 +220,51 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
     setResults(null);
   }, [visible, context]);
 
-  useLayoutEffect(() => {
-    if (!deniedWorkspace) return;
-    listRead.current?.abort();
-    setLoading(false);
-    setResults((previous) => previous && { ...previous, items: previous.items.filter(({ id }) => !deniedWorkspace.has(id)) });
+  useLayoutEffect(() => observePermissions((permissions) => {
+    const control = document.activeElement;
+    const row = control?.closest<HTMLTableRowElement>('tr[data-workspace-id]');
+    if (control && row?.dataset.workspaceId && permissions.has(row.dataset.workspaceId)) {
+      rowFocus.current = { control, link: row.querySelector('.network-link') };
+    }
+    const pending = pendingPermissions.current;
+    if (pending) {
+      for (const [id, value] of permissions) {
+        const previous = pending.get(id);
+        if (previous === null && !value?.can_read) continue;
+        pending.set(id, value && { ...previous, ...value });
+      }
+    }
+    setResults((previous) => previous && applyDirectoryPermissions(previous, permissions));
     const id = editingRef.current?.workspace?.id;
-    if (id && deniedWorkspace.has(id)) setEditor(null);
-  }, [deniedWorkspace]);
+    if (!id) return;
+    const updated = permissions.get(id);
+    if (updated === null) setEditor(null);
+    else if (updated?.can_edit_metadata !== undefined) setCanEdit(updated.can_edit_metadata);
+  }), [context]);
+
+  useLayoutEffect(() => {
+    const previous = rowFocus.current;
+    rowFocus.current = null;
+    if (previous && !previous.control.isConnected && document.activeElement === document.body) {
+      if (previous.link?.isConnected) previous.link.focus();
+      else search.current?.focus();
+    }
+  }, [results]);
 
   useLayoutEffect(() => {
     setFailed(false);
-    setLoading(visible);
-    if (!visible) return;
+    setLoading(visible && !deferRead);
+    if (!visible || deferRead) return;
     const controller = new AbortController();
-    listRead.current = controller;
+    const permissions = new Map<string, Partial<WorkspacePermissions> | null>();
     const timer = window.setTimeout(async () => {
+      pendingPermissions.current = permissions;
       try {
         const response = await workspaceRequest<WorkspaceListResult>(
           context, '?q=' + encodeURIComponent(filter), undefined, controller.signal,
         );
         if (controller.signal.aborted) return;
-        setResults(response);
+        setResults(applyDirectoryPermissions(response, permissions));
         const editor = editingRef.current;
         if (editor && !editor.workspace && !response.can_create) setEditor(null);
       } catch (error) {
@@ -236,20 +272,20 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
         if (onDenied(error)) setResults(null);
         else setFailed(true);
       } finally {
+        if (pendingPermissions.current === permissions) pendingPermissions.current = null;
         if (!controller.signal.aborted) setLoading(false);
       }
     }, filter ? 180 : 0);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [visible, context, filter, version, retry]);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+      if (pendingPermissions.current === permissions) pendingPermissions.current = null;
+    };
+  }, [visible, context, filter, version, retry, deferRead]);
 
   useLayoutEffect(() => {
     if (!visible || !editorWorkspaceId) return;
-    return watchEditor(editorWorkspaceId, (allowed) => {
-      setCanEdit(allowed);
-      setResults((previous) => previous && { ...previous, items: previous.items.map((workspace) =>
-        workspace.id === editorWorkspaceId && workspace.can_edit_metadata !== allowed
-          ? { ...workspace, can_edit_metadata: allowed } : workspace) });
-    });
+    return watchEditor(editorWorkspaceId);
   }, [visible, context, editorWorkspaceId]);
 
   useEffect(() => { setEditor(null); }, [discardVersion]);
@@ -276,6 +312,10 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
 
   return <div className="administration workspace-directory">
     <div className="administration-toolbar">
+      {deferRead && <button type="button" className="primary" onClick={() => {
+        readDirectory();
+        search.current?.focus();
+      }}>{copy.readNetworks}</button>}
       {results?.can_create && <button className="primary" type="button" disabled={blocked}
         onClick={(event) => edit(null, event.currentTarget)}>{copy.create}</button>}
       <input className="workspace-search" ref={search} type="search" aria-label={copy.search} placeholder={copy.search}
@@ -288,7 +328,7 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
       <caption className="sr-only">{copy.networks}</caption>
       <colgroup><col className="workspace-name-column" /><col /><col className="workspace-actions-column" /></colgroup>
       <thead><tr><th scope="col">{copy.name}</th><th scope="col">{copy.description}</th><th scope="col">{copy.action}</th></tr></thead>
-      <tbody aria-busy={loading}>{results?.items.map((workspace) => <tr key={workspace.id}>
+      <tbody aria-busy={loading}>{results?.items.map((workspace) => <tr key={workspace.id} data-workspace-id={workspace.id}>
         <th scope="row"><button className="command network-link" type="button" disabled={busy}
           title={workspace.id} aria-description={workspace.id}
           onClick={() => open(workspace.id)}>{workspace.name}

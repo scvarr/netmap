@@ -1,7 +1,7 @@
 import type { Locale } from './i18n';
 
 const ru = {
-  networks: 'Сети', application: 'Приложение', contexts: 'Рабочие контексты',
+  networks: 'Сети', readNetworks: 'Загрузить сети', application: 'Приложение', contexts: 'Рабочие контексты',
   commands: 'Команды сети', map: 'Общая карта', properties: 'Свойства сети',
   access: 'Доступ', reader: 'Читатель', editor: 'Редактор', owner: 'Владелец', role: 'Роль',
   group: 'Группа', groupType: 'Тип группы', personal: 'Персональная', ordinary: 'Обычная',
@@ -38,7 +38,7 @@ const ru = {
 };
 
 const en: typeof ru = {
-  networks: 'Networks', application: 'Application', contexts: 'Work contexts',
+  networks: 'Networks', readNetworks: 'Load networks', application: 'Application', contexts: 'Work contexts',
   commands: 'Network commands', map: 'General map', properties: 'Network properties',
   access: 'Access', reader: 'Reader', editor: 'Editor', owner: 'Owner', role: 'Role',
   group: 'Group', groupType: 'Group type', personal: 'Personal', ordinary: 'Regular',
