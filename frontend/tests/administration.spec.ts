@@ -173,6 +173,78 @@ test('administration tabs, confirmed access changes and receipt recovery', async
   await expect(page.getByRole('button', { name: 'Администрирование', exact: true })).toBeVisible();
 });
 
+test('Windows uses one row per tab and keeps activate and close independent', async ({ page }, info) => {
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 1000 });
+  await signInAsAdministrator(page);
+
+  for (const [locale, theme, administration, windows, settings, users, groups, closeSettings, closeUsers, closeGroups] of [
+    ['ru', 'light', 'Администрирование', 'Окна', 'Настройки', 'Пользователи', 'Группы',
+      'Закрыть настройки', 'Закрыть пользователей', 'Закрыть группы'],
+    ['en', 'dark', 'Administration', 'Windows', 'Settings', 'Users', 'Groups',
+      'Close settings', 'Close Users', 'Close Groups'],
+  ]) {
+    await page.locator('[id="setting-ui.theme"]').selectOption(theme);
+    await page.locator('[id="setting-ui.locale"]').selectOption(locale);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+
+    const menu = page.getByRole('button', { name: windows, exact: true });
+    const popup = page.locator('#window-actions');
+    const activate = (name: string) => popup.getByRole('button', { name, exact: true });
+    const openFromAdministration = async (label: string) => {
+      await page.getByRole('button', { name: administration, exact: true }).click();
+      await page.getByRole('button', { name: label, exact: true }).click();
+      await expect(page.getByRole('tab', { name: label, exact: true })).toHaveAttribute('aria-selected', 'true');
+    };
+    await openFromAdministration(users);
+    await openFromAdministration(groups);
+
+    await menu.press('Enter');
+    const rows = popup.locator('.window-actions-row');
+    await expect(rows).toHaveCount(3);
+    for (const [index, [name, close]] of [[settings, closeSettings], [users, closeUsers], [groups, closeGroups]].entries()) {
+      const row = rows.nth(index);
+      const label = row.getByRole('button', { name, exact: true });
+      const cross = row.getByRole('button', { name: close, exact: true });
+      await expect(row.getByRole('button')).toHaveCount(2);
+      await expect(cross).toHaveAttribute('title', close);
+      await expect(cross).toHaveText('');
+      await expect(cross.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+      const [left, right] = await Promise.all([label.boundingBox(), cross.boundingBox()]);
+      expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
+      expect(left!.y).toBe(right!.y);
+    }
+    await expect(activate(groups)).toHaveAttribute('aria-current', 'true');
+    const background = (element: Element) => getComputedStyle(element).backgroundColor;
+    expect(await rows.nth(2).evaluate(background)).not.toBe(await rows.nth(1).evaluate(background));
+    await page.screenshot({ path: info.outputPath(`windows-${locale}-${theme}.png`) });
+
+    await expect(activate(settings)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(activate(closeSettings)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(activate(users)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/administration\/users$/);
+
+    await menu.click();
+    await expect(activate(users)).toHaveAttribute('aria-current', 'true');
+    await activate(closeGroups).click();
+    await expect(page.getByRole('tab', { name: groups, exact: true })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: users, exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/\/administration\/users$/);
+
+    await menu.press('Enter');
+    await activate(closeUsers).press('Enter');
+    await expect(page.getByRole('tab', { name: users, exact: true })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/start$/);
+    await page.getByRole('button', { name: settings, exact: true }).click();
+  }
+  await page.locator('[id="setting-ui.locale"]').selectOption('ru');
+  await page.locator('[id="setting-ui.theme"]').selectOption('system');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+});
+
 test('older response cannot clear a newer intent after reopening the tab', async ({ page }) => {
   const olderSettled = Promise.withResolvers<void>();
   const olderCommitted = Promise.withResolvers<string>();

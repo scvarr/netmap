@@ -248,15 +248,26 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 .windows-menu .popup-actions { width: min(166px, calc(100vw - 16px)); }
 .administration-menu .popup-actions { inset-inline: 0 auto; }
-.window-actions-row { display: grid; }
-.window-actions-row + .window-actions-row { border-top: 1px solid var(--border); }
+.window-actions-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-radius: var(--desktop-radius);
+}
+.window-actions-row[data-active="true"] { background: var(--over); }
+.window-actions-row[data-active="true"] .window-activate { font-weight: 650; }
+.window-actions-row[data-active="true"] .tab-close:hover { background: var(--surface); }
+.window-activate {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .popup-actions[hidden] { display: none; }
 .account-summary { display: grid; padding: 4px 6px; overflow-wrap: anywhere; border-bottom: 1px solid var(--border); }
 .account-summary span, .popup-note { color: var(--muted); font-size: 12px; }
 .popup-note { padding: 4px 6px; }
 .popup-note:focus { outline: none; }
-.popup-actions button { text-align: start; border-color: transparent; padding: 0 6px; }
-.popup-actions button[aria-current] { background: var(--over); }
+.popup-actions button:not(.tab-close) { text-align: start; border-color: transparent; padding: 0 6px; }
 
 .workspace-area { display: flex; flex-direction: column; }
 .work-tabs {

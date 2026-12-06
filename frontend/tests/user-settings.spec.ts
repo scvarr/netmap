@@ -421,12 +421,18 @@ test('policy draft protects tab close, submitted operation survives closing and 
   const send = Promise.withResolvers<void>();
   let posts = 0;
   try {
+    await page.getByRole('link', { name: 'NetMap' }).click();
+    await expect(page).toHaveURL(/\/start$/);
+    await page.getByRole('button', { name: 'Окна', exact: true }).click();
     page.once('dialog', async (dialog) => {
       expect(dialog.message()).toContain('неприменённые изменения');
       await dialog.dismiss();
     });
-    const close = page.getByRole('button', { name: 'Закрыть настройки' });
-    await close.click();
+    await page.locator('#window-actions').getByRole('button', { name: 'Закрыть настройки' }).click();
+    await expect(page).toHaveURL(/\/start$/);
+    await expect(page.getByRole('tab', { name: 'Настройки' })).toHaveAttribute('aria-selected', 'false');
+    await openSettings(page);
+    await page.getByRole('link', { name: 'Безопасность', exact: true }).click();
     await expect(resetDeadline(page)).toHaveValue(String(next));
     expect((await readPolicyForTest(page)).effective.reset_confirmation).toEqual(deadline);
 
@@ -451,7 +457,7 @@ test('policy draft protects tab close, submitted operation survives closing and 
     };
     page.on('dialog', dismissUnexpected);
     try {
-      await close.click();
+      await page.getByRole('button', { name: 'Закрыть настройки' }).click();
       await expect(page.getByRole('tablist')).toHaveCount(0);
       expect(closeDialogs).toEqual([]);
     } finally { page.off('dialog', dismissUnexpected); }

@@ -76,6 +76,15 @@ function followStart(event: MouseEvent<HTMLAnchorElement>, account: Account) {
   }
 }
 
+function TabCloseButton({ label, busy, onClick }: { label: string; busy: boolean; onClick: () => void }) {
+  return <button type="button" className="command tab-close" aria-label={label} title={label}
+    aria-disabled={busy || undefined} onClick={onClick}>
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+      <path d="m4 4 8 8m0-8-8 8" />
+    </svg>
+  </button>;
+}
+
 export function WorkTabs({ tabs, name, busy }: { tabs: WorkTab[]; name: string; busy: boolean }) {
   if (!tabs.length) return null;
   return <div className="work-tabs" role="tablist" aria-label={name}
@@ -93,12 +102,7 @@ export function WorkTabs({ tabs, name, busy }: { tabs: WorkTab[]; name: string; 
     {tabs.map((tab) => <div className="work-tab" data-active={tab.active} key={tab.id}>
       <button type="button" className="command" role="tab" id={tab.id} aria-selected={tab.active}
         aria-controls={tab.panel} aria-disabled={busy || undefined} onClick={tab.open}>{tab.label}</button>
-      <button type="button" className="command tab-close" aria-label={tab.closeLabel} title={tab.closeLabel}
-        aria-disabled={busy || undefined} onClick={tab.close}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-          <path d="m4 4 8 8m0-8-8 8" />
-        </svg>
-      </button>
+      <TabCloseButton label={tab.closeLabel} busy={busy} onClick={tab.close} />
     </div>)}
   </div>;
 }
@@ -128,9 +132,11 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
                 onClick={() => run(entry.open)}>{entry.label}</button>)}
             </CommandPopup>}
             <CommandPopup id="window-actions" label={copy.windows} className="windows-menu" busy={account.busy}>
-              {(run) => account.tabs.length ? account.tabs.map((tab) => <div className="window-actions-row" key={tab.id}>
-                <button type="button" aria-current={tab.active || undefined} onClick={() => run(tab.open)}>{tab.label}</button>
-                <button type="button" onClick={() => run(tab.close)}>{tab.closeLabel}</button>
+              {(run) => account.tabs.length ? account.tabs.map((tab) => <div className="window-actions-row"
+                data-active={tab.active} key={tab.id}>
+                <button type="button" className="command window-activate" aria-current={tab.active || undefined}
+                  aria-disabled={account.busy || undefined} onClick={() => run(tab.open)}>{tab.label}</button>
+                <TabCloseButton label={tab.closeLabel} busy={account.busy} onClick={() => run(tab.close)} />
               </div>) : <p className="popup-note" tabIndex={-1}>{copy.noWindows}</p>}
             </CommandPopup>
             <button type="button" className="command" aria-disabled={account.busy || undefined}
