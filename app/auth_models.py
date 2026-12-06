@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, LargeBinary, String
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, LargeBinary, String, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -14,6 +14,8 @@ APP_ACCESS = "app.access"
 AUTH_POLICY_ADMIN = "app.auth_policy.manage"
 AUTH_POLICY_ROLE_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582604")
 APP_ACCESS_ROLE_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582609")
+WORKSPACE_CREATE = "app.workspace.create"
+WORKSPACE_CREATE_ROLE_ID = UUID("5a8e7c01-4fe9-4ad9-bc0a-f88cc3582610")
 MANAGE_USERS = "app.users.manage"
 MANAGE_GROUPS = "app.groups.manage"
 MANAGE_MEMBERSHIP = "app.membership.manage"
@@ -107,6 +109,8 @@ class LoginThrottle(Base):
 
 class SecurityEvent(Base):
     __tablename__ = "security_audit"
+    __table_args__ = (Index("ux_security_audit_workspace_intent", "actor_id", "workspace_operation_id", unique=True,
+                            postgresql_where=text("workspace_operation_id IS NOT NULL")),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -117,6 +121,8 @@ class SecurityEvent(Base):
     operation_id: Mapped[UUID | None] = mapped_column(unique=True)
     policy_change: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     administration_change: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    workspace_operation_id: Mapped[UUID | None]
+    workspace_change: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class AdminPasswordReset(Base):

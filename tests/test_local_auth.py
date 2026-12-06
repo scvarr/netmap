@@ -12,9 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-from app import auth_routes, local_administration, user_settings
+from app import auth_routes, local_administration, user_settings, workspaces
 from app.auth_models import (
     ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS_ROLE_ID, AUTH_POLICY_ROLE_ID, LOCAL_ADMIN_ROLES,
+    WORKSPACE_CREATE_ROLE_ID,
 )
 from app.auth_policy import CATALOG, ConfigurationError, PolicyId, WebConfig
 from app.database import make_auth_engine
@@ -55,7 +56,10 @@ def event_count(engine, kind):
 
 @contextmanager
 def failing_audit(engine, kind):
-    assert kind in {"admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout", "auth_policy_change", "local_administration"}
+    assert kind in {
+        "admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout",
+        "auth_policy_change", "local_administration", "workspace_metadata",
+    }
     execute(engine, f"""
         CREATE FUNCTION integration_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
@@ -100,7 +104,7 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0006"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0007"
         with engine.connect() as conn:
             row = conn.execute(text("""
                 SELECT password_hash, must_change_password, current_password_failures, current_password_until
@@ -139,7 +143,7 @@ def deployed():
         assert scalar(engine, "SELECT id FROM app_groups") == ADMIN_GROUP_ID
         with engine.connect() as conn:
             assert set(conn.execute(text("SELECT role_id FROM app_role_assignments")).scalars()) == {
-                ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID, *LOCAL_ADMIN_ROLES.values(),
+                ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID, WORKSPACE_CREATE_ROLE_ID, *LOCAL_ADMIN_ROLES.values(),
             }
         old_hash = scalar(engine, "SELECT password_hash FROM local_users")
         assert old_hash.startswith("$argon2id$")
@@ -792,8 +796,15 @@ def test_policy_migrates_existing_initial_administrator(deployed):
             INSERT INTO security_audit (id, at, kind, actor_id, operation_id, policy_change)
             VALUES (gen_random_uuid(), now(), 'auth_policy_change', :admin, :receipt, '{"before": 1, "after": 2}')
         """, admin=ADMIN_ID, receipt=receipt_id)
+        assert command("alembic", "upgrade", "g2_0006", changes=env).returncode == 0
+        administration_id = uuid4()
+        execute(historic, """
+            INSERT INTO security_audit (id, at, kind, actor_id, operation_id, administration_change)
+            VALUES (gen_random_uuid(), now(), 'local_administration', :admin, :receipt, '{"scope":"application"}')
+        """, admin=ADMIN_ID, receipt=administration_id)
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0007"
         assert admin("bootstrap", changes=env) == "ready"
         assert scalar(historic, "SELECT password_hash FROM local_users") == "existing-hash"
         assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
@@ -808,8 +819,11 @@ def test_policy_migrates_existing_initial_administrator(deployed):
                       receipt=receipt_id) == {"before": 1, "after": 2}
         with historic.connect() as conn:
             assert set(conn.execute(text("SELECT role_id FROM app_role_assignments")).scalars()) == {
-                ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID, *LOCAL_ADMIN_ROLES.values(),
+                ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID, WORKSPACE_CREATE_ROLE_ID, *LOCAL_ADMIN_ROLES.values(),
             }
+        assert scalar(historic, "SELECT administration_change FROM security_audit WHERE operation_id = :receipt",
+                      receipt=administration_id) == {"scope": "application"}
+        assert scalar(historic, "SELECT count(*) FROM network_workspaces") == 0
         with historic.connect() as conn:
             assert tuple(conn.execute(text("""
                 SELECT failures, window_limit, window_cooldown FROM login_throttle
@@ -825,6 +839,7 @@ def test_policy_migrates_existing_initial_administrator(deployed):
 
 
 ADMINISTRATION = "/auth/administration"
+WORKSPACES = "/auth/workspaces"
 INITIAL_LOCAL_PASSWORD = "temporary initial local passphrase 041"
 LOCAL_PASSWORD = "user replacement local passphrase 041"
 
@@ -851,6 +866,220 @@ def applied(client, action, **fields):
 
 def create_local_user(client, login):
     return applied(client, "create_user", login=login, initial_password=INITIAL_LOCAL_PASSWORD)
+
+
+def workspace_command(client, name, *, operation=None, description=None, workspace=None, revision=None):
+    payload = {
+        "operation_id": str(operation or uuid4()), "confirmed": True,
+        "metadata": {"name": name, "description": description},
+    }
+    if workspace is None:
+        payload["action"] = "create"
+    else:
+        payload.update(action="edit", workspace_id=str(workspace), expected_revision=str(revision))
+    return client.post(WORKSPACES, json=payload)
+
+
+def local_workspace_user(admin_client, client, username, *, personal_access=True):
+    user = create_local_user(admin_client, username)
+    if personal_access:
+        applied(admin_client, "set_app_access", group_id=user["group_id"], granted=True)
+    else:
+        group = applied(admin_client, "create_group", name=username)["group_id"]
+        applied(admin_client, "set_membership", group_id=group, user_id=user["user_id"], member=True)
+        applied(admin_client, "set_app_access", group_id=group, granted=True)
+        user["access_group"] = group
+    assert login(client, INITIAL_LOCAL_PASSWORD, username).json()["state"] == "password_change_required"
+    assert client.get(WORKSPACES).json()["code"] == "password_change_required"
+    assert change(client, LOCAL_PASSWORD, INITIAL_LOCAL_PASSWORD).status_code == 200
+    bind_administration(client)
+    return user
+
+
+def test_workspace_creation_edit_isolation_and_atomic_audit(engine):
+    with browser() as administrator, browser("127.0.0.2") as first, browser("127.0.0.3") as second:
+        assert login(administrator).status_code == 200
+        assert change(administrator, LOCAL_PASSWORD).status_code == 200
+        bind_administration(administrator)
+        a = local_workspace_user(administrator, first, "r0105-workspace-alice")
+        b = local_workspace_user(administrator, second, "r0105-workspace-bob", personal_access=False)
+        assert first.get(WORKSPACES).json() == {"items": [], "can_create": False}
+        assert workspace_command(first, "Forbidden").json()["code"] == "workspace_create_denied"
+        applied(administrator, "set_workspace_create", group_id=a["group_id"], granted=True)
+        applied(administrator, "set_workspace_create", group_id=b["access_group"], granted=True)
+        assert first.get(ADMINISTRATION).status_code == 403
+        assert first.get("/auth/security-policy").status_code == 403
+        assert first.get(WORKSPACES, headers={"X-NetMap-Settings-Context": "stale"}).json()["code"] == "session_changed"
+        assert first.get(WORKSPACES).headers["cache-control"] == "no-store"
+        assert first.post(WORKSPACES, json={
+            "action": "create", "confirmed": 1, "operation_id": str(uuid4()), "metadata": {"name": "Unconfirmed"},
+        }).status_code == 422
+
+        rejected = uuid4()
+        with failing_audit(engine, "workspace_metadata"):
+            assert workspace_command(first, "Rollback", operation=rejected).status_code == 503
+        for table in ("network_workspaces", "workspace_system_maps", "workspace_role_assignments"):
+            assert scalar(engine, f"SELECT count(*) FROM {table}") == 0
+        assert first.get(f"{WORKSPACES}/operations/{rejected}").json()["status"] == "unknown"
+
+        intention = uuid4()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: workspace_command(first, "Сеть А%_", operation=intention).json(), range(2)))
+        first_result = results[0]
+        assert first_result["status"] == "applied"
+        assert results == [first_result, first_result]
+        first_id = first_result["workspace_id"]
+        assert workspace_command(first, "Other intent", operation=intention).json()["status"] == "intent_conflict"
+        assert scalar(engine, "SELECT count(*) FROM network_workspaces") == 1
+        assert scalar(engine, "SELECT count(*) FROM workspace_system_maps") == 1
+        assert scalar(engine, "SELECT group_id FROM workspace_role_assignments") == UUID(a["group_id"])
+        assert event_count(engine, "workspace_metadata") == 1
+        first_map = first.get(f"{WORKSPACES}/{first_id}/system-map").json()
+        receipt = scalar(engine, "SELECT workspace_change FROM security_audit WHERE workspace_operation_id = :id",
+                         id=intention)
+        assert (receipt["scope"], receipt["system_map_id"], receipt["owner_group_id"]) == (
+            "workspace", first_map["id"], a["group_id"],
+        )
+        with pytest.raises(IntegrityError):
+            execute(engine, "DELETE FROM workspace_system_maps WHERE workspace_id = :id", id=UUID(first_id))
+        with pytest.raises(IntegrityError):
+            execute(engine, "UPDATE workspace_system_maps SET id = gen_random_uuid() WHERE workspace_id = :id",
+                    id=UUID(first_id))
+
+        for outsider in (administrator, second):
+            assert outsider.get(WORKSPACES).json()["items"] == []
+            assert outsider.get(WORKSPACES, params={"q": "сеть"}).json()["items"] == []
+            for suffix in ("", "/system-map"):
+                absent = outsider.get(f"{WORKSPACES}/{uuid4()}{suffix}")
+                hidden = outsider.get(f"{WORKSPACES}/{first_id}{suffix}")
+                assert hidden.status_code == absent.status_code == 404
+                assert hidden.json() == absent.json() == {"code": "workspace_unavailable"}
+            assert outsider.get(f"{WORKSPACES}/operations/{intention}").json()["status"] == "unknown"
+            assert workspace_command(outsider, "Forbidden edit", workspace=first_id,
+                                     revision=first_map["workspace"]["metadata_revision"]).status_code == 404
+        # A caller's UUID never collides with, or confirms, another caller's intent.
+        second_result = workspace_command(second, "Сеть Б", operation=intention).json()
+        assert second_result["status"] == "applied"
+        assert second_result["workspace_id"] != first_id
+        assert second.get(f"{WORKSPACES}/operations/{intention}").json() == second_result
+        assert first.get(f"{WORKSPACES}/operations/{intention}").json() == first_result
+        assert [row["id"] for row in first.get(WORKSPACES, params={"q": "а%_"}).json()["items"]] == [first_id]
+        assert first.get(WORKSPACES, params={"q": "%miss_"}).json()["items"] == []
+
+        revision = first_map["workspace"]["metadata_revision"]
+        with failing_audit(engine, "workspace_metadata"):
+            assert workspace_command(first, "Rejected edit", workspace=first_id, revision=revision).status_code == 503
+        assert first.get(f"{WORKSPACES}/{first_id}/system-map").json() == first_map
+        edit_intent = uuid4()
+        edit = workspace_command(first, "Переименована", operation=edit_intent, workspace=first_id,
+                                 revision=revision, description="Подтверждённое описание").json()
+        assert edit["status"] == "applied"
+        assert workspace_command(first, "Переименована", operation=edit_intent, workspace=first_id,
+                                 revision=revision, description="Подтверждённое описание").json() == edit
+        conflict = uuid4()
+        assert workspace_command(first, "Stale edit", operation=conflict, workspace=first_id,
+                                 revision=revision).json()["status"] == "revision_conflict"
+        assert first.get(f"{WORKSPACES}/operations/{conflict}").json()["status"] == "revision_conflict"
+        current = first.get(f"{WORKSPACES}/{first_id}/system-map").json()
+        assert current["id"] == first_map["id"]
+        assert current["workspace"]["id"] == first_id
+        assert current["workspace"]["name"] == "Переименована"
+        assert current["workspace"]["description"] == "Подтверждённое описание"
+        assert current["workspace"]["metadata_revision"] != revision
+
+        assert administration_change(administrator, "set_user_enabled", user_id=a["user_id"],
+                                     enabled=False).json()["status"] == "protected_target"
+        assert administration_change(administrator, "set_app_access", group_id=a["group_id"],
+                                     granted=False).json()["status"] == "protected_target"
+        assert administration_change(administrator, "set_membership", group_id=b["access_group"], user_id=b["user_id"],
+                                     member=False).json()["status"] == "protected_target"
+        assert administration_change(administrator, "set_app_access", group_id=b["access_group"],
+                                     granted=False).json()["status"] == "protected_target"
+        # Another effective app.access path permits the change.
+        applied(administrator, "set_app_access", group_id=b["group_id"], granted=True)
+        applied(administrator, "set_membership", group_id=b["access_group"], user_id=b["user_id"], member=False)
+        assert not second.get(WORKSPACES).json()["can_create"]
+        assert second.get(f"{WORKSPACES}/operations/{intention}").json() == second_result
+        applied(administrator, "set_workspace_create", group_id=a["group_id"], granted=False)
+        assert first.get(WORKSPACES).json()["can_create"] is False
+        assert first.get(f"{WORKSPACES}/operations/{intention}").json() == first_result
+        assert first.get(f"{WORKSPACES}/{first_id}").status_code == 200
+        assert administration_change(administrator, "set_workspace_create", group_id=str(ADMIN_GROUP_ID),
+                                     granted=False).json()["status"] == "protected_target"
+        with pytest.raises(IntegrityError):
+            execute(engine, "DELETE FROM app_role_assignments WHERE group_id = :id AND role_id = :role",
+                    id=ADMIN_GROUP_ID, role=WORKSPACE_CREATE_ROLE_ID)
+
+
+def test_workspace_creation_serializes_with_access_revocation(engine, monkeypatch):
+    with browser() as administrator, browser("127.0.0.4") as creator:
+        assert login(administrator).status_code == 200
+        assert change(administrator, LOCAL_PASSWORD).status_code == 200
+        bind_administration(administrator)
+        user = local_workspace_user(administrator, creator, "r0105-workspace-race")
+        group = user["group_id"]
+        applied(administrator, "set_workspace_create", group_id=group, granted=True)
+
+        first, release, contender = Event(), Event(), Event()
+        apply_group = local_administration.change_group
+        workspace_actor = workspaces.context_actor
+
+        def held_revoke(db, change):
+            result = apply_group(db, change)
+            if change.action == "set_app_access" and not change.granted:
+                first.set()
+                assert release.wait(8)
+            return result
+
+        def competing_creation(*args, **kwargs):
+            contender.set()
+            return workspace_actor(*args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(local_administration, "change_group", held_revoke)
+            patch.setattr(workspaces, "context_actor", competing_creation)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                revoke = pool.submit(applied, administrator, "set_app_access", group_id=group, granted=False)
+                try:
+                    assert first.wait(8)
+                    create = pool.submit(workspace_command, creator, "Revoke wins")
+                    assert contender.wait(8)
+                    assert not create.done()
+                finally:
+                    release.set()
+                assert revoke.result(8)["status"] == "applied"
+                assert create.result(8).json()["code"] == "access_denied"
+
+        applied(administrator, "set_app_access", group_id=group, granted=True)
+        first.clear()
+        release.clear()
+        contender.clear()
+        facts = workspaces.workspace_facts
+        administration_actor = local_administration.context_actor
+
+        def held_creation(workspace):
+            first.set()
+            assert release.wait(8)
+            return facts(workspace)
+
+        def competing_revoke(*args, **kwargs):
+            contender.set()
+            return administration_actor(*args, **kwargs)
+
+        monkeypatch.setattr(workspaces, "workspace_facts", held_creation)
+        monkeypatch.setattr(local_administration, "context_actor", competing_revoke)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            create = pool.submit(workspace_command, creator, "Creation wins")
+            try:
+                assert first.wait(8)
+                revoke = pool.submit(administration_change, administrator, "set_app_access", group_id=group, granted=False)
+                assert contender.wait(8)
+                assert not revoke.done()
+            finally:
+                release.set()
+            assert create.result(8).json()["status"] == "applied"
+            assert revoke.result(8).json()["status"] == "protected_target"
+        assert [row["name"] for row in creator.get(WORKSPACES).json()["items"]] == ["Creation wins"]
 
 
 def test_local_group_access_and_revocation(engine, monkeypatch):

@@ -6,8 +6,8 @@ import { expect, test, type Page } from '@playwright/test';
 function resetInitialAdministrator() {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project?.startsWith('netmap-r01-04-browser') || !envFile) {
-    throw new Error('Supply the isolated R01-04 browser project.');
+  if (!project || !/^netmap-r01-0[45]-browser$/.test(project) || !envFile) {
+    throw new Error('Supply an isolated administration browser project.');
   }
   const compose = (...args: string[]) => execFileSync(
     'docker', ['compose', '--env-file', envFile, '-p', project, 'exec', '-T', 'backend', 'python', '-m', 'app.auth_admin', ...args],
@@ -66,7 +66,7 @@ test('administration tabs, confirmed access changes and receipt recovery', async
   const localLogin = 'r0104-' + suffix;
   const groupName = 'Группа ' + suffix;
   const localInitial = 'temporary-local-password-' + randomUUID();
-  await expectGlobalMenu(page, ['Администрирование', 'Окна', 'Настройки'], `Меню пользователя: ${owner}`);
+  await expectGlobalMenu(page, ['Сети', 'Администрирование', 'Окна', 'Настройки'], `Меню пользователя: ${owner}`);
   await page.getByRole('button', { name: 'Администрирование', exact: true }).click();
   await page.getByRole('button', { name: 'Пользователи', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Пользователи' })).toHaveAttribute('aria-selected', 'true');
@@ -162,7 +162,7 @@ test('administration tabs, confirmed access changes and receipt recovery', async
 
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
   await page.locator('[id="setting-ui.locale"]').selectOption('en');
-  await expectGlobalMenu(page, ['Administration', 'Windows', 'Settings'], `User menu: ${owner}`);
+  await expectGlobalMenu(page, ['Networks', 'Administration', 'Windows', 'Settings'], `User menu: ${owner}`);
   await page.getByRole('button', { name: 'Administration', exact: true }).click();
   await page.getByRole('button', { name: 'Groups', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Search by name' })).toBeVisible();
@@ -243,6 +243,202 @@ test('Windows uses one row per tab and keeps activate and close independent', as
   await page.locator('[id="setting-ui.locale"]').selectOption('ru');
   await page.locator('[id="setting-ui.theme"]').selectOption('system');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+});
+
+test('network roots, private URLs, draft closing and receipt recovery', async ({ page, browser, baseURL }, info) => {
+  test.setTimeout(60_000);
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 1000 });
+  const owner = await signInAsAdministrator(page);
+  const suffix = randomUUID().slice(0, 8);
+  const names = ['Альфа', 'Бета', 'Гамма'].map((name) => name + ' ' + suffix);
+  const roots = page.getByRole('tablist', { name: 'Рабочие контексты' });
+  const tabs = page.getByRole('tablist', { name: 'Окна' });
+  const networks = () => page.getByRole('button', { name: 'Сети', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Поиск сети по названию' });
+  const commands = () => page.getByRole('navigation', { name: 'Команды сети' });
+  const create = async (name: string) => {
+    await page.getByRole('button', { name: 'Создать сеть', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Создать сеть' });
+    await expect(dialog.getByLabel('Название', { exact: true })).toBeFocused();
+    await dialog.getByLabel('Название', { exact: true }).fill(name);
+    await dialog.getByLabel('Описание (необязательно)').fill('Описание ' + name);
+    if (name === names[0]) await page.screenshot({ path: info.outputPath('workspace-create.png') });
+    await dialog.getByRole('button', { name: 'Создать сеть', exact: true }).click();
+  };
+  await networks();
+  await expect(roots.getByRole('tab', { name: 'Приложение' })).toHaveAttribute('aria-selected', 'true');
+  await expect(roots.getByRole('button')).toHaveCount(0);
+  await search.fill(suffix);
+  await expect(page.getByText('Нет доступных сетей по этому запросу.')).toBeVisible();
+  let posts = 0;
+  await page.route('**/api/auth/workspaces', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    posts++;
+    expect((await (await route.fetch()).json()).status).toBe('applied');
+    await route.abort();
+  });
+  await page.route('**/api/auth/workspaces/*/system-map', (route) => route.abort(), { times: 1 });
+  const receipt = page.waitForResponse((response) => response.url().includes('/auth/workspaces/operations/'));
+  await create(names[0]);
+  expect((await (await receipt).json()).status).toBe('applied');
+  await expect(page.getByText('Изменение сети применено. Не удалось обновить данные.')).toBeVisible();
+  await page.getByRole('button', { name: 'Повторить чтение', exact: true }).click();
+  await expect(page.getByText('В сети пока нет объектов.')).toBeVisible();
+  expect(posts).toBe(1);
+  const alphaUrl = page.url();
+  await page.unroute('**/api/auth/workspaces');
+
+  await networks();
+  await expect(search).toHaveValue(suffix);
+  await create(names[1]);
+  await expect(roots.getByRole('tab', { name: names[1] })).toHaveAttribute('aria-selected', 'true');
+  const betaUrl = page.url();
+  await networks();
+  await create(names[2]);
+  await expect(roots.getByRole('tab', { name: names[2] })).toHaveAttribute('aria-selected', 'true');
+  await expect(roots.getByRole('tab')).toHaveCount(4);
+  await page.screenshot({ path: info.outputPath('workspace-three-roots.png') });
+
+  await roots.getByRole('tab', { name: names[0] }).click();
+  await expect(page).toHaveURL(alphaUrl);
+  await commands().getByRole('button', { name: 'Свойства сети' }).click();
+  const alphaPropertiesUrl = alphaUrl.replace(/\/map$/, '/properties');
+  await expect(page).toHaveURL(alphaPropertiesUrl);
+  await expect(tabs.getByRole('tab', { name: 'Свойства сети' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByLabel('Название', { exact: true }).fill('Сохранённый черновик');
+  await roots.getByRole('tab', { name: names[1] }).click();
+  await expect(page).toHaveURL(betaUrl);
+  await expect(tabs.getByRole('tab')).toHaveCount(1);
+  await roots.getByRole('tab', { name: names[0] }).click();
+  await expect(page.getByLabel('Название', { exact: true })).toHaveValue('Сохранённый черновик');
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await roots.getByRole('button', { name: 'Закрыть «' + names[0] + '»' }).click();
+  await expect(roots.getByRole('tab')).toHaveCount(4);
+  await expect(page).toHaveURL(alphaPropertiesUrl);
+  page.once('dialog', (dialog) => dialog.accept());
+  await tabs.getByRole('button', { name: 'Закрыть «Свойства сети»' }).click();
+  await expect(page).toHaveURL(alphaUrl);
+  await expect(roots.getByRole('tab')).toHaveCount(4);
+  await expect(tabs.getByRole('tab')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Окна', exact: true }).click();
+  await expect(page.locator('#window-actions .window-actions-row')).toHaveCount(1);
+  await expect(page.locator('#window-actions .window-actions-row').getByRole('button')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await roots.getByRole('tab', { name: names[0] }).click();
+  await expect(page).toHaveURL(alphaUrl);
+  await roots.getByRole('tab', { name: 'Приложение' }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.goBack();
+  await expect(page.getByText('В сети пока нет объектов.')).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('tab', { name: 'Настройки' })).toHaveAttribute('aria-selected', 'true');
+
+  await networks();
+  await expect(page.getByRole('table').getByRole('row')).toHaveCount(4);
+  await page.screenshot({ path: info.outputPath('workspace-directory.png') });
+  const alpha = page.getByRole('row').filter({ hasText: names[0] });
+  await alpha.getByRole('button', { name: 'Изменить свойства' }).click();
+  const rename = page.getByRole('dialog', { name: 'Изменить свойства' });
+  const renamed = 'Переименована ' + suffix;
+  await rename.getByLabel('Название', { exact: true }).fill(renamed);
+  await rename.getByRole('button', { name: 'Применить' }).click();
+  await expect(roots.getByRole('tab', { name: renamed })).toBeVisible();
+  await expect(page.getByRole('table').getByRole('button', { name: renamed })).toBeVisible();
+  await page.getByRole('table').getByRole('button', { name: renamed }).click();
+  await expect(page).toHaveURL(alphaUrl);
+  await expect(roots.getByRole('tab')).toHaveCount(4);
+  await page.reload();
+  await expect(page.getByText('В сети пока нет объектов.')).toBeVisible();
+  await expect(roots.getByRole('tab', { name: renamed })).toHaveAttribute('aria-selected', 'true');
+  await expect(roots.getByRole('tab')).toHaveCount(2);
+
+  // An ordinary account gets the same private-route denial as a random UUID.
+  const initial = 'workspace-reader-' + randomUUID();
+  const login = 'r0105-private-' + suffix;
+  const identity = await (await page.request.get('/api/auth/protected')).json();
+  const administer = async (action: string, fields: Record<string, unknown>) => {
+    const response = await page.request.post('/api/auth/administration', {
+      headers: { Origin: baseURL!, 'X-NetMap-CSRF': '1', 'X-NetMap-Settings-Context': identity.settings_context },
+      data: { action, confirmed: true, operation_id: randomUUID(), ...fields },
+    });
+    const data = await response.json();
+    expect(data.status).toBe('applied');
+    return data;
+  };
+  const user = await administer('create_user', { login, initial_password: initial });
+  await administer('set_app_access', { group_id: user.group_id, granted: true });
+  const outsider = await browser.newPage({ baseURL });
+  try {
+    await outsider.goto(alphaUrl);
+    await signIn(outsider, login, initial);
+    await expect(outsider).toHaveURL(/\/password$/);
+    await outsider.getByLabel('Текущий пароль', { exact: true }).fill(initial);
+    await outsider.getByLabel('Новый пароль', { exact: true }).fill('new-' + initial);
+    await outsider.getByLabel('Подтверждение пароля', { exact: true }).fill('new-' + initial);
+    await outsider.getByRole('button', { name: 'Изменить пароль', exact: true }).click();
+    await expect(outsider).toHaveURL(/\/workspaces$/);
+    await expect(outsider.getByText('Запрошенная сеть недоступна.')).toBeVisible();
+    await expect(outsider.getByRole('tab', { name: renamed })).toHaveCount(0);
+    await expect(outsider.getByRole('button', { name: 'Создать сеть' })).toHaveCount(0);
+  } finally { await outsider.close(); }
+  await expect(page.getByRole('button', { name: 'Меню пользователя: ' + owner })).toBeVisible();
+
+  // Exercise the client boundary on revocation of a previously verified context.
+  const mapPath = new URL(alphaUrl).pathname.replace('/map', '/system-map');
+  await page.route('**/api/auth' + mapPath, (route) =>
+    route.fulfill({ status: 404, json: { code: 'workspace_unavailable' } }));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page.getByText('Запрошенная сеть недоступна.')).toBeVisible();
+  await expect(roots.getByRole('tab', { name: renamed })).toHaveCount(0);
+  await expect(page.getByText('В сети пока нет объектов.')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Администрирование', exact: true }).click();
+  await page.getByRole('button', { name: 'Группы', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Поиск по названию' }).fill(login);
+  const groupRow = page.getByRole('row').filter({ hasText: login });
+  for (const action of ['Разрешить создание сетей', 'Отозвать создание сетей']) {
+    await groupRow.getByRole('button', { name: action, exact: true }).click();
+    await page.getByRole('dialog', { name: action }).getByRole('button', { name: 'Подтвердить' }).click();
+  }
+  await expect(groupRow.getByRole('button', { name: 'Разрешить создание сетей' })).toBeVisible();
+  await expect(groupRow.getByRole('button', { name: 'Отозвать доступ', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await page.locator('[id="setting-ui.theme"]').selectOption('dark');
+  await page.locator('[id="setting-ui.locale"]').selectOption('en');
+  await page.getByRole('button', { name: 'Networks', exact: true }).click();
+  await expect(page.getByRole('tablist', { name: 'Work contexts' }).getByRole('tab', { name: 'Application' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.screenshot({ path: info.outputPath('workspace-directory-en-dark.png') });
+});
+
+test('a late Workspace receipt cannot replace a newer tracked intent', async ({ page }) => {
+  const owner = await signInAsAdministrator(page);
+  const name = 'Поздний ответ ' + randomUUID();
+  const newer = randomUUID();
+  await page.getByRole('button', { name: 'Сети', exact: true }).click();
+  await page.route('**/api/auth/workspaces', async (route) => {
+    expect((await (await route.fetch()).json()).status).toBe('applied');
+    await route.abort();
+  }, { times: 1 });
+  await page.route('**/api/auth/workspaces/operations/*', async (route) => {
+    const receipt = await route.fetch();
+    expect((await receipt.json()).status).toBe('applied');
+    await page.evaluate(({ owner, newer }) => sessionStorage.setItem('netmap.workspace.operation.' + owner, newer),
+      { owner, newer });
+    await route.fulfill({ response: receipt });
+  }, { times: 1 });
+  await page.getByRole('button', { name: 'Создать сеть', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Создать сеть' });
+  await dialog.getByLabel('Название', { exact: true }).fill(name);
+  await dialog.getByRole('button', { name: 'Создать сеть', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Проверить исход' })).toBeEnabled();
+  expect(await page.evaluate((owner) => sessionStorage.getItem('netmap.workspace.operation.' + owner), owner)).toBe(newer);
+  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page.getByRole('tab', { name })).toHaveCount(0);
 });
 
 test('older response cannot clear a newer intent after reopening the tab', async ({ page }) => {

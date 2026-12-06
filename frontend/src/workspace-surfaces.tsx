@@ -1,0 +1,222 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  WorkspaceError, workspaceDescriptionLimit, workspaceNameLimit, workspaceRequest,
+  type Metadata, type Workspace, type WorkspaceListResult, type WorkspaceOperation,
+} from './workspace-api';
+import type { WorkspaceCopy } from './workspace-i18n';
+
+export type WorkspaceSurface = 'map' | 'properties';
+export type WorkspaceRoute = `/workspaces/${string}`;
+type WorkspaceLocation = { id: string; surface: WorkspaceSurface | null };
+export type WorkspaceDraft = Metadata & { revision: string };
+
+export function workspaceLocation(path: string): WorkspaceLocation | null {
+  const match = /^\/workspaces\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/(map|properties))?$/i.exec(path);
+  if (!match) return null;
+  const surface = match[2]?.toLowerCase();
+  return { id: match[1].toLowerCase(), surface: surface === 'map' || surface === 'properties' ? surface : null };
+}
+
+export function workspacePath(id: string, surface: WorkspaceSurface | null): WorkspaceRoute {
+  return `/workspaces/${id}${surface ? '/' + surface : ''}`;
+}
+
+function metadataOf(workspace: Workspace | null): Metadata {
+  return { name: workspace?.name ?? '', description: workspace?.description ?? '' };
+}
+
+function MetadataFields({ copy, metadata, change, autoFocus }: {
+  copy: WorkspaceCopy; metadata: Metadata; change: (metadata: Metadata) => void; autoFocus?: boolean;
+}) {
+  return <>
+    <label>{copy.name}
+      <input name="name" required maxLength={workspaceNameLimit} autoFocus={autoFocus} value={metadata.name}
+        onChange={(event) => change({ ...metadata, name: event.target.value })} />
+    </label>
+    <label>{copy.optionalDescription}
+      <textarea name="description" rows={3} maxLength={workspaceDescriptionLimit} value={metadata.description}
+        onChange={(event) => change({ ...metadata, description: event.target.value })} />
+    </label>
+  </>;
+}
+
+export function WorkspaceProperties({ copy, workspace, draft, change, disabled, submit }: {
+  copy: WorkspaceCopy; workspace: Workspace; draft: WorkspaceDraft | undefined;
+  change: (draft: WorkspaceDraft | undefined) => void; disabled: boolean; submit: (draft: WorkspaceDraft) => void;
+}) {
+  const metadata = draft ?? metadataOf(workspace);
+  const stale = draft !== undefined && draft.revision !== workspace.metadata_revision;
+  return <form className="workspace-properties" onSubmit={(event) => {
+    event.preventDefault();
+    if (draft && !disabled && !stale) submit(draft);
+  }}>
+    <fieldset disabled={disabled || !workspace.can_edit}>
+      <MetadataFields metadata={metadata} copy={copy} change={(next) => {
+        const same = next.name === workspace.name && next.description === (workspace.description ?? '');
+        change(same ? undefined : { ...next, revision: draft?.revision ?? workspace.metadata_revision });
+      }} />
+      {stale && <p className="notice error" role="status">{copy.revision_conflict}</p>}
+      {draft && <div className="workspace-actions">
+        <button type="button" onClick={() => change(undefined)}>{copy.discard}</button>
+        <button type="submit" className="primary" disabled={!draft.name.trim() || stale}>{copy.apply}</button>
+      </div>}
+    </fieldset>
+  </form>;
+}
+
+export function WorkspaceOperationNotice({ operation, copy }: { operation: WorkspaceOperation; copy: WorkspaceCopy }) {
+  const { feedback, id, refresh, running } = operation;
+  if (!feedback && !id && !refresh && !running) return null;
+  return <div className={`workspace-notice notice ${feedback === 'applied' ? 'success' : feedback ? 'error' : ''}`} role="status">
+    <span>{feedback ? copy[feedback] : running ? copy.creating : copy.unknown}</span>
+    {(id || refresh) ? <button type="button" disabled={running} onClick={operation.check}>{id ? copy.check : copy.retry}</button>
+      : feedback && <button type="button" onClick={operation.dismiss}>{copy.dismiss}</button>}
+    {id && feedback === 'unknown' && <button type="button" disabled={running}
+      onClick={() => { if (window.confirm(copy.stopTrackingPrompt)) operation.stopTracking(); }}>{copy.stopTracking}</button>}
+  </div>;
+}
+
+type Editor = { workspace: Workspace | null; metadata: Metadata; returnFocus: HTMLElement };
+
+export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, version, busy, operation,
+  open, onDenied, onDraftChange, discardVersion, deniedWorkspace }: {
+  visible: boolean; context: string; copy: WorkspaceCopy; filter: string; setFilter: (filter: string) => void;
+  version: number; busy: boolean; operation: WorkspaceOperation; open: (id: string) => void;
+  onDenied: (error: unknown, workspaceId?: string) => boolean;
+  onDraftChange: (dirty: boolean) => void; discardVersion: number; deniedWorkspace?: { id: string };
+}) {
+  const [results, setResults] = useState<WorkspaceListResult | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [editing, setEditing] = useState<Editor | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const editingRef = useRef<Editor | null>(null);
+  const formDraft = editing && metadataOf(editing.workspace);
+  const dirty = Boolean(editing && formDraft &&
+    (editing.metadata.name !== formDraft.name || editing.metadata.description !== formDraft.description));
+  const blocked = busy || operation.running || operation.id !== null || operation.refresh !== null;
+  const editedWorkspace = editing?.workspace;
+  const currentWorkspace = editedWorkspace && results?.items.find((item) => item.id === editedWorkspace.id);
+  const staleEditor = Boolean(editedWorkspace && currentWorkspace && currentWorkspace.metadata_revision !== editedWorkspace.metadata_revision);
+
+  function setEditor(next: Editor | null) {
+    editingRef.current = next;
+    setEditing(next);
+    const base = metadataOf(next?.workspace ?? null);
+    onDraftChange(Boolean(next && (next.metadata.name !== base.name || next.metadata.description !== base.description)));
+  }
+
+  useEffect(() => {
+    setResults(null);
+    setFailed(false);
+    if (!visible) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await workspaceRequest<WorkspaceListResult>(
+          context, '?q=' + encodeURIComponent(filter), undefined, controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        setResults(response);
+        const editor = editingRef.current;
+        if (editor && !editor.workspace && !response.can_create) setEditor(null);
+      } catch (error) {
+        if (!controller.signal.aborted && !onDenied(error)) setFailed(true);
+      }
+    }, filter ? 180 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [visible, context, filter, version, retry]);
+
+  useEffect(() => { setEditor(null); }, [discardVersion]);
+  useEffect(() => {
+    if (deniedWorkspace && editingRef.current?.workspace?.id === deniedWorkspace.id) setEditor(null);
+  }, [deniedWorkspace]);
+  useEffect(() => () => { editingRef.current = null; onDraftChange(false); }, []);
+
+  function edit(workspace: Workspace | null, returnFocus: HTMLElement) {
+    operation.dismiss();
+    setEditor({ workspace, metadata: metadataOf(workspace), returnFocus });
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (blocked || staleEditor || !editing?.metadata.name.trim()) return;
+    const { workspace, metadata } = editing;
+    void operation.submit(workspace ? {
+      action: 'edit', workspace_id: workspace.id, expected_revision: workspace.metadata_revision, metadata,
+    } : { action: 'create', metadata }, () => {
+      if (editingRef.current === editing) setEditor(null);
+    });
+  }
+
+  return <div className="administration workspace-directory" aria-busy={visible && !results && !failed}>
+    <div className="administration-toolbar">
+      <input ref={search} type="search" aria-label={copy.search} placeholder={copy.search} value={filter} maxLength={workspaceNameLimit}
+        onChange={(event) => setFilter(event.target.value)} />
+      {results?.can_create && <button className="primary" type="button" disabled={blocked}
+        onClick={(event) => edit(null, event.currentTarget)}>{copy.create}</button>}
+    </div>
+    {failed && <div className="workspace-notice notice error" role="status">
+      {copy.unavailable}<button type="button" onClick={() => setRetry(retry + 1)}>{copy.retry}</button>
+    </div>}
+    {!results && !failed && <span className="sr-only" role="status">{copy.loading}</span>}
+    {results && <div className="administration-table"><table>
+      <caption className="sr-only">{copy.networks}</caption>
+      <thead><tr><th scope="col">{copy.name}</th><th scope="col">{copy.description}</th><th scope="col">{copy.action}</th></tr></thead>
+      <tbody>{results.items.map((workspace) => <tr key={workspace.id}>
+        <th scope="row"><button className="command network-link" type="button" disabled={busy}
+          onClick={() => open(workspace.id)}>{workspace.name}</button></th>
+        <td className="network-description">{workspace.description}</td>
+        <td>{workspace.can_edit && <button type="button" disabled={blocked}
+          onClick={(event) => edit(workspace, event.currentTarget)}>{copy.edit}</button>}</td>
+      </tr>)}
+      {!results.items.length && <tr><td colSpan={3}>{copy.empty}</td></tr>}
+      </tbody>
+    </table></div>}
+    {visible && editing && <WorkspaceDialog title={editing.workspace ? copy.edit : copy.create}
+      restoreFocus={() => {
+        if (!search.current?.closest('[hidden]')) {
+          if (editing.returnFocus.isConnected && !editing.returnFocus.matches(':disabled')) editing.returnFocus.focus();
+          else search.current?.focus();
+        }
+      }}
+      close={() => {
+        if (!operation.running && (!dirty || window.confirm(copy.discardPrompt))) setEditor(null);
+      }}>
+      <form onSubmit={submit}>
+        <h2 id="workspace-editor-title">{editing.workspace ? copy.edit : copy.create}</h2>
+        <WorkspaceOperationNotice operation={operation} copy={copy} />
+        <fieldset disabled={blocked}>
+          <MetadataFields copy={copy} metadata={editing.metadata} autoFocus
+            change={(metadata) => setEditor({ ...editing, metadata })} />
+        </fieldset>
+        <div className="actions">
+          <button type="button" disabled={operation.running} onClick={() => {
+            if (!dirty || window.confirm(copy.discardPrompt)) setEditor(null);
+          }}>{copy.cancel}</button>
+          <button className="primary" type="submit" disabled={blocked || staleEditor || !editing.metadata.name.trim()}>
+            {editing.workspace ? copy.apply : copy.create}
+          </button>
+        </div>
+      </form>
+    </WorkspaceDialog>}
+  </div>;
+}
+
+function WorkspaceDialog({ title, restoreFocus, close, children }: {
+  title: string; restoreFocus: () => void; close: () => void; children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    element.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+    return () => { element.close(); restoreFocus(); };
+  }, []);
+  return <dialog ref={dialog} className="administration-dialog workspace-editor" aria-label={title}
+    onCancel={(event) => { event.preventDefault(); close(); }}>{children}</dialog>;
+}
+
+export function isWorkspaceUnavailable(error: unknown) {
+  return error instanceof WorkspaceError && error.code === 'workspace_unavailable';
+}

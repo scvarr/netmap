@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 function compose(...args: string[]) {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project || !/^netmap-r01-(01-|03a-browser-|04-browser$|ux-01$)/.test(project) || !envFile) {
+  if (!project || !/^netmap-r01-(01-|03a-browser-|04-browser$|05-browser$|ux-01$)/.test(project) || !envFile) {
     throw new Error('Supply an isolated verification project.');
   }
   return execFileSync('docker', ['compose', '--env-file', envFile, '-p', project, ...args], {
@@ -93,7 +93,8 @@ test('local sign-in, forced change, reload and sign-out', async ({ page }, info)
   await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toBeFocused();
   await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toHaveCSS('clip-path', 'inset(50%)');
   await expect(page.getByRole('link', { name: 'NetMap' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByRole('tablist', { name: 'Окна' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Приложение' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Пароль изменён.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: `Меню пользователя: ${login}` })).toBeVisible();
   await expect(page.getByText('Сессия активна')).toBeVisible();

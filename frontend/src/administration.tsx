@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { administrationMessages, type AdministrationCopy } from './administration-i18n';
 import type { Locale } from './i18n';
+import { ownsTrackedIntent, readTrackedIntent, removeTrackedIntent, storeTrackedIntent } from './operation-receipt';
 
 export type AdministrationSection = 'users' | 'groups';
 type Permission = 'app.users.manage' | 'app.groups.manage' | 'app.membership.manage' | 'app.assignments.manage';
 type User = { id: string; login: string; enabled: boolean; protected: boolean; must_change_password: boolean };
 type Group = { id: string; name: string; personal: boolean; protected: boolean; administrative: boolean;
-  members: string[]; app_access: boolean };
+  members: string[]; app_access: boolean; workspace_create: boolean };
 type Snapshot = { permissions: Permission[]; users: User[]; groups: Group[] };
 type Outcome = 'applied' | 'unknown' | 'intent_conflict' | 'protected_target' | 'missing_target'
   | 'invalid_login' | 'duplicate_login' | 'invalid_group_name' | 'duplicate_group_name' | 'password_policy'
@@ -16,13 +17,13 @@ type Change =
   | { action: 'create_group'; name: string }
   | { action: 'set_user_enabled'; user_id: string; enabled: boolean }
   | { action: 'set_membership'; group_id: string; user_id: string; member: boolean }
-  | { action: 'set_app_access'; group_id: string; granted: boolean };
+  | { action: 'set_app_access' | 'set_workspace_create'; group_id: string; granted: boolean };
 type Editor =
   | { action: 'create_user' }
   | { action: 'create_group' }
   | { action: 'set_user_enabled'; user: User }
   | { action: 'set_membership'; group: Group }
-  | { action: 'set_app_access'; group: Group };
+  | { action: 'set_app_access' | 'set_workspace_create'; group: Group };
 type Feedback = Outcome | 'unavailable' | 'appliedRefreshFailed';
 
 class AdministrationError extends Error {
@@ -44,24 +45,8 @@ async function request<T>(context: string, suffix = '', body?: Change & { operat
   return await response.json() as T;
 }
 
-function readIntent(key: string) {
-  try { return sessionStorage.getItem(key); } catch { return null; }
-}
-
 export function hasPendingAdministration(login: string) {
-  return readIntent('netmap.administration.operation.' + login) !== null;
-}
-
-function storeIntent(key: string, id: string) {
-  try {
-    sessionStorage.setItem(key, id);
-  } catch { /* The open tab still tracks the operation in memory. */ }
-}
-
-function removeStoredIntent(key: string, id: string) {
-  try {
-    if (sessionStorage.getItem(key) === id) sessionStorage.removeItem(key);
-  } catch { /* The open tab still clears its own operation in memory. */ }
+  return readTrackedIntent('netmap.administration.operation.' + login) !== null;
 }
 
 export function Administration({ section, login, context, locale, filter, setFilter, readOnly, onSessionChanged }: {
@@ -72,7 +57,7 @@ export function Administration({ section, login, context, locale, filter, setFil
   const storageKey = 'netmap.administration.operation.' + login;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [operation, setOperation] = useState<string | null>(() => readIntent(storageKey));
+  const [operation, setOperation] = useState<string | null>(() => readTrackedIntent(storageKey));
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [loading, setLoading] = useState(true);
   const active = useRef(false);
@@ -147,13 +132,11 @@ export function Administration({ section, login, context, locale, filter, setFil
   }, [editor, feedback]);
 
   function ownsIntent(id: string) {
-    if (!active.current || trackedOperation.current !== id) return false;
-    const saved = readIntent(storageKey);
-    return saved === null || saved === id;
+    return active.current && ownsTrackedIntent(storageKey, trackedOperation.current, id);
   }
 
   function forgetIntent(id: string) {
-    removeStoredIntent(storageKey, id);
+    removeTrackedIntent(storageKey, id);
     trackedOperation.current = null;
     setOperation(null);
   }
@@ -169,7 +152,7 @@ export function Administration({ section, login, context, locale, filter, setFil
     if (!active.current || inFlight.current || trackedOperation.current || readOnly) return;
     inFlight.current = true;
     const id = crypto.randomUUID();
-    storeIntent(storageKey, id);
+    storeTrackedIntent(storageKey, id);
     trackedOperation.current = id;
     setOperation(id);
     setLoading(true);
@@ -256,13 +239,15 @@ export function Administration({ section, login, context, locale, filter, setFil
       </table> : <table className="administration-groups">
         <caption className="sr-only">{copy.groups}</caption>
         <thead><tr><th scope="col">{copy.name}</th><th scope="col">{copy.type}</th>
-          <th scope="col">{copy.members}</th><th scope="col">{copy.access}</th><th scope="col">{copy.actions}</th></tr></thead>
+          <th scope="col">{copy.members}</th><th scope="col">{copy.access}</th>
+          <th scope="col">{copy.workspaceCreate}</th><th scope="col">{copy.actions}</th></tr></thead>
         <tbody>
           {groups.map((group) => <tr key={group.id}>
             <th scope="row">{group.name}</th>
             <td>{group.personal ? copy.personal : copy.ordinary}
               {group.administrative && <small>{copy.administrative}</small>}</td>
             <td>{group.members.length}</td><td>{group.app_access ? copy.granted : copy.revoked}</td>
+            <td>{group.workspace_create ? copy.granted : copy.revoked}</td>
             <td><div className="administration-row-actions">
               {!group.protected && !group.administrative && <>
                 {!group.personal && allowed('app.membership.manage') && <button type="button" disabled={blocked}
@@ -273,10 +258,14 @@ export function Administration({ section, login, context, locale, filter, setFil
                   onClick={(event) => openEditor({ action: 'set_app_access', group }, event.currentTarget)}>
                   {group.app_access ? copy.revoke : copy.grant}
                 </button>}
+                {allowed('app.assignments.manage') && <button type="button" disabled={blocked}
+                  onClick={(event) => openEditor({ action: 'set_workspace_create', group }, event.currentTarget)}>
+                  {group.workspace_create ? copy.revokeWorkspace : copy.grantWorkspace}
+                </button>}
               </>}
             </div></td>
           </tr>)}
-          {!groups.length && <tr><td colSpan={5}>{copy.empty}</td></tr>}
+          {!groups.length && <tr><td colSpan={6}>{copy.empty}</td></tr>}
         </tbody>
       </table>}
     </div>}
@@ -305,7 +294,9 @@ function AdministrationDialog({ editor, users, copy, close, submit, restoreFocus
   const title = editor.action === 'create_user' ? copy.createUser
     : editor.action === 'create_group' ? copy.createGroup
     : editor.action === 'set_user_enabled' ? (editor.user.enabled ? copy.disable : copy.enable)
-    : editor.action === 'set_membership' ? copy.membership : (editor.group.app_access ? copy.revoke : copy.grant);
+    : editor.action === 'set_membership' ? copy.membership
+    : editor.action === 'set_app_access' ? (editor.group.app_access ? copy.revoke : copy.grant)
+    : 'group' in editor && editor.group.workspace_create ? copy.revokeWorkspace : copy.grantWorkspace;
   const subject = 'user' in editor ? editor.user.login : 'group' in editor ? editor.group.name : null;
   const note = editor.action === 'create_user' ? copy.userNote
     : editor.action === 'set_user_enabled' ? (editor.user.enabled ? copy.disableNote : copy.enableNote)
@@ -324,6 +315,9 @@ function AdministrationDialog({ editor, users, copy, close, submit, restoreFocus
         break;
       case 'set_app_access':
         submit({ action: editor.action, group_id: editor.group.id, granted: !editor.group.app_access });
+        break;
+      case 'set_workspace_create':
+        submit({ action: editor.action, group_id: editor.group.id, granted: !editor.group.workspace_create });
         break;
     }
   }
@@ -352,7 +346,7 @@ function AdministrationDialog({ editor, users, copy, close, submit, restoreFocus
         </select></label>
       </>}
       <div className="actions">
-        <button type="button" autoFocus={editor.action === 'set_app_access' || editor.action === 'set_user_enabled'}
+        <button type="button" autoFocus={['set_app_access', 'set_workspace_create', 'set_user_enabled'].includes(editor.action)}
           onClick={close}>{copy.cancel}</button>
         <button className="primary" type="submit">{copy.confirm}</button>
       </div>

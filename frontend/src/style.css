@@ -112,7 +112,8 @@ select option { color: var(--text); background: var(--surface); }
 
 .access-area { display: grid; place-items: center; padding: 24px 16px; }
 .workspace-area { min-width: 0; min-height: 0; }
-.workspace-area > .panel { font-size: 14px; margin: 24px auto; width: min(calc(100% - 32px), 400px); }
+.access-content, .workbench-context > .panel { width: min(100%, 400px); }
+.workbench-context > .panel { font-size: 14px; margin: 24px auto; max-width: calc(100% - 32px); }
 .start-center { padding: 8px; }
 .start-center > .notice { width: fit-content; max-width: 400px; }
 .panel {
@@ -291,6 +292,41 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 .work-tab[data-active="true"] [role="tab"] { font-weight: 650; }
 .tab-close { width: var(--command-height); justify-content: center; padding: 0; }
+.root-tabs .work-tab { max-inline-size: min(100%, 17rem); }
+.root-tabs [role="tab"] { display: block; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.root-tabs .tab-close { flex: none; }
+.workbench-context { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.workspace-commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  padding: 0 var(--space);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.workspace-directory .primary, .workspace-actions .primary { flex: none; }
+.workspace-directory th, .workspace-directory td { overflow-wrap: anywhere; }
+.workspace-directory th[scope="row"] { max-inline-size: 18rem; }
+.workspace-directory .network-link { text-align: start; hyphens: auto; overflow-wrap: anywhere; }
+.network-description { white-space: pre-wrap; }
+.workspace-map:not([hidden]) { flex: 1; display: grid; place-items: center; color: var(--muted); padding: var(--space); }
+.workspace-properties, .workspace-editor { --control: var(--command-height); --radius: var(--desktop-radius); }
+.workspace-properties { width: min(100%, 28rem); padding: var(--space); }
+.workspace-properties fieldset, .workspace-editor fieldset { gap: var(--space); }
+.workspace-properties label { display: grid; gap: var(--gap); }
+.workspace-properties textarea, .workspace-editor textarea {
+  width: 100%;
+  padding: var(--gap) var(--space);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.workspace-properties textarea:focus-visible, .workspace-editor textarea:focus-visible { outline: 2px solid var(--focus); }
+.workspace-actions, .workspace-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
+.settings-page > .workspace-notice { margin: var(--space); }
 
 .settings-page, #settings-panel { flex: 1; display: flex; flex-direction: column; }
 #settings-panel { container: settings-panel / inline-size; }

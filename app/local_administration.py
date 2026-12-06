@@ -2,37 +2,25 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Request
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, field_validator
+from pydantic import BaseModel, Field, SecretStr, StrictBool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth_models import (
     ADMIN_GROUP_ID, ADMIN_ID, APP_ACCESS, APP_ACCESS_ROLE_ID,
     MANAGE_ASSIGNMENTS, MANAGE_GROUPS, MANAGE_MEMBERSHIP, MANAGE_USERS,
+    WORKSPACE_CREATE, WORKSPACE_CREATE_ROLE_ID,
     AppGroup, AppGroupMember, AppRole, AppRoleAssignment, LocalUser, SecurityEvent,
 )
 from app.auth_policy import LOGIN_PATTERN, PolicyId, password_allowed
-from app.auth_policy_store import effective_policy, lock_policy
-from app.auth_routes import Denied, Source, authorise, settings_context
+from app.auth_routes import Confirmation, Denied, Source, context_actor
 from app.auth_service import SignedIn, has_permission, now, password_hash
+from app.workspace_access import affected_owner_groups, leaves_workspace_unmanaged
 
 router = APIRouter(prefix="/auth/administration")
 AUDIT_KIND = "local_administration"
 GROUP_PERMISSIONS = (MANAGE_GROUPS, MANAGE_MEMBERSHIP, MANAGE_ASSIGNMENTS)
-
-
-class Confirmation(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    operation_id: UUID
-    confirmed: Literal[True]
-
-    @field_validator("confirmed", mode="before")
-    @classmethod
-    def explicit_confirmation(cls, value: object) -> object:
-        if value is not True:
-            raise ValueError("An explicit confirmation is required.")
-        return value
+DELEGABLE_PERMISSIONS = {APP_ACCESS, WORKSPACE_CREATE}
 
 
 class CreateUser(Confirmation):
@@ -65,13 +53,21 @@ class SetAppAccess(Confirmation):
     granted: StrictBool
 
 
-Change = Annotated[CreateUser | SetUserEnabled | CreateGroup | SetMembership | SetAppAccess, Body(discriminator="action")]
+class SetWorkspaceCreate(Confirmation):
+    action: Literal["set_workspace_create"]
+    group_id: UUID
+    granted: StrictBool
+
+
+GroupChange = SetMembership | SetAppAccess | SetWorkspaceCreate
+Change = Annotated[CreateUser | SetUserEnabled | CreateGroup | GroupChange, Body(discriminator="action")]
 CHANGE_PERMISSIONS = {
     "create_user": MANAGE_USERS,
     "set_user_enabled": MANAGE_USERS,
     "create_group": MANAGE_GROUPS,
     "set_membership": MANAGE_MEMBERSHIP,
     "set_app_access": MANAGE_ASSIGNMENTS,
+    "set_workspace_create": MANAGE_ASSIGNMENTS,
 }
 
 
@@ -84,17 +80,6 @@ class Outcome(BaseModel):
     group_id: UUID | None = None
 
 
-def administration_actor(db: Session, request: Request, *, write: bool = False) -> SignedIn:
-    # All credential checks and protected operations take this lock first in shared mode.
-    # An ACL writer holds it exclusively through the mutation, the audit and commit.
-    policy = effective_policy(lock_policy(db, write=write))
-    actor = authorise(db, request, full=True, policy=policy)
-    if request.headers.getlist("x-netmap-settings-context") != [settings_context(actor)]:
-        raise Denied("session_changed", 409, actor)
-    actor.session.last_seen_at = now()
-    return actor
-
-
 def require_permission(db: Session, actor: SignedIn, permission: str) -> None:
     if not has_permission(db, actor.user.id, permission):
         raise Denied("administration_denied", 403, actor)
@@ -103,7 +88,7 @@ def require_permission(db: Session, actor: SignedIn, permission: str) -> None:
 @router.get("")
 def read_administration(request: Request, source: Source):
     with Session(request.app.state.auth_engine) as db, db.begin():
-        actor = administration_actor(db, request)
+        actor = context_actor(db, request)
         permissions = {
             permission for permission in (MANAGE_USERS, *GROUP_PERMISSIONS)
             if has_permission(db, actor.user.id, permission)
@@ -140,9 +125,10 @@ def read_administration(request: Request, source: Source):
                 groups.append({
                     "id": group.id, "name": group.name if group.member_id is None else owner,
                     "personal": group.member_id is not None, "protected": group.id == ADMIN_GROUP_ID,
-                    "administrative": bool(group_permissions - {APP_ACCESS}),
+                    "administrative": bool(group_permissions - DELEGABLE_PERMISSIONS),
                     "members": [group.member_id] if group.member_id else sorted(members.get(group.id, [])),
                     "app_access": APP_ACCESS in group_permissions,
+                    "workspace_create": WORKSPACE_CREATE in group_permissions,
                 })
         return {"permissions": sorted(permissions), "users": users, "groups": groups}
 
@@ -190,7 +176,7 @@ def create_group(db: Session, change: CreateGroup) -> tuple[Outcome, dict]:
     return Outcome(status="applied", group_id=group_id), {"after": {"name": name}}
 
 
-def change_group(db: Session, change: SetMembership | SetAppAccess) -> tuple[Outcome, dict]:
+def change_group(db: Session, change: GroupChange) -> tuple[Outcome, dict]:
     group = db.get(AppGroup, change.group_id)
     if group is None:
         return Outcome(status="missing_target"), {}
@@ -198,7 +184,7 @@ def change_group(db: Session, change: SetMembership | SetAppAccess) -> tuple[Out
         select(AppRole.id, AppRole.permission).join(AppRoleAssignment, AppRoleAssignment.role_id == AppRole.id)
         .where(AppRoleAssignment.group_id == group.id)
     ).all()
-    if group.id == ADMIN_GROUP_ID or any(permission != APP_ACCESS for _, permission in roles):
+    if group.id == ADMIN_GROUP_ID or any(permission not in DELEGABLE_PERMISSIONS for _, permission in roles):
         return Outcome(status="protected_target"), {}
 
     if isinstance(change, SetMembership):
@@ -215,18 +201,40 @@ def change_group(db: Session, change: SetMembership | SetAppAccess) -> tuple[Out
             "before": member is not None, "after": change.member,
         }
 
-    if change.granted and not roles:
-        db.add(AppRoleAssignment(group_id=group.id, role_id=APP_ACCESS_ROLE_ID))
+    permission, standard_role = ((APP_ACCESS, APP_ACCESS_ROLE_ID) if isinstance(change, SetAppAccess)
+                                 else (WORKSPACE_CREATE, WORKSPACE_CREATE_ROLE_ID))
+    assigned = [role_id for role_id, granted in roles if granted == permission]
+    if change.granted and not assigned:
+        db.add(AppRoleAssignment(group_id=group.id, role_id=standard_role))
     elif not change.granted:
-        for role_id, _ in roles:
+        for role_id in assigned:
             db.delete(db.get_one(AppRoleAssignment, (group.id, role_id)))
-    return Outcome(status="applied", group_id=group.id), {"before": bool(roles), "after": change.granted}
+    return Outcome(status="applied", group_id=group.id), {"before": bool(assigned), "after": change.granted}
+
+
+def apply_access_change(db: Session, actor: SignedIn, change: SetUserEnabled | GroupChange) -> tuple[Outcome, dict]:
+    user_id = None
+    group_id = None
+    if isinstance(change, SetUserEnabled) and not change.enabled:
+        user_id = change.user_id
+    elif isinstance(change, SetMembership) and not change.member:
+        user_id = change.user_id
+    elif isinstance(change, SetAppAccess) and not change.granted:
+        group_id = change.group_id
+    affected = affected_owner_groups(db, user_id=user_id, access_group_id=group_id) if user_id or group_id else []
+    with db.begin_nested() as proposed:
+        result, facts = (set_user_enabled(db, actor, change) if isinstance(change, SetUserEnabled)
+                         else change_group(db, change))
+        if result.status == "applied" and leaves_workspace_unmanaged(db, affected):
+            proposed.rollback()
+            return Outcome(status="protected_target"), {}
+    return result, facts
 
 
 @router.post("")
 def change_administration(request: Request, source: Source, change: Change) -> Outcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
-        actor = administration_actor(db, request, write=True)
+        actor = context_actor(db, request, lock_access=True)
         require_permission(db, actor, CHANGE_PERMISSIONS[change.action])
         intent = change.model_dump(mode="json", exclude={"operation_id"})
         event = db.scalar(select(SecurityEvent).where(SecurityEvent.operation_id == change.operation_id))
@@ -238,12 +246,10 @@ def change_administration(request: Request, source: Source, change: Change) -> O
 
         if isinstance(change, CreateUser):
             result, facts = create_user(db, actor, change)
-        elif isinstance(change, SetUserEnabled):
-            result, facts = set_user_enabled(db, actor, change)
         elif isinstance(change, CreateGroup):
             result, facts = create_group(db, change)
         else:
-            result, facts = change_group(db, change)
+            result, facts = apply_access_change(db, actor, change)
         db.add(SecurityEvent(
             at=now(), kind=AUDIT_KIND, actor_id=actor.user.id, subject_id=result.user_id or result.group_id,
             operation_id=change.operation_id,
@@ -257,7 +263,7 @@ def change_administration(request: Request, source: Source, change: Change) -> O
 @router.get("/operations/{operation_id}")
 def administration_outcome(request: Request, source: Source, operation_id: UUID) -> Outcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
-        actor = administration_actor(db, request)
+        actor = context_actor(db, request)
         if not any(has_permission(db, actor.user.id, permission) for permission in CHANGE_PERMISSIONS.values()):
             raise Denied("administration_denied", 403, actor)
         event = db.scalar(select(SecurityEvent).where(

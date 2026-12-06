@@ -8,12 +8,14 @@ const topLocale = (page: Page) => page.locator('.preferences select').nth(0);
 const topTheme = (page: Page) => page.locator('.preferences select').nth(1);
 const rowLocale = (page: Page) => page.locator('[id="setting-ui.locale"]');
 const rowTheme = (page: Page) => page.locator('[id="setting-ui.theme"]');
+const workTabs = (page: Page) => page.getByRole('tablist', { name: /^(Окна|Windows)$/ });
+const settingsPanel = (page: Page) => page.getByRole('tabpanel', { name: /^(Настройки|Settings)$/ });
 const settled = (page: Page) => expect(page.getByText(/Сохраняем личные настройки|Saving personal settings/)).toHaveCount(0);
 
 function provision(restricted = false, managePolicy = false) {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project?.match(/^netmap-r01-(03a-browser-|04-browser$|ux-01$|03b-review$)/) || !envFile) {
+  if (!project?.match(/^netmap-r01-(03a-browser-|04-browser$|05-browser$|ux-01$|03b-review$)/) || !envFile) {
     throw new Error('Supply an isolated settings verification project.');
   }
   const login = 'appearance-' + randomUUID();
@@ -26,7 +28,7 @@ function provision(restricted = false, managePolicy = false) {
     'from app.auth_models import LocalUser, AppGroup, AppRoleAssignment, ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID',
     'from app.auth_service import password_hash',
     'with Session(make_auth_engine()) as db, db.begin():',
-    '    assert db.bind.url.database == "netmap_auth_test"',
+    '    assert db.bind.url.database == sys.argv[5]',
     '    user, group = uuid4(), uuid4()',
     '    db.add(LocalUser(id=user, login=sys.argv[1], password_hash=password_hash(sys.argv[2]),',
     '                     enabled=True, must_change_password=sys.argv[3] == "true"))',
@@ -38,7 +40,8 @@ function provision(restricted = false, managePolicy = false) {
     '        db.add(AppRoleAssignment(group_id=group, role_id=AUTH_POLICY_ROLE_ID))',
   ].join('\n');
   execFileSync('docker', ['compose', '--env-file', envFile, '-p', project, 'exec', '-T',
-    'backend', 'python', '-c', script, login, password, String(restricted), String(managePolicy)], { stdio: 'pipe' });
+    'backend', 'python', '-c', script, login, password, String(restricted), String(managePolicy),
+    project === 'netmap-r01-05-browser' ? 'netmap_r0105_browser' : 'netmap_auth_test'], { stdio: 'pipe' });
   return { login, password, restricted };
 }
 
@@ -166,7 +169,7 @@ test('ordered edits, read retry, conflict, confirmed rejection and lost commit r
     if (sent.length === 1) {
       await rowTheme(page).selectOption('dark');
       await page.getByRole('button', { name: 'Закрыть настройки' }).click();
-      await expect(page.getByRole('tablist')).toHaveCount(0);
+      await expect(workTabs(page)).toHaveCount(0);
     }
     await route.fulfill({ response });
   });
@@ -241,10 +244,10 @@ test('a late response cannot affect the next account in the same browser', async
   await arrived.promise;
   await signOut(page);
   await signIn(page, second);
-  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(workTabs(page)).toHaveCount(0);
   release.resolve();
   await delivered.promise;
-  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(workTabs(page)).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
   await page.goto('/settings');
   await expect(rowTheme(page)).toHaveValue('system');
@@ -260,7 +263,7 @@ test('route revalidation keeps the work surface and skips local history changes'
   await rowLocale(page).selectOption('en');
   await settled(page);
   await page.getByRole('button', { name: 'Close settings' }).click();
-  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(workTabs(page)).toHaveCount(0);
   const header = await page.locator('header').elementHandle();
   const bar = await page.locator('footer').boundingBox();
   const loads: string[] = [];
@@ -337,7 +340,7 @@ test('Windows activates and closes the same settings tab', async ({ page }) => {
   await page.goto('/login');
   await signIn(page, provision());
   const windows = page.getByRole('button', { name: 'Окна' });
-  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(workTabs(page)).toHaveCount(0);
   await windows.press('Enter');
   await expect(page.getByText('Нет открытых вкладок')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -359,8 +362,8 @@ test('Windows activates and closes the same settings tab', async ({ page }) => {
   await windows.click();
   await page.locator('#window-actions').getByRole('button', { name: 'Закрыть настройки' }).click();
   await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toBeFocused();
-  await expect(page.getByRole('tablist')).toHaveCount(0);
-  await expect(page.getByRole('tabpanel')).toHaveCount(0);
+  await expect(workTabs(page)).toHaveCount(0);
+  await expect(settingsPanel(page)).toHaveCount(0);
 });
 
 const policy = '/api/auth/security-policy';
@@ -458,7 +461,7 @@ test('policy draft protects tab close, submitted operation survives closing and 
     page.on('dialog', dismissUnexpected);
     try {
       await page.getByRole('button', { name: 'Закрыть настройки' }).click();
-      await expect(page.getByRole('tablist')).toHaveCount(0);
+      await expect(workTabs(page)).toHaveCount(0);
       expect(closeDialogs).toEqual([]);
     } finally { page.off('dialog', dismissUnexpected); }
 
@@ -564,7 +567,7 @@ test('settings density follows the available surface and preserves row focus', a
   expect(await row.boundingBox()).toEqual(rowBox);
 
   // The viewport stays wide while the work surface becomes too narrow for two columns.
-  const panel = page.getByRole('tabpanel');
+  const panel = settingsPanel(page);
   await panel.evaluate((element) => element.style.maxInlineSize = '900px');
   await expect.poll(columns).toBe(1);
   await panel.evaluate((element) => element.style.removeProperty('max-inline-size'));

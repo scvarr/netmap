@@ -3,10 +3,11 @@ from hashlib import sha256
 from ipaddress import ip_address
 from math import ceil
 from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, ConfigDict, SecretStr, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -31,6 +32,20 @@ class Login(BaseModel):
 class PasswordChange(BaseModel):
     current_password: SecretStr
     new_password: SecretStr
+
+
+class Confirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    operation_id: UUID
+    confirmed: Literal[True]
+
+    @field_validator("confirmed", mode="before")
+    @classmethod
+    def explicit_confirmation(cls, value: object) -> object:
+        if value is not True:
+            raise ValueError("An explicit confirmation is required.")
+        return value
 
 
 class SessionState(BaseModel):
@@ -108,6 +123,16 @@ def authorise(
     if not has_app_access(db, signed_in.user.id):
         raise Denied("access_denied", 403, signed_in)
     return signed_in
+
+
+def context_actor(db: Session, request: Request, *, lock_access: bool = False) -> SignedIn:
+    # Access writers take the policy lock exclusively before any account lock and hold it through commit.
+    policy = effective_policy(lock_policy(db, write=lock_access))
+    actor = authorise(db, request, full=True, policy=policy)
+    if request.headers.getlist("x-netmap-settings-context") != [settings_context(actor)]:
+        raise Denied("session_changed", 409, actor)
+    actor.session.last_seen_at = now()
+    return actor
 
 
 def session_state(user: LocalUser | None, policy: AuthPolicy) -> SessionState:

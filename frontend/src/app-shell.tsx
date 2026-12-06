@@ -8,13 +8,17 @@ export const settingsTabId = 'settings-tab';
 export const settingsPanelId = 'settings-panel';
 
 export type WorkTab = {
-  id: string; panel: string; label: string; closeLabel: string; active: boolean;
-  open: () => void; close: () => void;
-};
+  id: string; panel: string; label: string; active: boolean;
+  open: () => void;
+} & (
+  | { closeLabel: string; close: () => void }
+  | { closeLabel?: never; close?: never }
+);
 
 type Account = {
   login: string; busy: boolean; atStart: boolean; tabs: WorkTab[];
   administration: { label: string; open: () => void }[];
+  networks: { label: string; open: () => void };
   start: () => void; settings: () => void; change: () => void; logout: () => void;
 };
 
@@ -85,9 +89,9 @@ function TabCloseButton({ label, busy, onClick }: { label: string; busy: boolean
   </button>;
 }
 
-export function WorkTabs({ tabs, name, busy }: { tabs: WorkTab[]; name: string; busy: boolean }) {
+export function WorkTabs({ tabs, name, busy, roots = false }: { tabs: WorkTab[]; name: string; busy: boolean; roots?: boolean }) {
   if (!tabs.length) return null;
-  return <div className="work-tabs" role="tablist" aria-label={name}
+  return <div className={roots ? 'work-tabs root-tabs' : 'work-tabs'} role="tablist" aria-label={name}
     onKeyDown={(event) => {
       if (!(event.target instanceof HTMLElement) || event.target.getAttribute('role') !== 'tab') return;
       const current = tabs.findIndex((tab) => tab.id === (event.target as HTMLElement).id);
@@ -101,8 +105,8 @@ export function WorkTabs({ tabs, name, busy }: { tabs: WorkTab[]; name: string; 
     }}>
     {tabs.map((tab) => <div className="work-tab" data-active={tab.active} key={tab.id}>
       <button type="button" className="command" role="tab" id={tab.id} aria-selected={tab.active}
-        aria-controls={tab.panel} aria-disabled={busy || undefined} onClick={tab.open}>{tab.label}</button>
-      <TabCloseButton label={tab.closeLabel} busy={busy} onClick={tab.close} />
+        aria-controls={tab.panel} title={tab.label} aria-disabled={busy || undefined} onClick={tab.open}>{tab.label}</button>
+      {tab.close && <TabCloseButton label={tab.closeLabel} busy={busy} onClick={tab.close} />}
     </div>)}
   </div>;
 }
@@ -126,6 +130,8 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
           <nav className="app-navigation" aria-label="NetMap">
             <a className="brand command" href="/start" aria-current={account.atStart ? 'page' : undefined}
               aria-disabled={account.busy || undefined} onClick={(event) => followStart(event, account)}>{brand}</a>
+            <button type="button" className="command" aria-disabled={account.busy || undefined}
+              onClick={account.networks.open}>{account.networks.label}</button>
             {account.administration.length > 0 && <CommandPopup id="administration-actions"
               label={administrationMessages[locale].menu} className="administration-menu" busy={account.busy}>
               {(run) => account.administration.map((entry) => <button type="button" key={entry.label}
@@ -136,7 +142,7 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
                 data-active={tab.active} key={tab.id}>
                 <button type="button" className="command window-activate" aria-current={tab.active || undefined}
                   aria-disabled={account.busy || undefined} onClick={() => run(tab.open)}>{tab.label}</button>
-                <TabCloseButton label={tab.closeLabel} busy={account.busy} onClick={() => run(tab.close)} />
+                {tab.close && <TabCloseButton label={tab.closeLabel} busy={account.busy} onClick={() => run(tab.close!)} />}
               </div>) : <p className="popup-note" tabIndex={-1}>{copy.noWindows}</p>}
             </CommandPopup>
             <button type="button" className="command" aria-disabled={account.busy || undefined}
