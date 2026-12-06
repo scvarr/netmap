@@ -517,3 +517,80 @@ test('lost policy response recovers the original outcome after reload and relogi
     await restoreDeadline(page, deadline);
   }
 });
+
+test('settings density follows the available surface and preserves row focus', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop');
+  await page.goto('/login');
+  await signIn(page, provision(false, true));
+  await openSettings(page);
+  await page.getByRole('link', { name: 'Безопасность', exact: true }).click();
+  const category = page.getByRole('region', { name: /^(Безопасность|Security)$/ });
+  const field = category.getByRole('spinbutton', { name: 'Минимальная длина' });
+  await expect(field).toBeEnabled();
+
+  const groups = category.getByRole('region');
+  await expect(groups).toHaveCount(5);
+  const columns = () => groups.evaluateAll((items) =>
+    new Set(items.map((group) => Math.round(group.getBoundingClientRect().left))).size);
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  await expect.poll(columns).toBe(2);
+
+  const row = field.locator('..');
+  const fieldBox = (await field.boundingBox())!;
+  const labelBox = (await row.getByText('Минимальная длина', { exact: true }).boundingBox())!;
+  expect(fieldBox.width).toBeLessThan(80);
+  expect(fieldBox.x - labelBox.x).toBeLessThan(300);
+  expect(await noOverflow()).toBe(true);
+  await page.screenshot({ path: info.outputPath('security-wide-ru.png') });
+
+  const rowBox = await row.boundingBox();
+  const background = () => row.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const inactive = await background();
+  await row.hover();
+  const hovered = await background();
+  expect(hovered).not.toBe(inactive);
+  await field.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveCSS('outline-width', '2px');
+  expect(await background()).not.toBe(hovered);
+  expect(await row.boundingBox()).toEqual(rowBox);
+
+  // The viewport stays wide while the work surface becomes too narrow for two columns.
+  const panel = page.getByRole('tabpanel');
+  await panel.evaluate((element) => element.style.maxInlineSize = '900px');
+  await expect.poll(columns).toBe(1);
+  await panel.evaluate((element) => element.style.removeProperty('max-inline-size'));
+  await expect.poll(columns).toBe(2);
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const wide = (await category.boundingBox())!;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect((await category.boundingBox())!.width).toBe(wide.width);
+
+  await page.getByRole('link', { name: 'Внешний вид', exact: true }).click();
+  await expect(appearance(page)).toBeVisible();
+  expect((await appearance(page).boundingBox())!.width).toBeLessThan(wide.width);
+  await rowTheme(page).selectOption('dark');
+  await rowLocale(page).selectOption('en');
+  await settled(page);
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  await page.screenshot({ path: info.outputPath('appearance-wide-en-dark.png') });
+
+  await page.getByRole('link', { name: 'Security', exact: true }).click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect.poll(columns).toBe(1);
+  expect(await noOverflow()).toBe(true);
+  await page.screenshot({ path: info.outputPath('security-compact-en-dark.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(columns).toBe(1);
+  expect(await noOverflow()).toBe(true);
+  const search = page.getByRole('searchbox');
+  await search.fill('confirmation deadline');
+  await expect(groups).toHaveCount(1);
+  await expect(category.getByRole('spinbutton', { name: 'Reset confirmation deadline' })).toBeVisible();
+  await search.clear();
+  await expect(groups).toHaveCount(5);
+  await page.screenshot({ path: info.outputPath('security-mobile-en-dark.png'), fullPage: true });
+});

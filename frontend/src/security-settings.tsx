@@ -239,47 +239,49 @@ export function SecuritySettings({ access, copy, locale, query, readOnly }: {
         <button type="button" disabled={readOnly} onClick={() => void run(read, 'read_error')}>{copy.settingsRetry}</button>
       )}
       {snapshot && !groups.length && <p role="status">{copy.settingsNoResults}</p>}
-      {groups.map((group) => {
-        const groupIds = ids.filter((id) => snapshot!.catalog[id].group === group);
-        return (
-          <section className="security-group" key={group} aria-labelledby={`policy-group-${group}`}>
-            <div className="category-heading">
-              <h3 id={`policy-group-${group}`}>{labels.groups[group]}</h3>
-              <button type="button" disabled={disabled || !groupIds.some((id) =>
-                draft[id] !== null && (draft[id] !== undefined || snapshot!.effective[id].source === 'override'))}
-                onClick={() => reset(groupIds)}>{copy.resetCategory}</button>
-            </div>
-            {matches.filter((id) => groupIds.includes(id)).map((id) => {
-              const definition = snapshot!.catalog[id];
-              const effective = snapshot!.effective[id];
-              const [title, description] = labels.fields[id];
-              const unit = labels.units[definition.unit];
-              const source = effective.source === 'default' ? copy.settingsDefault : labels.override;
-              return (
-                <div className="setting-row" key={id}>
-                  <div>
-                    <label htmlFor={`policy-${id}`}>{title}</label>
-                    <p className="description" id={`policy-description-${id}`}>{description}</p>
+      {groups.length > 0 && <div className="security-groups">
+        {groups.map((group) => {
+          const groupIds = ids.filter((id) => snapshot!.catalog[id].group === group);
+          return (
+            <section className="security-group" key={group} aria-labelledby={`policy-group-${group}`}>
+              <div className="category-heading">
+                <h3 id={`policy-group-${group}`}>{labels.groups[group]}</h3>
+                <button type="button" disabled={disabled || !groupIds.some((id) =>
+                  draft[id] !== null && (draft[id] !== undefined || snapshot!.effective[id].source === 'override'))}
+                  onClick={() => reset(groupIds)}>{copy.resetCategory}</button>
+              </div>
+              {matches.filter((id) => groupIds.includes(id)).map((id) => {
+                const definition = snapshot!.catalog[id];
+                const effective = snapshot!.effective[id];
+                const [title, description] = labels.fields[id];
+                const unit = labels.units[definition.unit];
+                const source = effective.source === 'default' ? copy.settingsDefault : labels.override;
+                return (
+                  <div className="setting-row" key={id}>
+                    <div>
+                      <label htmlFor={`policy-${id}`}>{title}</label>
+                      <p className="description" id={`policy-description-${id}`}>{description}</p>
+                    </div>
+                    <input className="setting-value" id={`policy-${id}`} type="number" step={1}
+                      min={definition.minimum} max={definition.maximum} disabled={disabled}
+                      value={draft[id] === null ? definition.default : draft[id] ?? effective.value}
+                      aria-describedby={`policy-description-${id} policy-source-${id}`}
+                      onChange={(event) => updateDraft({ ...draft, [id]: event.target.value })} />
+                    <div className="description setting-source" id={`policy-source-${id}`}>
+                      <div>{definition.minimum}–{definition.maximum} {unit}</div>
+                      <div>{labels.effective} {effective.value} {unit}</div>
+                      <div>{source}{draft[id] !== undefined && ` · ${labels.draft}`}</div>
+                    </div>
+                    <button type="button" aria-label={copy.resetSetting(title)}
+                      disabled={disabled || draft[id] === null || (effective.source === 'default' && draft[id] === undefined)}
+                      onClick={() => reset([id])}>{copy.reset}</button>
                   </div>
-                  <input className="setting-value" id={`policy-${id}`} type="number" step={1}
-                    min={definition.minimum} max={definition.maximum} disabled={disabled}
-                    value={draft[id] === null ? definition.default : draft[id] ?? effective.value}
-                    aria-describedby={`policy-description-${id} policy-source-${id}`}
-                    onChange={(event) => updateDraft({ ...draft, [id]: event.target.value })} />
-                  <div className="description setting-source" id={`policy-source-${id}`}>
-                    <div>{definition.minimum}–{definition.maximum} {unit}</div>
-                    <div>{labels.effective} {effective.value} {unit}</div>
-                    <div>{source}{draft[id] !== undefined && ` · ${labels.draft}`}</div>
-                  </div>
-                  <button type="button" aria-label={copy.resetSetting(title)}
-                    disabled={disabled || draft[id] === null || (effective.source === 'default' && draft[id] === undefined)}
-                    onClick={() => reset([id])}>{copy.reset}</button>
-                </div>
-              );
-            })}
-          </section>
-        );
-      })}
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>}
       {changed.length > 0 && <div className="security-actions">
         <button type="button" disabled={disabled} onClick={apply}>{labels.apply}</button>
         <button type="button" disabled={disabled} onClick={() => updateDraft({})}>{copy.cancel}</button>
