@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   WorkspaceError, workspaceDescriptionLimit, workspaceNameLimit, workspaceRequest,
   type Metadata, type Workspace, type WorkspaceListResult, type WorkspaceOperation,
@@ -166,6 +166,7 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
   readMetadata: ReadWorkspaceMetadata;
 }) {
   const [results, setResults] = useState<WorkspaceListResult | null>(null);
+  const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [editing, setEditing] = useState<Editor | null>(null);
@@ -188,9 +189,14 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
     onDraftChange(Boolean(next && (next.metadata.name !== base.name || next.metadata.description !== base.description)));
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Keep a snapshot only within the visible, currently authorised directory.
     setResults(null);
+  }, [visible, context, deniedWorkspace]);
+
+  useLayoutEffect(() => {
     setFailed(false);
+    setLoading(visible);
     if (!visible) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -203,11 +209,15 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
         const editor = editingRef.current;
         if (editor && !editor.workspace && !response.can_create) setEditor(null);
       } catch (error) {
-        if (!controller.signal.aborted && !onDenied(error)) setFailed(true);
+        if (controller.signal.aborted) return;
+        if (onDenied(error)) setResults(null);
+        else setFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, filter ? 180 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [visible, context, filter, version, retry]);
+  }, [visible, context, filter, version, retry, deniedWorkspace]);
 
   useEffect(() => { setEditor(null); }, [discardVersion]);
   useEffect(() => {
@@ -233,33 +243,37 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
     });
   }
 
-  return <div className="administration workspace-directory" aria-busy={visible && !results && !failed}>
+  return <div className="administration workspace-directory">
     <div className="administration-toolbar">
-      <input ref={search} type="search" aria-label={copy.search} placeholder={copy.search} value={filter} maxLength={workspaceNameLimit}
-        onChange={(event) => setFilter(event.target.value)} />
       {results?.can_create && <button className="primary" type="button" disabled={blocked}
         onClick={(event) => edit(null, event.currentTarget)}>{copy.create}</button>}
+      <input className="workspace-search" ref={search} type="search" aria-label={copy.search} placeholder={copy.search}
+        value={filter} maxLength={workspaceNameLimit} onChange={(event) => setFilter(event.target.value)} />
     </div>
     {failed && <div className="workspace-notice notice error" role="status">
       {copy.unavailable}<button type="button" onClick={() => setRetry(retry + 1)}>{copy.retry}</button>
     </div>}
-    {!results && !failed && <span className="sr-only" role="status">{copy.loading}</span>}
-    {results && <div className="administration-table"><table>
+    <div className="administration-table"><table>
       <caption className="sr-only">{copy.networks}</caption>
+      <colgroup><col className="workspace-name-column" /><col /><col className="workspace-actions-column" /></colgroup>
       <thead><tr><th scope="col">{copy.name}</th><th scope="col">{copy.description}</th><th scope="col">{copy.action}</th></tr></thead>
-      <tbody>{results.items.map((workspace) => <tr key={workspace.id}>
+      <tbody aria-busy={loading}>{results?.items.map((workspace) => <tr key={workspace.id}>
         <th scope="row"><button className="command network-link" type="button" disabled={busy}
           title={workspace.id} aria-description={workspace.id}
           onClick={() => open(workspace.id)}>{workspace.name}
           {identifiers.has(workspace.id) && <> <span className="workspace-identifier">[{identifiers.get(workspace.id)}]</span></>}
         </button></th>
         <td className="network-description">{workspace.description}</td>
-        <td>{workspace.can_edit && <button type="button" disabled={blocked}
-          onClick={(event) => edit(workspace, event.currentTarget)}>{copy.edit}</button>}</td>
+        <td><div className="workspace-actions">
+          <button type="button" disabled={busy} onClick={() => open(workspace.id)}>{copy.open}</button>
+          {workspace.can_edit && <button type="button" disabled={blocked}
+            onClick={(event) => edit(workspace, event.currentTarget)}>{copy.edit}</button>}
+        </div></td>
       </tr>)}
-      {!results.items.length && <tr><td colSpan={3}>{copy.empty}</td></tr>}
+      {results?.items.length === 0 && <tr><td colSpan={3}>{copy.empty}</td></tr>}
+      {!results && loading && <tr><td colSpan={3}>{copy.loading}</td></tr>}
       </tbody>
-    </table></div>}
+    </table></div>
     {visible && editing && <WorkspaceDialog title={editing.workspace ? copy.edit : copy.create}
       restoreFocus={() => {
         if (!search.current?.closest('[hidden]')) {

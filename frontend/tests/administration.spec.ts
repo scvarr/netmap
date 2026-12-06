@@ -415,6 +415,129 @@ test('network roots, private URLs, draft closing and receipt recovery', async ({
   await page.screenshot({ path: info.outputPath('workspace-directory-en-dark.png') });
 });
 
+test('network search retains the table and applies only the latest response', async ({ page, baseURL }, info) => {
+  test.setTimeout(60_000);
+  await signInAsAdministrator(page);
+  await page.locator('[id="setting-ui.theme"]').selectOption('light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const suffix = randomUUID().slice(0, 8);
+  const first = 'Альфа ' + suffix;
+  const second = 'Бета ' + suffix;
+  const api = '/api/auth/workspaces';
+  const identity = await (await page.request.get('/api/auth/protected')).json();
+  const headers = { Origin: baseURL!, 'X-NetMap-CSRF': '1', 'X-NetMap-Settings-Context': identity.settings_context };
+  const create = async (name: string) => {
+    const response = await page.request.post(api, { headers, data: {
+      action: 'create', operation_id: randomUUID(), confirmed: true, metadata: { name, description: 'Проверка поиска' },
+    } });
+    const outcome = await response.json();
+    expect(outcome.status).toBe('applied');
+    return outcome.workspace_id as string;
+  };
+  const firstId = await create(first);
+  const secondId = await create(second);
+  const networks = () => page.getByRole('button', { name: 'Сети', exact: true }).click();
+  await networks();
+  const search = page.getByRole('searchbox', { name: 'Поиск сети по названию' });
+  const createButton = page.getByRole('button', { name: 'Создать сеть', exact: true });
+  const table = page.getByRole('table', { name: 'Сети' });
+  const column = table.getByRole('columnheader', { name: 'Действия' });
+  const rows = table.getByRole('row');
+  await search.fill(suffix);
+  await expect(rows).toHaveCount(3);
+  const initialHeader = await column.boundingBox();
+  const initialSearch = await search.boundingBox();
+  const initialCreate = await createButton.boundingBox();
+  expect(initialHeader).toBeTruthy();
+  expect(initialSearch).toBeTruthy();
+  expect(initialCreate).toBeTruthy();
+  if (info.project.name === 'mobile') expect(initialSearch!.y).toBeGreaterThan(initialCreate!.y);
+  else {
+    expect(initialSearch!.y).toBe(initialCreate!.y);
+    expect(initialSearch!.x).toBeGreaterThan(initialCreate!.x + initialCreate!.width);
+  }
+
+  const oldReceived = Promise.withResolvers<void>();
+  const newReceived = Promise.withResolvers<void>();
+  const releaseOld = Promise.withResolvers<void>();
+  const releaseNew = Promise.withResolvers<void>();
+  const oldFinished = Promise.withResolvers<void>();
+  const requested: string[] = [];
+  const listRoute = '**/api/auth/workspaces?q=*';
+  await page.route(listRoute, async (route) => {
+    const query = new URL(route.request().url()).searchParams.get('q')!;
+    requested.push(query);
+    if (query !== first && query !== second) return route.continue();
+    const response = await route.fetch();
+    const older = query === first;
+    (older ? oldReceived : newReceived).resolve();
+    await (older ? releaseOld : releaseNew).promise;
+    try { await route.fulfill({ response }); }
+    catch (error) { if (!older) throw error; }
+    finally { if (older) oldFinished.resolve(); }
+  });
+  try {
+    await search.fill(first);
+    await oldReceived.promise;
+    await search.fill('Б');
+    await search.fill('Бе');
+    await search.fill(second);
+    await newReceived.promise;
+    expect(requested).toEqual([first, second]);
+    await expect(search).toBeFocused();
+    await expect(createButton).toBeEnabled();
+    await expect(rows).toHaveCount(3);
+    expect(await column.boundingBox()).toEqual(initialHeader);
+    expect(await search.boundingBox()).toEqual(initialSearch);
+    expect(await createButton.boundingBox()).toEqual(initialCreate);
+    await page.screenshot({ path: info.outputPath('workspace-search-ru-light.png') });
+
+    releaseNew.resolve();
+    await expect(rows).toHaveCount(2);
+    await expect(table.getByRole('button', { name: second, exact: true })).toBeVisible();
+    releaseOld.resolve();
+    await oldFinished.promise;
+    await expect(table.getByRole('button', { name: first, exact: true })).toHaveCount(0);
+    expect(await column.boundingBox()).toEqual(initialHeader);
+    await expect(search).toBeFocused();
+  } finally {
+    releaseNew.resolve();
+    releaseOld.resolve();
+    await page.unroute(listRoute);
+  }
+
+  await search.fill('Нет такой сети ' + suffix);
+  await expect(table.getByText('Нет доступных сетей по этому запросу.')).toBeVisible();
+  await expect(table.getByRole('columnheader')).toHaveCount(3);
+  expect(await column.boundingBox()).toEqual(initialHeader);
+  await search.clear();
+  await expect(table.getByRole('button', { name: first, exact: true })).toBeVisible();
+  await expect(table.getByRole('button', { name: second, exact: true })).toBeVisible();
+  await expect(search).toBeFocused();
+  await search.fill(suffix);
+  await expect(rows).toHaveCount(3);
+
+  await table.getByRole('button', { name: first, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp('/workspaces/' + firstId + '/map$'));
+  await networks();
+  await table.getByRole('row').filter({ hasText: second }).getByRole('button', { name: 'Открыть', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp('/workspaces/' + secondId + '/map$'));
+  await networks();
+  await table.getByRole('row').filter({ hasText: first }).getByRole('button', { name: 'Открыть', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp('/workspaces/' + firstId + '/map$'));
+  await expect(page.getByRole('tablist', { name: 'Рабочие контексты' }).getByRole('tab')).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await page.locator('[id="setting-ui.theme"]').selectOption('dark');
+  await page.locator('[id="setting-ui.locale"]').selectOption('en');
+  await page.getByRole('button', { name: 'Networks', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Networks' }).getByRole('button', { name: 'Open', exact: true })).toHaveCount(2);
+  await expect(page.getByRole('searchbox', { name: 'Search networks by name' })).toHaveValue(suffix);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(info.project.use.viewport!.width);
+  await page.screenshot({ path: info.outputPath('workspace-search-en-dark.png') });
+});
+
 test('a late Workspace receipt cannot replace a newer tracked intent', async ({ page }) => {
   const owner = await signInAsAdministrator(page);
   const name = 'Поздний ответ ' + randomUUID();
