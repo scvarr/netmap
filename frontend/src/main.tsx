@@ -487,7 +487,7 @@ function App() {
                 security={identity.can_manage_auth_policy && identity.settings_context ? {
                   login: identity.login,
                   context: identity.settings_context,
-                  onDirty: (dirty) => { policyDraft.current = dirty; },
+                  onDraftChange: (hasDraft) => { policyDraft.current = hasDraft; },
                   onSessionChanged: (revoked) => {
                     if (revoked) authChannel.current?.postMessage('changed');
                     if (pendingPolicyIntent(identity.login) && !policyDraft.current) setPolicyNotice('signInToCheck');

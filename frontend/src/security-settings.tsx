@@ -12,8 +12,12 @@ type Snapshot = {
   effective: Record<PolicyId, Effective>;
 };
 type Draft = Partial<Record<PolicyId, string | null>>;
+type Intent = { id: string; phase: 'submitted' | 'unknown' };
+const outcomeStatuses = [
+  'applied', 'revision_conflict', 'invalid_policy', 'confirmation_required', 'intent_conflict', 'unknown',
+] as const;
 type Outcome = {
-  status: 'applied' | 'revision_conflict' | 'invalid_policy' | 'confirmation_required' | 'intent_conflict' | 'unknown';
+  status: typeof outcomeStatuses[number];
   sessions_revoked: boolean;
 };
 
@@ -29,11 +33,12 @@ class PolicyError extends Error {
   constructor(readonly code: string) { super(code); }
 }
 
-async function exchange<T>(context: string, path: string, signal: AbortSignal, payload?: object): Promise<T> {
+async function exchange<T>(context: string, path: string, signal?: AbortSignal, payload?: object): Promise<T> {
+  const timeout = AbortSignal.timeout(6000);
   const response = await fetch(root + path, {
     method: payload ? 'POST' : 'GET',
     cache: 'no-store',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     headers: {
       'X-NetMap-Settings-Context': context,
       ...(payload && { 'Content-Type': 'application/json', 'X-NetMap-CSRF': '1' }),
@@ -48,31 +53,39 @@ async function exchange<T>(context: string, path: string, signal: AbortSignal, p
 export type SecurityAccess = {
   login: string;
   context: string;
-  onDirty: (dirty: boolean) => void;
+  onDraftChange: (hasDraft: boolean) => void;
   onSessionChanged: (revoked?: boolean) => void;
 };
 
 export function SecuritySettings({ access, copy, locale, query, readOnly }: {
   access: SecurityAccess; copy: Copy; locale: Locale; query: string; readOnly: boolean;
 }) {
-  const { login, context, onDirty, onSessionChanged } = access;
+  const { login, context, onDraftChange, onSessionChanged } = access;
   const labels = securityMessages[locale];
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [draft, setDraft] = useState<Draft>({});
-  const [pending, setPending] = useState(() => pendingPolicyIntent(login));
+  const [intent, setIntent] = useState<Intent | null>(() => {
+    const id = pendingPolicyIntent(login);
+    return id ? { id, phase: 'unknown' } : null;
+  });
   const [notice, setNotice] = useState<keyof typeof labels.notices | null>(null);
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
   const running = useRef(false);
 
   function updateDraft(next: Draft) {
-    onDirty(Object.keys(next).length > 0);
+    onDraftChange(Object.keys(next).length > 0);
     setDraft(next);
   }
 
   function forgetIntent() {
     sessionStorage.removeItem(storageKey(login));
-    setPending(null);
+    setIntent(null);
+  }
+
+  function markUnknown() {
+    setIntent((current) => current && { id: current.id, phase: 'unknown' });
+    setNotice('unknown');
   }
 
   function handleError(error: unknown, fallback: 'unknown' | 'read_error' | 'applied_read_error') {
@@ -81,12 +94,14 @@ export function SecuritySettings({ access, copy, locale, query, readOnly }: {
     ].includes(error.code)) {
       setSnapshot(null);
       onSessionChanged();
+    } else if (fallback === 'unknown') {
+      markUnknown();
     } else {
       setNotice(fallback);
     }
   }
 
-  async function run(task: (signal: AbortSignal) => Promise<void>, fallback: 'unknown' | 'read_error' | 'applied_read_error') {
+  async function run(task: (signal: AbortSignal) => Promise<void>, fallback: 'unknown' | 'read_error') {
     if (!active.current || running.current) return;
     const signal = active.current.signal;
     running.current = true;
@@ -108,20 +123,24 @@ export function SecuritySettings({ access, copy, locale, query, readOnly }: {
     if (!signal.aborted) setSnapshot(next);
   }
 
-  async function accept(outcome: Outcome, signal: AbortSignal, fromApply: boolean) {
+  async function accept(outcome: Outcome, signal: AbortSignal, submittedDraft?: Draft) {
     if (signal.aborted) return;
+    if (!outcome || !outcomeStatuses.includes(outcome.status) || typeof outcome.sessions_revoked !== 'boolean') {
+      throw new Error('Invalid policy outcome');
+    }
+    if (outcome.status === 'unknown') {
+      markUnknown();
+      return;
+    }
     setNotice(outcome.status);
-    if (outcome.status === 'unknown') return;
-    if (outcome.status === 'applied') {
-      updateDraft({});
-      if (outcome.sessions_revoked && fromApply) {
-        // Keep the receipt ID until it has been read with the new session.
-        onSessionChanged(true);
-        return;
-      }
+    if (outcome.status === 'applied' && outcome.sessions_revoked && submittedDraft) {
+      // Keep the receipt ID until it has been read with the new session.
+      onSessionChanged(true);
+      return;
     }
     forgetIntent();
-    if (outcome.status === 'revision_conflict' || outcome.status === 'applied') {
+    if (outcome.status !== 'applied' && submittedDraft) updateDraft(submittedDraft);
+    if (!submittedDraft || outcome.status === 'revision_conflict' || outcome.status === 'applied') {
       setSnapshot(null);
       try {
         await read(signal);
@@ -134,8 +153,8 @@ export function SecuritySettings({ access, copy, locale, query, readOnly }: {
   function resolve(operation: string) {
     void run(async (signal) => {
       const result = await exchange<Outcome>(context, `/operations/${encodeURIComponent(operation)}`, signal);
-      await accept(result, signal, false);
-      if (result.status !== 'applied' && result.status !== 'revision_conflict') await read(signal);
+      await accept(result, signal);
+      if (result.status === 'unknown' && !signal.aborted) await read(signal);
     }, 'unknown');
   }
 
@@ -151,7 +170,7 @@ export function SecuritySettings({ access, copy, locale, query, readOnly }: {
 
   const ids = snapshot ? Object.keys(snapshot.catalog) as PolicyId[] : [];
   const changed = ids.filter((id) => draft[id] !== undefined);
-  const disabled = readOnly || busy || pending !== null;
+  const disabled = readOnly || busy || intent !== null;
   const matches = ids.filter((id) => [id, ...labels.fields[id], labels.groups[snapshot!.catalog[id].group]]
     .some((text) => text.toLocaleLowerCase(locale).includes(query)));
   const groups = [...new Set(matches.map((id) => snapshot!.catalog[id].group))];
@@ -162,7 +181,7 @@ export function SecuritySettings({ access, copy, locale, query, readOnly }: {
   }
 
   function apply() {
-    if (!snapshot || disabled || !changed.length) return;
+    if (!active.current || running.current || !snapshot || disabled || !changed.length) return;
     if (changed.some((id) => draft[id] === '' || !Number.isInteger(effectiveDraft(id)))) {
       setNotice('invalid_policy');
       return;
@@ -177,14 +196,16 @@ export function SecuritySettings({ access, copy, locale, query, readOnly }: {
     const operation_id = crypto.randomUUID();
     try { sessionStorage.setItem(storageKey(login), operation_id); }
     catch { setNotice('storage_error'); return; }
-    setPending(operation_id);
-    setNotice(null);
     const changes = Object.fromEntries(changed.map((id) => [id, draft[id] === null ? null : effectiveDraft(id)]));
+    setIntent({ id: operation_id, phase: 'submitted' });
+    updateDraft({});
+    setNotice(null);
     void run(async (signal) => {
-      const result = await exchange<Outcome>(context, '', signal, {
+      // Closing the view stops UI updates and reads. The submitted POST has its own lifetime.
+      const result = await exchange<Outcome>(context, '', undefined, {
         operation_id, revision: snapshot.revision, changes, confirmed: true, confirm_session_revocation: revokes,
       });
-      await accept(result, signal, true);
+      await accept(result, signal, draft);
     }, 'unknown');
   }
 
@@ -202,9 +223,9 @@ export function SecuritySettings({ access, copy, locale, query, readOnly }: {
       <div className="category-heading"><h2 id="security" tabIndex={-1}>{labels.security}</h2></div>
       {notice && <p className={notice === 'applied' ? 'notice success' : 'notice error'}
         role={notice === 'applied' ? 'status' : 'alert'}>{labels.notices[notice]}</p>}
-      {busy && <p role="status">{pending ? labels.resolving : labels.loading}</p>}
-      {pending && !busy && <div className="security-actions">
-        <button type="button" disabled={readOnly} onClick={() => resolve(pending)}>{labels.checkOutcome}</button>
+      {busy && <p role="status">{intent?.phase === 'submitted' ? labels.submitting : intent ? labels.resolving : labels.loading}</p>}
+      {intent?.phase === 'unknown' && !busy && <div className="security-actions">
+        <button type="button" disabled={readOnly} onClick={() => resolve(intent.id)}>{labels.checkOutcome}</button>
         {notice === 'unknown' && <button type="button" disabled={readOnly} onClick={() => {
           if (window.confirm(labels.dismissUnknown)) {
             forgetIntent();
@@ -214,7 +235,7 @@ export function SecuritySettings({ access, copy, locale, query, readOnly }: {
           }
         }}>{labels.reviewCurrent}</button>}
       </div>}
-      {!snapshot && !pending && !busy && (
+      {!snapshot && !intent && !busy && (
         <button type="button" disabled={readOnly} onClick={() => void run(read, 'read_error')}>{copy.settingsRetry}</button>
       )}
       {snapshot && !groups.length && <p role="status">{copy.settingsNoResults}</p>}

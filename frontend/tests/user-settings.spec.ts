@@ -3,16 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
 const endpoint = '**/api/auth/settings';
+const appearance = (page: Page) => page.getByRole('region', { name: /^(Внешний вид|Appearance)$/ });
 const topLocale = (page: Page) => page.locator('.preferences select').nth(0);
 const topTheme = (page: Page) => page.locator('.preferences select').nth(1);
 const rowLocale = (page: Page) => page.locator('[id="setting-ui.locale"]');
 const rowTheme = (page: Page) => page.locator('[id="setting-ui.theme"]');
 const settled = (page: Page) => expect(page.getByText(/Сохраняем личные настройки|Saving personal settings/)).toHaveCount(0);
 
-function provision(restricted = false) {
+function provision(restricted = false, managePolicy = false) {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project?.match(/^netmap-r01-(03a-browser-|ux-01$)/) || !envFile) {
+  if (!project?.match(/^netmap-r01-(03a-browser-|ux-01$|03b-review$)/) || !envFile) {
     throw new Error('Supply an isolated settings verification project.');
   }
   const login = 'appearance-' + randomUUID();
@@ -22,7 +23,7 @@ function provision(restricted = false) {
     'from uuid import uuid4',
     'from sqlalchemy.orm import Session',
     'from app.database import make_auth_engine',
-    'from app.auth_models import LocalUser, PersonalGroup, AppRoleAssignment, ADMIN_ROLE_ID',
+    'from app.auth_models import LocalUser, PersonalGroup, AppRoleAssignment, ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID',
     'from app.auth_service import password_hash',
     'with Session(make_auth_engine()) as db, db.begin():',
     '    assert db.bind.url.database == "netmap_auth_test"',
@@ -33,17 +34,19 @@ function provision(restricted = false) {
     '    db.add(PersonalGroup(id=group, member_id=user))',
     '    db.flush()',
     '    db.add(AppRoleAssignment(group_id=group, role_id=ADMIN_ROLE_ID))',
+    '    if sys.argv[4] == "true":',
+    '        db.add(AppRoleAssignment(group_id=group, role_id=AUTH_POLICY_ROLE_ID))',
   ].join('\n');
   execFileSync('docker', ['compose', '--env-file', envFile, '-p', project, 'exec', '-T',
-    'backend', 'python', '-c', script, login, password, String(restricted)], { stdio: 'pipe' });
+    'backend', 'python', '-c', script, login, password, String(restricted), String(managePolicy)], { stdio: 'pipe' });
   return { login, password, restricted };
 }
 
-async function signIn(page: Page, user: { login: string; password: string; restricted?: boolean }) {
+async function signIn(page: Page, user: { login: string; password: string; restricted?: boolean }, destination = user.restricted ? '/password' : '/start') {
   await page.getByLabel(/Имя пользователя|Username/).fill(user.login);
   await page.locator('#password').fill(user.password);
   await page.getByRole('button', { name: /^(Войти|Sign in)$/ }).click();
-  await expect(page).toHaveURL(user.restricted ? /\/password$/ : /\/start$/);
+  await expect(page).toHaveURL(new URL(destination, page.url()).href);
 }
 
 async function signOut(page: Page) {
@@ -53,7 +56,7 @@ async function signOut(page: Page) {
 }
 
 test('appearance surface, local and server preferences, reload, search and reset', async ({ page, browser }, info) => {
-  const user = provision(true);
+  const user = provision(true, true);
   const replacement = 'Replacement-' + randomUUID();
   await page.goto('/settings');
   await expect(page).toHaveURL(/\/login$/);
@@ -79,12 +82,12 @@ test('appearance surface, local and server preferences, reload, search and reset
   await expect(search).toHaveCSS('outline-width', '2px');
   await expect(rowLocale(page)).toHaveValue('ru');
   await expect(rowTheme(page)).toHaveValue('system');
-  await expect(page.getByText('Источник — по умолчанию')).toHaveCount(2);
+  await expect(appearance(page).getByText('Источник — по умолчанию')).toHaveCount(2);
   await search.fill('навигации');
   await expect(rowLocale(page)).toBeVisible();
   await expect(rowTheme(page)).toHaveCount(0);
   await search.fill('несуществующий');
-  await expect(page.getByText('Подходящих настроек нет.')).toBeVisible();
+  await expect(appearance(page).getByText('Подходящих настроек нет.')).toBeVisible();
   await search.clear();
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
@@ -96,7 +99,7 @@ test('appearance surface, local and server preferences, reload, search and reset
   await expect(rowLocale(page)).toHaveValue('en');
   await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
   await settled(page);
-  await expect(page.getByText('Source: personal preference')).toHaveCount(2);
+  await expect(appearance(page).getByText('Source: personal preference')).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(rowTheme(page)).toHaveCSS('min-height', '26px');
   await page.screenshot({ path: info.outputPath('settings-en-dark.png') });
@@ -127,10 +130,10 @@ test('appearance surface, local and server preferences, reload, search and reset
   await settled(page);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-  await page.getByRole('button', { name: 'Reset category' }).click();
+  await appearance(page).getByRole('button', { name: 'Reset category' }).click();
   await expect(rowLocale(page)).toHaveValue('ru');
   await settled(page);
-  await expect(page.getByText('Источник — по умолчанию')).toHaveCount(2);
+  await expect(appearance(page).getByText('Источник — по умолчанию')).toHaveCount(2);
   await signOut(page);
   await expect(topLocale(page)).toHaveValue('en');
   await expect(topTheme(page)).toHaveValue('dark');
@@ -245,11 +248,11 @@ test('a late response cannot affect the next account in the same browser', async
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
   await page.goto('/settings');
   await expect(rowTheme(page)).toHaveValue('system');
-  await expect(page.getByText('Источник — по умолчанию')).toHaveCount(2);
+  await expect(appearance(page).getByText('Источник — по умолчанию')).toHaveCount(2);
 });
 
 test('route revalidation keeps the work surface and skips local history changes', async ({ page }, info) => {
-  const user = provision();
+  const user = provision(false, true);
   await page.goto('/login');
   await signIn(page, user);
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
@@ -321,7 +324,7 @@ test('route revalidation keeps the work surface and skips local history changes'
   try {
     await expect(rowTheme(page)).toHaveValue('dark');
     await expect(rowTheme(page)).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Reset category' })).toBeDisabled();
+    await expect(appearance(page).getByRole('button', { name: 'Reset category' })).toBeDisabled();
   } finally { deny.resolve(); }
   await expect(page.getByRole('heading', { name: 'Вход', exact: true })).toBeFocused();
   await expect(page.getByRole('alert')).toHaveText('Доступ запрещён.');
@@ -358,4 +361,159 @@ test('Windows activates and closes the same settings tab', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Стартовый центр' })).toBeFocused();
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(page.getByRole('tabpanel')).toHaveCount(0);
+});
+
+const policy = '/api/auth/security-policy';
+const policyRoute = '**' + policy;
+const security = (page: Page) => page.getByRole('region', { name: 'Безопасность', exact: true });
+const resetDeadline = (page: Page) => security(page).getByRole('spinbutton', { name: 'Срок подтверждения сброса' });
+
+async function openSettings(page: Page) {
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+}
+
+async function startPolicyEdit(page: Page) {
+  const account = provision(false, true);
+  await page.goto('/login');
+  await signIn(page, account);
+  await openSettings(page);
+  await page.getByRole('link', { name: 'Безопасность', exact: true }).click();
+  await expect(resetDeadline(page)).toBeEnabled();
+  const previous = await readPolicyForTest(page);
+  const deadline = previous.effective.reset_confirmation;
+  const next = deadline.value === previous.catalog.reset_confirmation.minimum
+    ? previous.catalog.reset_confirmation.maximum : previous.catalog.reset_confirmation.minimum;
+  await resetDeadline(page).fill(String(next));
+  return { account, deadline, next };
+}
+
+async function policyHeaders(page: Page) {
+  const identity = await page.request.get('/api/auth/protected');
+  expect(identity.ok()).toBe(true);
+  return { 'X-NetMap-Settings-Context': (await identity.json()).settings_context };
+}
+
+async function readPolicyForTest(page: Page) {
+  const response = await page.request.get(policy, { headers: await policyHeaders(page) });
+  expect(response.ok()).toBe(true);
+  return response.json();
+}
+
+async function restoreDeadline(page: Page, deadline: { value: number; source: 'default' | 'override' }) {
+  const current = await readPolicyForTest(page);
+  if (current.effective.reset_confirmation.value === deadline.value &&
+      current.effective.reset_confirmation.source === deadline.source) return;
+  const response = await page.request.post(policy, {
+    headers: { ...await policyHeaders(page), Origin: new URL(page.url()).origin, 'X-NetMap-CSRF': '1' },
+    data: {
+      operation_id: randomUUID(), revision: current.revision,
+      changes: { reset_confirmation: deadline.source === 'default' ? null : deadline.value },
+      confirmed: true, confirm_session_revocation: false,
+    },
+  });
+  expect((await response.json()).status).toBe('applied');
+}
+
+test('policy draft protects tab close, submitted operation survives closing and reopening', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop');
+  const { deadline, next } = await startPolicyEdit(page);
+  const postArrived = Promise.withResolvers<string>();
+  const send = Promise.withResolvers<void>();
+  let posts = 0;
+  try {
+    page.once('dialog', async (dialog) => {
+      expect(dialog.message()).toContain('неприменённые изменения');
+      await dialog.dismiss();
+    });
+    const close = page.getByRole('button', { name: 'Закрыть настройки' });
+    await close.click();
+    await expect(resetDeadline(page)).toHaveValue(String(next));
+    expect((await readPolicyForTest(page)).effective.reset_confirmation).toEqual(deadline);
+
+    await page.route(policyRoute, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      posts++;
+      postArrived.resolve(route.request().postDataJSON().operation_id);
+      await send.promise;
+      await route.continue();
+    });
+    page.once('dialog', (dialog) => dialog.accept());
+    await security(page).getByRole('button', { name: 'Применить' }).click();
+    const id = await postArrived.promise;
+    await expect(security(page).getByText('Отправляем подтверждённые изменения…')).toBeVisible();
+    await expect(security(page).getByRole('button', { name: 'Отмена', exact: true })).toHaveCount(0);
+
+    const closeDialogs: string[] = [];
+    await page.screenshot({ path: info.outputPath('submitted-policy.png') });
+    const dismissUnexpected = async (dialog: import('@playwright/test').Dialog) => {
+      closeDialogs.push(dialog.message());
+      await dialog.dismiss();
+    };
+    page.on('dialog', dismissUnexpected);
+    try {
+      await close.click();
+      await expect(page.getByRole('tablist')).toHaveCount(0);
+      expect(closeDialogs).toEqual([]);
+    } finally { page.off('dialog', dismissUnexpected); }
+
+    const response = page.waitForResponse((response) =>
+      response.url().endsWith(policy) && response.request().method() === 'POST');
+    send.resolve();
+    expect((await (await response).json()).status).toBe('applied');
+    const receipt = page.waitForResponse((response) => response.url().endsWith('/operations/' + id));
+    await openSettings(page);
+    expect((await (await receipt).json()).status).toBe('applied');
+    await expect(security(page).getByText('Политики безопасности применены.')).toBeVisible();
+    await expect(resetDeadline(page)).toHaveValue(String(next));
+    expect(posts).toBe(1);
+  } finally {
+    send.resolve();
+    await restoreDeadline(page, deadline);
+  }
+});
+
+test('lost policy response recovers the original outcome after reload and relogin without replay', async ({ page }, info) => {
+  test.skip(info.project.name === 'compact');
+  const { account, deadline, next } = await startPolicyEdit(page);
+  const other = provision(false, true);
+  const posts: string[] = [];
+  const reads: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes(policy + '/operations/')) reads.push(request.url().split('/').at(-1)!);
+  });
+  await page.route(policyRoute, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    posts.push(route.request().postDataJSON().operation_id);
+    const committed = await route.fetch();
+    expect((await committed.json()).status).toBe('applied');
+    await route.abort();
+  });
+  try {
+    page.once('dialog', (dialog) => dialog.accept());
+    await security(page).getByRole('button', { name: 'Применить' }).click();
+    await expect(security(page).getByRole('alert')).toContainText('Исход операции неизвестен');
+    await expect(security(page).getByRole('button', { name: 'Проверить исход операции' })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('unknown-policy-outcome.png') });
+    const [original] = posts;
+    expect(original).toBeTruthy();
+
+    // A real outage during the first lookup leaves the same receipt available for the next login.
+    await page.route('**' + policy + '/operations/' + original, (route) => route.abort(), { times: 1 });
+    await page.reload();
+    await expect(security(page).getByRole('alert')).toContainText('Исход операции неизвестен');
+    await signOut(page);
+    await signIn(page, other);
+    await openSettings(page);
+    await expect(appearance(page)).toBeVisible();
+    expect(reads).toEqual([original]);
+    await signOut(page);
+
+    await signIn(page, account, '/settings');
+    await expect(security(page).getByText('Политики безопасности применены.')).toBeVisible();
+    await expect(resetDeadline(page)).toHaveValue(String(next));
+    expect(reads).toEqual([original, original]);
+    expect(posts).toEqual([original]);
+  } finally {
+    await restoreDeadline(page, deadline);
+  }
 });
