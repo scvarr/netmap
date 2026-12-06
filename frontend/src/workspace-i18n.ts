@@ -19,6 +19,9 @@ const ru = {
   unknown: 'Исход изменения пока неизвестен. Проверьте прежнее намерение.',
   appliedRefreshFailed: 'Изменение сети применено. Не удалось обновить данные.',
   revision_conflict: 'Свойства сети уже изменились. Проверьте текущие значения перед повторным применением.',
+  readLatest: 'Прочитать актуальные значения', currentMetadata: 'Актуальные значения',
+  useRevision: 'Сохранить черновик для новой ревизии',
+  draftReviewed: 'Черновик сохранён. Нажмите «Применить», чтобы записать его поверх показанных значений.',
   intent_conflict: 'Идентификатор уже использован для другого намерения.',
   invalid_request: 'Проверьте название и описание.',
 };
@@ -42,6 +45,9 @@ const en: typeof ru = {
   unknown: 'The outcome is still unknown. Check the original intent.',
   appliedRefreshFailed: 'Network change applied. The data could not be refreshed.',
   revision_conflict: 'Network properties have changed. Check the current values before applying again.',
+  readLatest: 'Read current values', currentMetadata: 'Current values',
+  useRevision: 'Keep draft for current revision',
+  draftReviewed: 'Draft kept. Select Apply to replace the values shown with your draft.',
   intent_conflict: 'This ID is already in use for a different intent.',
   invalid_request: 'Check the name and description.',
 };

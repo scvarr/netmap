@@ -8,7 +8,27 @@ import type { WorkspaceCopy } from './workspace-i18n';
 export type WorkspaceSurface = 'map' | 'properties';
 export type WorkspaceRoute = `/workspaces/${string}`;
 type WorkspaceLocation = { id: string; surface: WorkspaceSurface | null };
-export type WorkspaceDraft = Metadata & { revision: string };
+export type WorkspaceDraft = Metadata & { revision: string; conflicted?: boolean; reviewed?: Workspace };
+export type ReadWorkspaceMetadata = (id: string, signal: AbortSignal) => Promise<Workspace | null>;
+
+export function workspaceIdentifiers(workspaces: Workspace[]) {
+  const byName = new Map<string, string[]>();
+  const identifiers = new Map<string, string>();
+  for (const { id, name } of workspaces) {
+    const matches = byName.get(name);
+    if (matches) matches.push(id);
+    else byName.set(name, [id]);
+  }
+  for (const matches of byName.values()) {
+    if (matches.length === 1) continue;
+    for (const id of matches) {
+      let length = 8;
+      while (matches.some((other) => other !== id && other.slice(0, length) === id.slice(0, length))) length++;
+      identifiers.set(id, id.slice(0, length));
+    }
+  }
+  return identifiers;
+}
 
 export function workspaceLocation(path: string): WorkspaceLocation | null {
   const match = /^\/workspaces\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/(map|properties))?$/i.exec(path);
@@ -40,12 +60,63 @@ function MetadataFields({ copy, metadata, change, autoFocus }: {
   </>;
 }
 
-export function WorkspaceProperties({ copy, workspace, draft, change, disabled, submit }: {
+function CurrentMetadata({ copy, current }: { copy: WorkspaceCopy; current: Workspace }) {
+  return <section className="workspace-current-metadata" aria-label={copy.currentMetadata}>
+    <strong>{copy.currentMetadata}</strong>
+    <dl><dt>{copy.name}</dt><dd>{current.name}</dd>
+      <dt>{copy.description}</dt><dd>{current.description || '—'}</dd></dl>
+  </section>;
+}
+
+function WorkspaceConflict({ copy, id, readMetadata, useRevision }: {
+  copy: WorkspaceCopy; id: string; readMetadata: ReadWorkspaceMetadata; useRevision: (workspace: Workspace) => void;
+}) {
+  const [current, setCurrent] = useState<Workspace | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [reading, setReading] = useState(false);
+  const read = useRef<AbortController | null>(null);
+  const review = useRef<HTMLButtonElement>(null);
+  useEffect(() => () => read.current?.abort(), []);
+  useEffect(() => { if (current) review.current?.focus(); }, [current]);
+
+  async function load() {
+    const controller = new AbortController();
+    read.current = controller;
+    setCurrent(null);
+    setFailed(false);
+    setReading(true);
+    try {
+      const workspace = await readMetadata(id, controller.signal);
+      if (!controller.signal.aborted) setCurrent(workspace);
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      if (!controller.signal.aborted) setReading(false);
+    }
+  }
+
+  return <div className="workspace-conflict">
+    <p className="notice error" role="status">{failed ? copy.unavailable : copy.revision_conflict}</p>
+    <div className="workspace-actions">
+      <button type="button" disabled={reading} onClick={() => void load()}>{reading ? copy.loading : copy.readLatest}</button>
+    </div>
+    {current && <>
+      <CurrentMetadata copy={copy} current={current} />
+      <div className="workspace-actions"><button type="button" ref={review}
+        onClick={() => useRevision(current)}>{copy.useRevision}</button></div>
+    </>}
+  </div>;
+}
+
+export function WorkspaceProperties({ copy, workspace, draft, change, disabled, submit, readMetadata }: {
   copy: WorkspaceCopy; workspace: Workspace; draft: WorkspaceDraft | undefined;
   change: (draft: WorkspaceDraft | undefined) => void; disabled: boolean; submit: (draft: WorkspaceDraft) => void;
+  readMetadata: ReadWorkspaceMetadata;
 }) {
   const metadata = draft ?? metadataOf(workspace);
-  const stale = draft !== undefined && draft.revision !== workspace.metadata_revision;
+  const stale = draft && (draft.conflicted || draft.revision !== workspace.metadata_revision);
+  const apply = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (draft?.reviewed && !stale) apply.current?.focus(); }, [draft?.reviewed, stale]);
   return <form className="workspace-properties" onSubmit={(event) => {
     event.preventDefault();
     if (draft && !disabled && !stale) submit(draft);
@@ -53,12 +124,19 @@ export function WorkspaceProperties({ copy, workspace, draft, change, disabled, 
     <fieldset disabled={disabled || !workspace.can_edit}>
       <MetadataFields metadata={metadata} copy={copy} change={(next) => {
         const same = next.name === workspace.name && next.description === (workspace.description ?? '');
-        change(same ? undefined : { ...next, revision: draft?.revision ?? workspace.metadata_revision });
+        change(same && !stale ? undefined : { ...draft, ...next, revision: draft?.revision ?? workspace.metadata_revision });
       }} />
-      {stale && <p className="notice error" role="status">{copy.revision_conflict}</p>}
+      {stale && <WorkspaceConflict copy={copy} id={workspace.id} readMetadata={readMetadata}
+        useRevision={(current) => change({
+          name: metadata.name, description: metadata.description, revision: current.metadata_revision, reviewed: current,
+        })} />}
+      {!stale && draft?.reviewed && <>
+        <CurrentMetadata copy={copy} current={draft.reviewed} />
+        <p role="status">{copy.draftReviewed}</p>
+      </>}
       {draft && <div className="workspace-actions">
         <button type="button" onClick={() => change(undefined)}>{copy.discard}</button>
-        <button type="submit" className="primary" disabled={!draft.name.trim() || stale}>{copy.apply}</button>
+        <button type="submit" ref={apply} className="primary" disabled={!draft.name.trim() || stale}>{copy.apply}</button>
       </div>}
     </fieldset>
   </form>;
@@ -76,14 +154,16 @@ export function WorkspaceOperationNotice({ operation, copy }: { operation: Works
   </div>;
 }
 
-type Editor = { workspace: Workspace | null; metadata: Metadata; returnFocus: HTMLElement };
+type Editor = { workspace: Workspace | null; metadata: Metadata; returnFocus: HTMLElement;
+  conflicted?: boolean; reviewed?: Workspace };
 
 export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, version, busy, operation,
-  open, onDenied, onDraftChange, discardVersion, deniedWorkspace }: {
+  open, onDenied, onDraftChange, discardVersion, deniedWorkspace, readMetadata }: {
   visible: boolean; context: string; copy: WorkspaceCopy; filter: string; setFilter: (filter: string) => void;
   version: number; busy: boolean; operation: WorkspaceOperation; open: (id: string) => void;
   onDenied: (error: unknown, workspaceId?: string) => boolean;
   onDraftChange: (dirty: boolean) => void; discardVersion: number; deniedWorkspace?: { id: string };
+  readMetadata: ReadWorkspaceMetadata;
 }) {
   const [results, setResults] = useState<WorkspaceListResult | null>(null);
   const [failed, setFailed] = useState(false);
@@ -95,9 +175,11 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
   const dirty = Boolean(editing && formDraft &&
     (editing.metadata.name !== formDraft.name || editing.metadata.description !== formDraft.description));
   const blocked = busy || operation.running || operation.id !== null || operation.refresh !== null;
-  const editedWorkspace = editing?.workspace;
-  const currentWorkspace = editedWorkspace && results?.items.find((item) => item.id === editedWorkspace.id);
-  const staleEditor = Boolean(editedWorkspace && currentWorkspace && currentWorkspace.metadata_revision !== editedWorkspace.metadata_revision);
+  const staleEditor = editing?.conflicted;
+  const identifiers = workspaceIdentifiers(results?.items ?? []);
+  const apply = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (visible && editing?.reviewed && !staleEditor) apply.current?.focus(); },
+    [visible, editing?.reviewed, staleEditor]);
 
   function setEditor(next: Editor | null) {
     editingRef.current = next;
@@ -146,6 +228,8 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
       action: 'edit', workspace_id: workspace.id, expected_revision: workspace.metadata_revision, metadata,
     } : { action: 'create', metadata }, () => {
       if (editingRef.current === editing) setEditor(null);
+    }, () => {
+      if (editingRef.current === editing) setEditor({ ...editing, conflicted: true });
     });
   }
 
@@ -165,7 +249,10 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
       <thead><tr><th scope="col">{copy.name}</th><th scope="col">{copy.description}</th><th scope="col">{copy.action}</th></tr></thead>
       <tbody>{results.items.map((workspace) => <tr key={workspace.id}>
         <th scope="row"><button className="command network-link" type="button" disabled={busy}
-          onClick={() => open(workspace.id)}>{workspace.name}</button></th>
+          title={workspace.id} aria-description={workspace.id}
+          onClick={() => open(workspace.id)}>{workspace.name}
+          {identifiers.has(workspace.id) && <> <span className="workspace-identifier">[{identifiers.get(workspace.id)}]</span></>}
+        </button></th>
         <td className="network-description">{workspace.description}</td>
         <td>{workspace.can_edit && <button type="button" disabled={blocked}
           onClick={(event) => edit(workspace, event.currentTarget)}>{copy.edit}</button>}</td>
@@ -185,16 +272,26 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
       }}>
       <form onSubmit={submit}>
         <h2 id="workspace-editor-title">{editing.workspace ? copy.edit : copy.create}</h2>
-        <WorkspaceOperationNotice operation={operation} copy={copy} />
+        {!(staleEditor && operation.feedback === 'revision_conflict') &&
+          <WorkspaceOperationNotice operation={operation} copy={copy} />}
         <fieldset disabled={blocked}>
           <MetadataFields copy={copy} metadata={editing.metadata} autoFocus
             change={(metadata) => setEditor({ ...editing, metadata })} />
         </fieldset>
+        {staleEditor && editing.workspace && <WorkspaceConflict copy={copy} id={editing.workspace.id}
+          readMetadata={readMetadata} useRevision={(current) => {
+            operation.dismiss();
+            setEditor({ ...editing, workspace: current, conflicted: false, reviewed: current });
+          }} />}
+        {!staleEditor && editing.reviewed && <>
+          <CurrentMetadata copy={copy} current={editing.reviewed} />
+          <p role="status">{copy.draftReviewed}</p>
+        </>}
         <div className="actions">
           <button type="button" disabled={operation.running} onClick={() => {
             if (!dirty || window.confirm(copy.discardPrompt)) setEditor(null);
           }}>{copy.cancel}</button>
-          <button className="primary" type="submit" disabled={blocked || staleEditor || !editing.metadata.name.trim()}>
+          <button className="primary" type="submit" ref={apply} disabled={blocked || staleEditor || !editing.metadata.name.trim()}>
             {editing.workspace ? copy.apply : copy.create}
           </button>
         </div>

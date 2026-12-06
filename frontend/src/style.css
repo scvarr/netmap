@@ -293,7 +293,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .work-tab[data-active="true"] [role="tab"] { font-weight: 650; }
 .tab-close { width: var(--command-height); justify-content: center; padding: 0; }
 .root-tabs .work-tab { max-inline-size: min(100%, 17rem); }
-.root-tabs [role="tab"] { display: block; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.root-tabs [role="tab"] { min-inline-size: 0; }
+.root-tab-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-identifier { color: var(--muted); flex: none; white-space: nowrap; }
 .root-tabs .tab-close { flex: none; }
 .workbench-context { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .workspace-commands {
@@ -326,6 +328,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 .workspace-properties textarea:focus-visible, .workspace-editor textarea:focus-visible { outline: 2px solid var(--focus); }
 .workspace-actions, .workspace-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
+.workspace-conflict { display: grid; gap: var(--gap); }
+.workspace-current-metadata { padding: var(--space); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.workspace-current-metadata dl { margin: var(--gap) 0 0; }
+.workspace-current-metadata dd { margin: 0 0 var(--gap); white-space: pre-wrap; }
 .settings-page > .workspace-notice { margin: var(--space); }
 
 .settings-page, #settings-panel { flex: 1; display: flex; flex-direction: column; }

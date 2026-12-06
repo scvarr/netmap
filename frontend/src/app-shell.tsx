@@ -9,6 +9,7 @@ export const settingsPanelId = 'settings-panel';
 
 export type WorkTab = {
   id: string; panel: string; label: string; active: boolean;
+  workspaceId?: string; identifier?: string;
   open: () => void;
 } & (
   | { closeLabel: string; close: () => void }
@@ -105,7 +106,11 @@ export function WorkTabs({ tabs, name, busy, roots = false }: { tabs: WorkTab[];
     }}>
     {tabs.map((tab) => <div className="work-tab" data-active={tab.active} key={tab.id}>
       <button type="button" className="command" role="tab" id={tab.id} aria-selected={tab.active}
-        aria-controls={tab.panel} title={tab.label} aria-disabled={busy || undefined} onClick={tab.open}>{tab.label}</button>
+        aria-controls={tab.panel} title={tab.workspaceId ? `${tab.label} (${tab.workspaceId})` : tab.label}
+        aria-description={tab.workspaceId} aria-disabled={busy || undefined} onClick={tab.open}>
+        <span className={roots ? 'root-tab-label' : undefined}>{tab.label}</span>
+        {tab.identifier && <> <span className="workspace-identifier">[{tab.identifier}]</span></>}
+      </button>
       {tab.close && <TabCloseButton label={tab.closeLabel} busy={busy} onClick={tab.close} />}
     </div>)}
   </div>;

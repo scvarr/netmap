@@ -10,12 +10,12 @@ import { securityMessages } from './security-i18n';
 import { useUserSettings } from './user-settings';
 import {
   hasPendingWorkspace, sessionDenied, useWorkspaceOperation, workspaceRequest,
-  type AppliedWorkspace, type SystemMap,
+  type AppliedWorkspace, type SystemMap, type Workspace,
 } from './workspace-api';
 import { workspaceMessages } from './workspace-i18n';
 import {
   isWorkspaceUnavailable, WorkspaceDirectory, WorkspaceOperationNotice, WorkspaceProperties, workspaceLocation,
-  workspacePath, type WorkspaceDraft, type WorkspaceRoute, type WorkspaceSurface,
+  workspaceIdentifiers, workspacePath, type WorkspaceDraft, type WorkspaceRoute, type WorkspaceSurface,
 } from './workspace-surfaces';
 import './style.css';
 
@@ -306,6 +306,22 @@ function App() {
       return true;
     }
     return false;
+  }
+
+  async function readWorkspaceMetadata(id: string, signal: AbortSignal) {
+    const context = sessionContext.current;
+    if (!context) return null;
+    try {
+      const workspace = await workspaceRequest<Workspace>(context, '/' + id, undefined, signal);
+      if (signal.aborted || sessionContext.current !== context) return null;
+      updateWorkspaces((roots) => roots.map((root) => root.data.workspace.id === id
+        ? { ...root, data: { ...root.data, workspace } } : root));
+      setDirectoryVersion((version) => version + 1);
+      return workspace;
+    } catch (error) {
+      if (signal.aborted || sessionContext.current !== context || workspaceDenied(error, id)) return null;
+      throw error;
+    }
   }
 
   async function refreshAppliedWorkspace(receipt: AppliedWorkspace, context: string) {
@@ -664,6 +680,7 @@ function App() {
   const workspacePage = authenticated ? workspaceLocation(route) : null;
   const activeWorkspace = workspacePage
     ? workspaceRoots.find((root) => root.data.workspace.id === workspacePage.id) : undefined;
+  const activeWorkspaceDraft = workspacePage ? workspaceDrafts.current[workspacePage.id] : undefined;
   const activeWorkspaceTab = workspacePage?.surface;
   const workspaceSurface = (surface: WorkspaceSurface) => `workspace-${workspacePage?.id}-${surface}`;
   const administration = authenticated ? availableAdministration(identity) : [];
@@ -699,14 +716,19 @@ function App() {
   })) : appTabs;
   const applicationTabId = 'application-root-tab';
   const activeRootId = activeWorkspace ? `workspace-root-${activeWorkspace.data.workspace.id}` : applicationTabId;
+  const identifiers = workspaceIdentifiers(workspaceRoots.map((root) => root.data.workspace));
   const roots: WorkTab[] = [
     { id: applicationTabId, panel: 'workbench-context', label: workspaceCopy.application, active: !workspacePage,
       open: () => { if (workspacePage) navigate(applicationRoute.current); } },
-    ...workspaceRoots.map((root) => ({
-      id: `workspace-root-${root.data.workspace.id}`, panel: 'workbench-context', label: root.data.workspace.name,
-      closeLabel: workspaceCopy.close(root.data.workspace.name), active: root === activeWorkspace,
-      open: () => openWorkspace(root.data.workspace.id), close: () => closeWorkspace(root),
-    })),
+    ...workspaceRoots.map((root) => {
+      const { id, name } = root.data.workspace;
+      const identifier = identifiers.get(id);
+      return {
+        id: `workspace-root-${id}`, panel: 'workbench-context', label: name, workspaceId: id, identifier,
+        closeLabel: workspaceCopy.close(identifier ? `${name} [${identifier}]` : name), active: root === activeWorkspace,
+        open: () => openWorkspace(id), close: () => closeWorkspace(root),
+      };
+    }),
   ];
 
   return (
@@ -741,7 +763,10 @@ function App() {
             tabIndex={-1} ref={heading}>
             {titles[view]}
           </h1>
-          {authenticated && (atDirectory || workspacePage) && <WorkspaceOperationNotice operation={workspaceOperation} copy={workspaceCopy} />}
+          {authenticated && (atDirectory || workspacePage) &&
+            !(activeWorkspaceTab === 'properties' && workspaceOperation.feedback === 'revision_conflict' &&
+              activeWorkspaceDraft?.conflicted) &&
+            <WorkspaceOperationNotice operation={workspaceOperation} copy={workspaceCopy} />}
           {authenticated && workspaceNotice && (atDirectory || workspacePage) &&
             <div className="workspace-notice notice error" role="status">{workspaceCopy[workspaceNotice]}
               {workspaceNotice === 'unavailable' && <button type="button" disabled={authBusy}
@@ -759,9 +784,14 @@ function App() {
             id={workspaceSurface(surface) + '-panel'} role="tabpanel" aria-labelledby={workspaceSurface(surface) + '-tab'}
             hidden={activeWorkspaceTab !== surface}>
             {surface === 'map' ? <p>{workspaceCopy.emptyMap}</p> : activeWorkspaceTab === surface && <WorkspaceProperties
+              key={activeWorkspace.data.workspace.id}
               copy={workspaceCopy} workspace={activeWorkspace.data.workspace}
-              draft={workspaceDrafts.current[activeWorkspace.data.workspace.id]}
-              change={(draft) => changeWorkspaceDraft(activeWorkspace.data.workspace.id, draft)}
+              draft={activeWorkspaceDraft}
+              readMetadata={readWorkspaceMetadata}
+              change={(draft) => {
+                if (draft?.reviewed && !draft.conflicted) workspaceOperation.dismiss();
+                changeWorkspaceDraft(activeWorkspace.data.workspace.id, draft);
+              }}
               disabled={navigationBusy || !!workspaceOperation.id || !!workspaceOperation.refresh}
               submit={(draft) => {
                 const id = activeWorkspace.data.workspace.id;
@@ -770,6 +800,8 @@ function App() {
                   metadata: { name: draft.name, description: draft.description },
                 }, () => {
                   if (workspaceDrafts.current[id] === draft) changeWorkspaceDraft(id, undefined);
+                }, () => {
+                  if (workspaceDrafts.current[id] === draft) changeWorkspaceDraft(id, { ...draft, conflicted: true });
                 });
               }} />}
           </div>)}
@@ -857,7 +889,7 @@ function App() {
               filter={directoryFilter} setFilter={setDirectoryFilter} version={directoryVersion} busy={authBusy}
               operation={workspaceOperation} open={openWorkspace} onDenied={workspaceDenied}
               onDraftChange={(dirty) => { directoryDirty.current = dirty; }} discardVersion={directoryDiscard}
-              deniedWorkspace={deniedWorkspace} />
+              deniedWorkspace={deniedWorkspace} readMetadata={readWorkspaceMetadata} />
           </div>}
           {start && failure && <p className="notice error" role="alert">{copy[failure]}</p>}
           {view === 'unavailable' && (

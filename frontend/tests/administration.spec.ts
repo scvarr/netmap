@@ -31,14 +31,14 @@ async function replacePassword(page: Page, initial: string, password: string) {
   await expect(page).toHaveURL(/\/start$/);
 }
 
-async function signInAsAdministrator(page: Page) {
+async function signInAsAdministrator(page: Page, password = 'changed-owner-password-' + randomUUID()) {
   const owner = process.env.NETMAP_TEST_ADMIN_LOGIN;
   const initial = process.env.NETMAP_TEST_ADMIN_PASSWORD;
   if (!owner || !initial) throw new Error('Supply isolated browser test credentials.');
   resetInitialAdministrator();
   await page.goto('/start');
   await signIn(page, owner, initial);
-  await replacePassword(page, initial, 'changed-owner-password-' + randomUUID());
+  await replacePassword(page, initial, password);
   await page.getByRole('button', { name: /^(Настройки|Settings)$/ }).click();
   await page.locator('[id="setting-ui.locale"]').selectOption('ru');
   await expect(page.getByRole('button', { name: 'Администрирование', exact: true })).toBeVisible();
@@ -439,6 +439,115 @@ test('a late Workspace receipt cannot replace a newer tracked intent', async ({ 
   expect(await page.evaluate((owner) => sessionStorage.getItem('netmap.workspace.operation.' + owner), owner)).toBe(newer);
   await expect(page).toHaveURL(/\/workspaces$/);
   await expect(page.getByRole('tab', { name })).toHaveCount(0);
+});
+
+test('Workspace conflict review preserves drafts and disambiguates same-name contexts', async ({ page, browser, baseURL }, info) => {
+  test.setTimeout(60_000);
+  const password = 'corrective-01-' + randomUUID();
+  const owner = await signInAsAdministrator(page, password);
+  const peer = await browser.newPage({ baseURL });
+  const suffix = randomUUID().slice(0, 8);
+  const original = 'Исходная ' + suffix;
+  const renamed = 'Renamed long network with the same label ' + suffix;
+  const api = '/api/auth/workspaces';
+  const posts: { operation_id: string; expected_revision: string }[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === api && request.method() === 'POST') posts.push(request.postDataJSON());
+  });
+  try {
+    await peer.goto('/start');
+    await signIn(peer, owner, password);
+    await expect(peer).toHaveURL(/\/start$/);
+    const identity = await (await peer.request.get('/api/auth/protected')).json();
+    const headers = { Origin: baseURL!, 'X-NetMap-CSRF': '1', 'X-NetMap-Settings-Context': identity.settings_context };
+    const mutate = async (data: Record<string, unknown>) => {
+      const response = await peer.request.post(api, { headers, data: { ...data, confirmed: true, operation_id: randomUUID() } });
+      const outcome = await response.json();
+      expect(outcome.status).toBe('applied');
+      return outcome.workspace_id as string;
+    };
+    const create = (name: string) => mutate({ action: 'create', metadata: { name, description: 'Original' } });
+    const id = await create(original);
+    const edit = async (name: string, description: string) => {
+      const current = await (await peer.request.get(api + '/' + id, { headers })).json();
+      await mutate({ action: 'edit', workspace_id: id, expected_revision: current.metadata_revision,
+        metadata: { name, description } });
+      return (await (await peer.request.get(api + '/' + id, { headers })).json()).metadata_revision as string;
+    };
+
+    await page.goto('/workspaces/' + id + '/properties');
+    const properties = page.getByRole('tabpanel', { name: 'Свойства сети', exact: true });
+    await properties.getByLabel('Описание (необязательно)').fill('Черновик свойств');
+    const firstRevision = await edit(original, 'Из второй сессии');
+    await properties.getByRole('button', { name: 'Применить', exact: true }).click();
+    await expect(properties.getByRole('button', { name: 'Применить', exact: true })).toBeDisabled();
+    await expect(properties.getByLabel('Описание (необязательно)')).toHaveValue('Черновик свойств');
+    await properties.getByRole('button', { name: 'Прочитать актуальные значения' }).click();
+    await expect(properties.getByRole('region', { name: 'Актуальные значения' })).toContainText('Из второй сессии');
+    await page.screenshot({ path: info.outputPath('workspace-conflict-ru.png') });
+    await properties.getByRole('button', { name: 'Сохранить черновик для новой ревизии' }).click();
+    await expect(properties.getByRole('button', { name: 'Применить', exact: true })).toBeFocused();
+    expect(posts).toHaveLength(1);
+    await properties.getByRole('button', { name: 'Применить', exact: true }).click();
+    await expect(properties.getByRole('button', { name: 'Применить', exact: true })).toHaveCount(0);
+    expect(posts[1].expected_revision).toBe(firstRevision);
+    expect(posts[1].operation_id).not.toBe(posts[0].operation_id);
+
+    await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+    await page.locator('[id="setting-ui.locale"]').selectOption('en');
+    await page.getByRole('button', { name: 'Networks', exact: true }).click();
+    const search = page.getByRole('searchbox', { name: 'Search networks by name' });
+    await search.fill(original);
+    await page.getByRole('row').filter({ hasText: original }).getByRole('button', { name: 'Edit properties' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit properties' });
+    await dialog.getByLabel('Name', { exact: true }).fill(renamed);
+    await dialog.getByLabel('Description (optional)').fill('Dialog draft');
+    const secondRevision = await edit(renamed, 'Concurrent description');
+    await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+    const read = page.waitForRequest((request) => new URL(request.url()).pathname === api + '/' + id);
+    await dialog.getByRole('button', { name: 'Read current values' }).click();
+    expect((await read).method()).toBe('GET');
+    await expect(dialog.getByRole('region', { name: 'Current values' })).toContainText('Concurrent description');
+    await expect(dialog.getByLabel('Description (optional)')).toHaveValue('Dialog draft');
+    await page.screenshot({ path: info.outputPath('workspace-conflict-en.png') });
+    await dialog.getByRole('button', { name: 'Keep draft for current revision' }).click();
+    expect(posts).toHaveLength(3);
+    await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(posts[3].expected_revision).toBe(secondRevision);
+    expect(posts[3].operation_id).not.toBe(posts[2].operation_id);
+    await expect(page.getByText('No accessible networks match this search.')).toBeVisible();
+
+    const other = await create(renamed);
+    await search.fill(renamed);
+    for (const workspace of [id, other]) {
+      const row = page.getByRole('button', { name: renamed + ' [' + workspace.slice(0, 8) + ']', exact: true });
+      await expect(row).toHaveAttribute('title', workspace);
+    }
+    await page.getByRole('button', { name: renamed + ' [' + other.slice(0, 8) + ']', exact: true }).click();
+    const roots = page.getByRole('tablist', { name: 'Work contexts' });
+    const firstTab = roots.getByRole('tab', { name: renamed + ' [' + id.slice(0, 8) + ']', exact: true });
+    const secondTab = roots.getByRole('tab', { name: renamed + ' [' + other.slice(0, 8) + ']', exact: true });
+    await expect(firstTab).toHaveAttribute('aria-description', id);
+    await expect(secondTab).toHaveAttribute('aria-description', other);
+    await expect(page.getByRole('tabpanel', { name: 'General map', exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('workspace-same-name.png') });
+    await firstTab.click();
+    const firstProperties = page.getByRole('tabpanel', { name: 'Network properties', exact: true });
+    await expect(firstProperties.getByLabel('Description (optional)')).toHaveValue('Dialog draft');
+    await firstProperties.getByLabel('Description (optional)').fill('Private draft');
+    await edit(renamed, 'Latest');
+    await firstProperties.getByRole('button', { name: 'Apply', exact: true }).click();
+    await page.route('**' + api + '/' + id, (route) =>
+      route.fulfill({ status: 404, json: { code: 'workspace_unavailable' } }), { times: 1 });
+    await firstProperties.getByRole('button', { name: 'Read current values' }).click();
+    await expect(page.getByText('The requested network is unavailable.')).toBeVisible();
+    await expect(firstTab).toHaveCount(0);
+    await expect(roots.getByRole('tab', { name: renamed, exact: true })).toHaveAttribute('aria-description', other);
+    await page.getByRole('button', { name: renamed + ' [' + id.slice(0, 8) + ']', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Network commands' }).getByRole('button', { name: 'Network properties' }).click();
+    await expect(firstProperties.getByLabel('Description (optional)')).toHaveValue('Latest');
+  } finally { await peer.close(); }
 });
 
 test('older response cannot clear a newer intent after reopening the tab', async ({ page }) => {

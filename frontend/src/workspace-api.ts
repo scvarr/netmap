@@ -46,7 +46,8 @@ export async function workspaceRequest<T>(context: string, suffix = '',
 const intentKey = (login: string) => 'netmap.workspace.operation.' + login;
 export const hasPendingWorkspace = (login: string) => readTrackedIntent(intentKey(login)) !== null;
 
-type Tracking = { context: string; key: string; id: string | null; running: boolean; onCommit?: () => void };
+type Tracking = { context: string; key: string; id: string | null; running: boolean;
+  onCommit?: () => void; onConflict?: () => void };
 type OperationState = { id: string | null; running: boolean; feedback: Feedback | null; refresh: AppliedWorkspace | null };
 const idle: OperationState = { id: null, running: false, feedback: null, refresh: null };
 
@@ -73,6 +74,7 @@ export function useWorkspaceOperation(
     removeTrackedIntent(active.key, id);
     active.id = null;
     active.onCommit = undefined;
+    active.onConflict = undefined;
     setState((previous) => ({ ...previous, id: null }));
   }
 
@@ -88,6 +90,7 @@ export function useWorkspaceOperation(
   async function record(active: Tracking, id: string, outcome: Outcome) {
     if (!owns(active, id)) return false;
     const onCommit = active.onCommit;
+    const onConflict = active.onConflict;
     if (outcome.status !== 'unknown') forget(active, id);
     if (outcome.status === 'applied' && outcome.workspace_id && outcome.action) {
       setState((previous) => ({ ...previous, feedback: 'applied' }));
@@ -95,10 +98,7 @@ export function useWorkspaceOperation(
       await refresh(active, { workspace_id: outcome.workspace_id, action: outcome.action });
       return tracking.current === active;
     }
-    if (outcome.status === 'revision_conflict' && outcome.workspace_id) {
-      await readCurrent({ workspace_id: outcome.workspace_id, action: 'edit' }, active.context);
-      if (tracking.current !== active) return false;
-    }
+    if (outcome.status === 'revision_conflict') onConflict?.();
     setState((previous) => ({ ...previous, feedback: outcome.status }));
     return false;
   }
@@ -129,13 +129,14 @@ export function useWorkspaceOperation(
     } finally { finish(active); }
   }
 
-  async function submit(change: WorkspaceChange, onCommit: () => void) {
+  async function submit(change: WorkspaceChange, onCommit: () => void, onConflict?: () => void) {
     const active = tracking.current;
     if (!active || active.running || active.id || state.refresh) return false;
     const id = crypto.randomUUID();
     active.id = id;
     active.running = true;
     active.onCommit = onCommit;
+    active.onConflict = onConflict;
     storeTrackedIntent(active.key, id);
     setState({ ...idle, id, running: true });
     try {
