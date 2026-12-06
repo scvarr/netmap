@@ -12,10 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-from app import auth_routes, local_administration, user_settings, workspaces
+from app import auth_routes, local_administration, user_settings, workspace_assignments, workspaces
 from app.auth_models import (
     ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS_ROLE_ID, AUTH_POLICY_ROLE_ID, LOCAL_ADMIN_ROLES,
-    WORKSPACE_CREATE_ROLE_ID,
+    MANAGE_ASSIGNMENTS, MANAGE_MEMBERSHIP, WORKSPACE_CREATE_ROLE_ID,
 )
 from app.auth_policy import CATALOG, ConfigurationError, PolicyId, WebConfig
 from app.database import make_auth_engine
@@ -58,7 +58,7 @@ def event_count(engine, kind):
 def failing_audit(engine, kind):
     assert kind in {
         "admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout",
-        "auth_policy_change", "local_administration", "workspace_metadata",
+        "auth_policy_change", "local_administration", "workspace_metadata", "workspace_access",
     }
     execute(engine, f"""
         CREATE FUNCTION integration_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -104,7 +104,7 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0007"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0008"
         with engine.connect() as conn:
             row = conn.execute(text("""
                 SELECT password_hash, must_change_password, current_password_failures, current_password_until
@@ -804,7 +804,7 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         """, admin=ADMIN_ID, receipt=administration_id)
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
-        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0007"
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0008"
         assert admin("bootstrap", changes=env) == "ready"
         assert scalar(historic, "SELECT password_hash FROM local_users") == "existing-hash"
         assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
@@ -1024,8 +1024,8 @@ def test_workspace_creation_serializes_with_access_revocation(engine, monkeypatc
         apply_group = local_administration.change_group
         workspace_actor = workspaces.context_actor
 
-        def held_revoke(db, change):
-            result = apply_group(db, change)
+        def held_revoke(db, actor, change):
+            result = apply_group(db, actor, change)
             if change.action == "set_app_access" and not change.granted:
                 first.set()
                 assert release.wait(8)
@@ -1156,8 +1156,8 @@ def test_local_group_access_and_revocation(engine, monkeypatch):
         settings_owner = user_settings.settings_owner
         current_session = auth_routes.current_session
 
-        def held_revoke(db, command):
-            result = change_group(db, command)
+        def held_revoke(db, actor, command):
+            result = change_group(db, actor, command)
             if command.group_id == UUID(group_b):
                 revoking.set()
                 assert release.wait(5)
@@ -1262,3 +1262,244 @@ def test_local_administration_receipts_and_audit_atomicity(engine):
         assert fresh.get(f"{ADMINISTRATION}/operations/{operation}").json()["status"] == "unknown"
         assert scalar(engine, "SELECT count(*) FROM local_users WHERE login = 'r0104-rollback'") == 0
         assert anonymous.get("/auth/protected").status_code == 200
+
+
+def assignment_command(client, workspace, group, role, revision=None, operation=None):
+    return client.post(f"{WORKSPACES}/{workspace}/access", json={
+        "group_id": group, "role": role, "expected_revision": revision,
+        "operation_id": str(operation or uuid4()), "confirmed": True,
+    })
+
+
+def assignment_revision(client, workspace, group):
+    rows = client.get(f"{WORKSPACES}/{workspace}/access").json()
+    return next(row["revision"] for row in rows if row["group"]["id"] == group)
+
+
+def test_workspace_access_roles_intents_and_owner_transfer(engine):
+    with browser() as admin_client, browser("127.0.0.2") as first, browser("127.0.0.3") as second:
+        assert login(admin_client).status_code == 200
+        assert change(admin_client, LOCAL_PASSWORD).status_code == 200
+        bind_administration(admin_client)
+        a = local_workspace_user(admin_client, first, "r0106-reader-editor")
+        b = local_workspace_user(admin_client, second, "r0106-owner-transfer")
+        for user in (a, b):
+            applied(admin_client, "set_workspace_create", group_id=user["group_id"], granted=True)
+        workspace = workspace_command(first, "R01-06 Transfer").json()["workspace_id"]
+        private = workspace_command(second, "R01-06 Private").json()["workspace_id"]
+        a_group, b_group = a["group_id"], b["group_id"]
+        team = applied(admin_client, "create_group", name="R01-06 Overlap")["group_id"]
+        applied(admin_client, "set_membership", group_id=team, user_id=b["user_id"], member=True)
+        endpoint = f"{WORKSPACES}/{workspace}/access"
+        absent = uuid4()
+        for client, hidden in ((admin_client, workspace), (second, workspace), (first, private)):
+            for suffix in ("", "/groups?q=r01", f"/operations/{absent}"):
+                assert client.get(f"{WORKSPACES}/{hidden}/access{suffix}").json() == client.get(
+                    f"{WORKSPACES}/{absent}/access{suffix}").json() == {"code": "workspace_unavailable"}
+        groups = first.get(endpoint + "/groups?q=r0106").json()
+        assert groups and all(set(group) == {"id", "name", "personal"} for group in groups)
+        assert b_group in {group["id"] for group in groups}
+        assert first.get(endpoint + "/groups?q=r01-06").json() == [{
+            "id": team, "name": "R01-06 Overlap", "personal": False,
+        }]
+        assert a_group not in {group["id"] for group in groups}
+        assert first.get(endpoint + "/groups?q=%25").json() == []
+        assert assignment_command(first, workspace, a_group, "editor",
+                                  assignment_revision(first, workspace, a_group)).json()["status"] == "protected_target"
+        assert assignment_command(first, workspace, team, "reader").json()["status"] == "applied"
+        summary = second.get(f"{WORKSPACES}/{workspace}").json()
+        assert (summary["role"], summary["can_read"], summary["can_write"], summary["can_edit_metadata"],
+                summary["can_manage_access"]) == ("reader", True, False, False, False)
+        assert second.get(endpoint).status_code == 403
+        intent = uuid4()
+        with failing_audit(engine, "workspace_access"):
+            assert assignment_command(first, workspace, b_group, "editor", operation=intent).status_code == 503
+        assert first.get(f"{endpoint}/operations/{intent}").json() == {"status": "unknown"}
+        assert assignment_command(first, workspace, b_group, "editor", operation=intent).json() == {"status": "applied"}
+        assert assignment_command(first, workspace, b_group, "editor", operation=intent).json() == {"status": "applied"}
+        assert assignment_command(first, workspace, b_group, "owner", operation=intent).json() == {"status": "intent_conflict"}
+        assert first.get(f"{endpoint}/operations/{intent}").json() == {"status": "applied"}
+        assert second.get(f"{WORKSPACES}/{private}/access/operations/{intent}").json() == {"status": "unknown"}
+        assert scalar(engine, "SELECT count(*) FROM security_audit WHERE workspace_operation_id = :id", id=intent) == 1
+        b_revision = assignment_revision(first, workspace, b_group)
+        event = scalar(engine, "SELECT workspace_change FROM security_audit WHERE workspace_operation_id = :id", id=intent)
+        assert (event["group_id"], event["before"], event["after"]) == (
+            b_group, None, {"role": "editor", "revision": b_revision},
+        )
+        summary = second.get(f"{WORKSPACES}/{workspace}/system-map").json()["workspace"]
+        assert summary["role"] == "editor" and summary["can_write"] and not summary["can_edit_metadata"]
+        assert workspace_command(second, "Denied", workspace=workspace,
+                                 revision=summary["metadata_revision"]).status_code == 403
+        batch = second.get(f"{WORKSPACES}/effective", params=[("id", workspace), ("id", private), ("id", str(absent))]).json()
+        assert {row["id"]: row["role"] for row in batch} == {workspace: "editor", private: "owner"}
+        assert assignment_command(first, workspace, team, None,
+                                  assignment_revision(first, workspace, team)).json()["status"] == "applied"
+        assert second.get(f"{WORKSPACES}/{workspace}").json()["role"] == "editor"
+        assert assignment_command(first, workspace, b_group, "owner", b_revision).json()["status"] == "applied"
+        assert assignment_command(first, workspace, b_group, "reader", b_revision).json()["status"] == "revision_conflict"
+        self_change = uuid4()
+        previous = assignment_revision(first, workspace, a_group)
+        response = assignment_command(first, workspace, a_group, "editor", previous, self_change)
+        assert response.status_code == 403
+        assert response.json() == {"code": "workspace_access_denied"}
+        assert first.get(f"{WORKSPACES}/{workspace}").json()["role"] == "editor"
+        assert first.get(f"{endpoint}/operations/{self_change}").status_code == 403
+        assert assignment_command(first, workspace, a_group, "editor", previous, self_change).status_code == 403
+        for role in ("reader", None):
+            assert assignment_command(second, workspace, a_group, role,
+                                      assignment_revision(second, workspace, a_group)).json()["status"] == "applied"
+            response = first.get(f"{WORKSPACES}/{workspace}")
+            assert response.json().get("role") == role
+            assert response.status_code == (200 if role else 404)
+        assert administration_change(admin_client, "set_user_enabled", user_id=b["user_id"],
+                                     enabled=False).json()["status"] == "protected_target"
+        assert administration_change(admin_client, "set_app_access", group_id=b_group,
+                                     granted=False).json()["status"] == "protected_target"
+        assert assignment_command(second, workspace, a_group, "owner").json()["status"] == "applied"
+        self_revoke = uuid4()
+        b_revision = assignment_revision(second, workspace, b_group)
+        response = assignment_command(second, workspace, b_group, None, b_revision, self_revoke)
+        assert response.status_code == 404
+        assert response.json() == {"code": "workspace_unavailable"}
+        assert second.get(f"{endpoint}/operations/{self_revoke}").status_code == 404
+        assert assignment_command(second, workspace, b_group, None, b_revision, self_revoke).status_code == 404
+        assert second.get(f"{WORKSPACES}/{private}").json()["role"] == "owner"
+
+
+def test_workspace_access_global_grants_and_membership(engine):
+    with browser() as admin_client, browser("127.0.0.2") as owner, browser("127.0.0.3") as member:
+        assert login(admin_client).status_code == 200
+        assert change(admin_client, LOCAL_PASSWORD).status_code == 200
+        bind_administration(admin_client)
+        a = local_workspace_user(admin_client, owner, "r0106-membership-owner")
+        b = local_workspace_user(admin_client, member, "r0106-membership-member")
+        dormant = create_local_user(admin_client, "r0106-membership-dormant")
+        applied(admin_client, "set_workspace_create", group_id=a["group_id"], granted=True)
+        workspace = workspace_command(owner, "R01-06 Scoped membership").json()["workspace_id"]
+        group = applied(admin_client, "create_group", name="R01-06 Regular owners")["group_id"]
+        applied(admin_client, "set_membership", group_id=group, user_id=dormant["user_id"], member=True)
+        assert assignment_command(owner, workspace, group, "owner").json()["status"] == "applied"
+        for user in (str(ADMIN_ID), b["user_id"]):
+            denied = administration_change(admin_client, "set_membership", group_id=group, user_id=user, member=True)
+            assert denied.json() == {"status": "protected_target", "user_id": None, "group_id": None}
+        app_group = applied(admin_client, "create_group", name="R01-06 Dormant application access")["group_id"]
+        applied(admin_client, "set_app_access", group_id=app_group, granted=True)
+        denied = administration_change(admin_client, "set_membership", group_id=app_group,
+                                       user_id=dormant["user_id"], member=True)
+        assert denied.json()["status"] == "protected_target"
+        for target in (group, dormant["group_id"]):
+            assert administration_change(admin_client, "set_app_access", group_id=target,
+                                         granted=True).json()["status"] == "protected_target"
+        assert assignment_command(owner, workspace, b["group_id"], "owner").json()["status"] == "applied"
+        # An alternative assignment already gives the same role.
+        applied(admin_client, "set_membership", group_id=group, user_id=b["user_id"], member=True)
+        applied(admin_client, "set_user_enabled", user_id=b["user_id"], enabled=False)
+        assert administration_change(admin_client, "set_user_enabled", user_id=b["user_id"],
+                                     enabled=True).json()["status"] == "protected_target"
+        assert assignment_command(owner, workspace, str(ADMIN_GROUP_ID), "owner").json()["status"] == "applied"
+        applied(admin_client, "set_user_enabled", user_id=b["user_id"], enabled=True)
+        applied(admin_client, "set_app_access", group_id=dormant["group_id"], granted=True)
+        applied(admin_client, "set_membership", group_id=group, user_id=b["user_id"], member=False)
+        assert login(member, LOCAL_PASSWORD, "r0106-membership-member").status_code == 200
+        bind_administration(member)
+        assert member.get(f"{WORKSPACES}/{workspace}").json()["role"] == "owner"
+        assert administration_change(member, "set_membership", group_id=group, user_id=b["user_id"],
+                                     member=True).status_code == 403
+        # A local administrator with the delegated administrative capabilities cannot grant itself creation.
+        for permission in (MANAGE_MEMBERSHIP, MANAGE_ASSIGNMENTS):
+            role = uuid4()
+            execute(engine, "INSERT INTO app_roles VALUES (:id, :key, :permission)",
+                    id=role, key="r0106-fixture-" + permission, permission=permission)
+            execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)",
+                    group=UUID(b["group_id"]), role=role)
+        creators = applied(admin_client, "create_group", name="R01-06 Creation group")["group_id"]
+        applied(admin_client, "set_workspace_create", group_id=creators, granted=True)
+        assert administration_change(member, "set_membership", group_id=creators, user_id=b["user_id"],
+                                     member=True).json()["status"] == "protected_target"
+        applied(member, "set_workspace_create", group_id=creators, granted=False)
+        own = applied(admin_client, "create_group", name="R01-06 Limited admin group")["group_id"]
+        applied(admin_client, "set_membership", group_id=own, user_id=b["user_id"], member=True)
+        assert administration_change(member, "set_workspace_create", group_id=own, granted=True).json()[
+            "status"] == "protected_target"
+        # Leave one effective ordinary-group owner with both app access paths tested.
+        assert assignment_command(owner, workspace, b["group_id"], None,
+                                  assignment_revision(owner, workspace, b["group_id"])).json()["status"] == "applied"
+        assert assignment_command(owner, workspace, str(ADMIN_GROUP_ID), None,
+                                  assignment_revision(owner, workspace, str(ADMIN_GROUP_ID))).json()["status"] == "applied"
+        assert assignment_command(owner, workspace, a["group_id"], "reader",
+                                  assignment_revision(owner, workspace, a["group_id"])).status_code == 403
+        assert administration_change(admin_client, "set_membership", group_id=group,
+                                     user_id=dormant["user_id"], member=False).json()["status"] == "protected_target"
+
+
+def test_workspace_revoke_precedes_concurrent_metadata_write(engine, monkeypatch):
+    with browser() as admin_client, browser("127.0.0.2") as owner, browser("127.0.0.3") as other:
+        assert login(admin_client).status_code == 200
+        assert change(admin_client, LOCAL_PASSWORD).status_code == 200
+        bind_administration(admin_client)
+        a = local_workspace_user(admin_client, owner, "r0106-race-a")
+        b = local_workspace_user(admin_client, other, "r0106-race-b")
+        applied(admin_client, "set_workspace_create", group_id=a["group_id"], granted=True)
+        workspace = workspace_command(owner, "R01-06 Revocation wins").json()["workspace_id"]
+        assert assignment_command(owner, workspace, b["group_id"], "owner").json()["status"] == "applied"
+        revision = assignment_revision(owner, workspace, b["group_id"])
+        metadata_revision = other.get(f"{WORKSPACES}/{workspace}").json()["metadata_revision"]
+        inside, release, write_entered = Event(), Event(), Event()
+        apply = workspace_assignments.apply_assignment
+        context_actor = workspaces.context_actor
+
+        def held_assignment(*args):
+            result = apply(*args)
+            inside.set()
+            assert release.wait(5)
+            return result
+
+        def competing_writer(*args, **kwargs):
+            write_entered.set()
+            return context_actor(*args, **kwargs)
+
+        monkeypatch.setattr(workspace_assignments, "apply_assignment", held_assignment)
+        monkeypatch.setattr(workspaces, "context_actor", competing_writer)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            revoke = pool.submit(assignment_command, owner, workspace, b["group_id"], "editor", revision)
+            try:
+                assert inside.wait(5)
+                write = pool.submit(workspace_command, other, "Late write", workspace=workspace, revision=metadata_revision)
+                assert write_entered.wait(5)
+                assert not write.done()
+            finally:
+                release.set()
+            assert revoke.result().json()["status"] == "applied"
+            assert write.result().status_code == 403
+
+
+def test_workspace_roles_migrate_existing_g2_0007_identity(deployed):
+    database = "netmap_r0106_upgrade"
+    with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("CREATE DATABASE netmap_r0106_upgrade"))
+    historic = create_engine(deployed.url.set(database=database), hide_parameters=True)
+    env = {"POSTGRES_DB": database}
+    try:
+        assert command("alembic", "upgrade", "g2_0007", changes=env).returncode == 0
+        assert admin("bootstrap", changes=env) == "ready"
+        workspace, map_id, revision = uuid4(), uuid4(), uuid4()
+        with historic.begin() as conn:
+            conn.execute(text("INSERT INTO network_workspaces VALUES (:id, 'Existing', 'Metadata', true, :rev)"),
+                         {"id": workspace, "rev": revision})
+            conn.execute(text("INSERT INTO workspace_system_maps VALUES (:workspace, :map)"),
+                         {"workspace": workspace, "map": map_id})
+            conn.execute(text("INSERT INTO workspace_role_assignments VALUES (:workspace, :group, 'owner')"),
+                         {"workspace": workspace, "group": ADMIN_GROUP_ID})
+        result = command("alembic", "upgrade", "head", changes=env)
+        assert result.returncode == 0, result.stderr
+        assert command("alembic", "check", changes=env).returncode == 0
+        with historic.connect() as conn:
+            row = conn.execute(text("""
+                SELECT w.id, w.metadata_revision, w.name, w.description, m.id, a.group_id, g.member_id, a.role, a.revision
+                FROM network_workspaces w JOIN workspace_system_maps m ON m.workspace_id = w.id
+                JOIN workspace_role_assignments a ON a.workspace_id = w.id JOIN app_groups g ON g.id = a.group_id
+            """)).one()
+        assert tuple(row[:-1]) == (workspace, revision, "Existing", "Metadata", map_id, ADMIN_GROUP_ID, ADMIN_ID, "owner")
+        assert isinstance(row.revision, UUID)
+    finally:
+        historic.dispose()

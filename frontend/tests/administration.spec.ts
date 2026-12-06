@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 function resetInitialAdministrator() {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project || !/^netmap-r01-0[45]-browser$/.test(project) || !envFile) {
+  if (!project || !/^netmap-r01-0[456]-browser$/.test(project) || !envFile) {
     throw new Error('Supply an isolated administration browser project.');
   }
   const compose = (...args: string[]) => execFileSync(
@@ -16,6 +16,197 @@ function resetInitialAdministrator() {
   const id = compose('prepare-reset');
   expect(compose('reset-admin-password', id)).toBe('applied');
 }
+
+test('Workspace access follows effective roles across independent browser sessions', async ({
+  page, browser, baseURL,
+}, info) => {
+  if (!baseURL) throw new Error('Supply the isolated browser test origin.');
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 1000 });
+  test.setTimeout(60_000);
+  const ownerLogin = await signInAsAdministrator(page);
+  await page.locator('[id="setting-ui.theme"]').selectOption('light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const suffix = randomUUID().slice(0, 8);
+  const login = 'access-' + suffix;
+  const initial = 'isolated-initial-' + randomUUID();
+  const password = 'isolated-password-' + randomUUID();
+  const workspaceApi = '/api/auth/workspaces';
+
+  async function api(actor: Page) {
+    const identity = await (await actor.request.get('/api/auth/protected')).json();
+    const headers = { origin: baseURL!, 'X-NetMap-CSRF': '1', 'X-NetMap-Settings-Context': identity.settings_context };
+    return {
+      get: async (path: string) => {
+        const response = await actor.request.get(path, { headers });
+        expect(response.ok()).toBe(true);
+        return response.json();
+      },
+      post: async (path: string, data: object) => {
+        const response = await actor.request.post(path, { headers, data: {
+          ...data, operation_id: randomUUID(), confirmed: true,
+        } });
+        expect(response.ok()).toBe(true);
+        return response.json();
+      },
+    };
+  }
+  const ownerApi = await api(page);
+  const admin = (data: object) => ownerApi.post('/api/auth/administration', data);
+  const user = await admin({ action: 'create_user', login, initial_password: initial });
+  for (const action of ['set_app_access', 'set_workspace_create']) {
+    expect(await admin({ action, group_id: user.group_id, granted: true })).toMatchObject({ status: 'applied' });
+  }
+  const sharedName = 'Общая сеть ' + suffix;
+  const ownName = 'Личная сеть ' + suffix;
+  const create = (client: typeof ownerApi, name: string) =>
+    client.post(workspaceApi, { action: 'create', metadata: { name } });
+  const { workspace_id: shared } = await create(ownerApi, sharedName);
+  const access = workspaceApi + '/' + shared + '/access';
+  const context = await browser.newContext({ baseURL });
+  const anotherContext = await browser.newContext({ baseURL });
+  const member = await context.newPage();
+  const another = await anotherContext.newPage();
+  await member.clock.install();
+
+  async function changeRole(role: 'owner' | 'editor' | 'reader' | null) {
+    const rows = await ownerApi.get(access) as { group: { id: string }; revision: string }[];
+    const revision = rows.find((row) => row.group.id === user.group_id)?.revision ?? null;
+    expect(await ownerApi.post(access, { group_id: user.group_id, expected_revision: revision, role }))
+      .toEqual({ status: 'applied' });
+  }
+
+  try {
+    await page.goto('/workspaces/' + shared + '/map');
+    await page.getByRole('button', { name: 'Доступ', exact: true }).click();
+    await expect(page).toHaveURL(/\/access$/);
+    const assign = page.getByRole('button', { name: 'Назначить роль' });
+    await assign.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('searchbox')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(assign).toBeFocused();
+    await assign.click();
+    await dialog.getByRole('searchbox').fill(login);
+    await expect(dialog.getByRole('option', { name: login + ' · Персональная' })).toBeAttached();
+    await dialog.getByRole('combobox', { name: 'Группа', exact: true }).selectOption(user.group_id);
+    await dialog.getByRole('combobox', { name: 'Роль', exact: true }).selectOption('owner');
+    await page.screenshot({ path: info.outputPath('workspace-access-selector-ru.png') });
+    let writes = 0;
+    await page.route('**/api/auth/workspaces/*/access', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      writes++;
+      expect((await route.fetch()).ok()).toBe(true);
+      await route.abort();
+    });
+    await dialog.getByRole('button', { name: 'Применить' }).click();
+    await expect(page.getByText('Назначение обновлено.')).toBeVisible();
+    expect(writes).toBe(1);
+    await expect(page.getByRole('row', { name: new RegExp(login) })).toBeVisible();
+    await page.unroute('**/api/auth/workspaces/*/access');
+    const search = page.getByRole('searchbox', { name: 'Поиск назначений' });
+    await search.fill('absent');
+    await expect(page.getByRole('columnheader', { name: 'Тип группы' })).toBeVisible();
+    await expect(page.getByText('Нет назначений по этому запросу.')).toBeVisible();
+    await expect(search).toBeFocused();
+    await search.clear();
+    await expect(page.getByRole('row', { name: new RegExp(login) })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath('workspace-access-ru.png') });
+
+    await member.goto('/login');
+    await signIn(member, login, initial);
+    await replacePassword(member, initial, password);
+    const memberApi = await api(member);
+    const { workspace_id: own } = await create(memberApi, ownName);
+    await member.goto('/workspaces/' + own + '/properties');
+    const ownDraft = member.getByLabel('Название', { exact: true });
+    await ownDraft.fill('Сохранённый черновик');
+    await member.getByRole('button', { name: 'Сети', exact: true }).click();
+    await member.getByRole('button', { name: sharedName, exact: true }).click();
+    await member.getByRole('button', { name: 'Свойства сети', exact: true }).click();
+    await member.getByLabel('Название', { exact: true }).fill('Черновик общей сети');
+
+    await another.goto('/login');
+    await signIn(another, login, password);
+    await expect(another).toHaveURL(/\/start$/);
+    await another.goto('/workspaces/' + shared + '/access');
+    await expect(another.getByRole('tab', { name: 'Доступ', exact: true })).toBeVisible();
+    await changeRole('editor');
+    await member.bringToFront();
+    await member.clock.fastForward(15_001);
+    await expect(member.getByText('Роль · Редактор')).toBeVisible();
+    await expect(member.getByLabel('Название', { exact: true }).first()).toHaveValue(sharedName);
+    await expect(member.getByLabel('Название', { exact: true }).last()).toHaveValue('Черновик общей сети');
+    await expect(member.getByRole('button', { name: 'Применить', exact: true })).toHaveCount(0);
+    await another.bringToFront();
+    await another.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(another.getByRole('tab', { name: 'Доступ', exact: true })).toHaveCount(0);
+    await expect(another.getByText('Роль · Редактор')).toBeVisible();
+
+    await member.bringToFront();
+    let captured!: () => void;
+    let release!: () => void;
+    let delivered!: () => void;
+    const snapshotCaptured = new Promise<void>((resolve) => { captured = resolve; });
+    const releaseSnapshot = new Promise<void>((resolve) => { release = resolve; });
+    const snapshotDelivered = new Promise<void>((resolve) => { delivered = resolve; });
+    const effective = '**/api/auth/workspaces/effective?*';
+    await member.route(effective, async (route) => {
+      const snapshot = await route.fetch();
+      captured();
+      await releaseSnapshot;
+      await route.fulfill({ response: snapshot });
+      delivered();
+    }, { times: 1 });
+    await member.clock.fastForward(15_001);
+    await snapshotCaptured;
+    try {
+      await changeRole('reader');
+      await member.getByRole('tab', { name: ownName, exact: true }).click();
+      await member.getByRole('tab', { name: sharedName, exact: true }).click();
+      await expect(member.getByText('Роль · Читатель')).toBeVisible();
+    } finally { release(); }
+    await snapshotDelivered;
+    await expect(member.getByText('Роль · Читатель')).toBeVisible();
+    let temporaryFailure = false;
+    await member.route(effective, async (route) => {
+      await route.fulfill({ status: 503, json: { code: 'unavailable' } });
+      temporaryFailure = true;
+    }, { times: 1 });
+    await expect.poll(async () => {
+      await member.evaluate(() => window.dispatchEvent(new Event('focus')));
+      return temporaryFailure;
+    }).toBe(true);
+    await expect(member.getByText('Роль · Читатель')).toBeVisible();
+    await changeRole(null);
+    await member.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(member.getByRole('tab', { name: sharedName, exact: true })).toHaveCount(0);
+    await member.getByRole('tab', { name: ownName, exact: true }).click();
+    await expect(ownDraft).toHaveValue('Сохранённый черновик');
+    await another.bringToFront();
+    await another.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(another).toHaveURL(/\/workspaces$/);
+
+    await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+    await page.locator('[id="setting-ui.theme"]').selectOption('dark');
+    await page.locator('[id="setting-ui.locale"]').selectOption('en');
+    await page.getByRole('tab', { name: sharedName, exact: true }).click();
+    await expect(page.getByRole('columnheader', { name: 'Group type' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.screenshot({ path: info.outputPath('workspace-access-en-dark.png') });
+    await changeRole('owner');
+    const ownerRow = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: ownerLogin, exact: true }) });
+    await ownerRow.getByRole('button', { name: 'Revoke assignment' }).click();
+    await page.getByRole('dialog', { name: 'Revoke assignment' }).getByRole('button', { name: 'Apply' }).click();
+    await expect(page).toHaveURL(/\/workspaces$/);
+    await expect(page.getByRole('tab', { name: sharedName, exact: true })).toHaveCount(0);
+    await another.goto('/workspaces/' + shared + '/map');
+    await expect(another.getByText('Роль · Владелец')).toBeVisible();
+  } finally {
+    await context.close();
+    await anotherContext.close();
+  }
+});
 
 async function signIn(page: Page, login: string, password: string) {
   await page.getByLabel('Имя пользователя').fill(login);
@@ -387,9 +578,12 @@ test('network roots, private URLs, draft closing and receipt recovery', async ({
   await expect(page.getByRole('button', { name: 'Меню пользователя: ' + owner })).toBeVisible();
 
   // Exercise the client boundary on revocation of a previously verified context.
-  const mapPath = new URL(alphaUrl).pathname.replace('/map', '/system-map');
-  await page.route('**/api/auth' + mapPath, (route) =>
-    route.fulfill({ status: 404, json: { code: 'workspace_unavailable' } }));
+  const revokedId = new URL(alphaUrl).pathname.split('/')[2];
+  await page.route('**/api/auth/workspaces/effective?*', async (route) => {
+    const response = await route.fetch();
+    const workspaces = await response.json() as { id: string }[];
+    await route.fulfill({ response, json: workspaces.filter(({ id }) => id !== revokedId) });
+  });
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page).toHaveURL(/\/workspaces$/);
   await expect(page.getByText('Запрошенная сеть недоступна.')).toBeVisible();

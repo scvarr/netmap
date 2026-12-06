@@ -2,20 +2,22 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Query, Request
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, computed_field, field_validator
 from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from app.auth_models import WORKSPACE_CREATE, AppGroup, SecurityEvent
 from app.auth_routes import Confirmation, Denied, Source, context_actor
 from app.auth_service import SignedIn, has_permission, now
-from app.workspace_access import group_ids
+from app.workspace_access import effective_role, workspace_grants
 from app.workspace_models import (
-    DESCRIPTION_LIMIT, NAME_LIMIT, NetworkWorkspace, WorkspaceRole, WorkspaceRoleAssignment, WorkspaceSystemMap,
+    DESCRIPTION_LIMIT, NAME_LIMIT, ROLES_BY_LEVEL, NetworkWorkspace, WorkspaceRole, WorkspaceRoleAssignment,
+    WorkspaceSystemMap,
 )
 
 router = APIRouter(prefix="/auth/workspaces")
 AUDIT_KIND = "workspace_metadata"
+OPEN_WORKSPACES_BATCH_LIMIT = 50
 
 
 class Metadata(BaseModel):
@@ -55,8 +57,27 @@ class WorkspaceSummary(BaseModel):
     description: str | None
     active: bool
     metadata_revision: UUID
-    # Owner is the only Workspace role in this milestone.
-    can_edit: Literal[True] = True
+    role: WorkspaceRole
+
+    @computed_field
+    @property
+    def can_read(self) -> bool:
+        return True
+
+    @computed_field
+    @property
+    def can_write(self) -> bool:
+        return self.role in (WorkspaceRole.EDITOR, WorkspaceRole.OWNER)
+
+    @computed_field
+    @property
+    def can_edit_metadata(self) -> bool:
+        return self.role == WorkspaceRole.OWNER
+
+    @computed_field
+    @property
+    def can_manage_access(self) -> bool:
+        return self.role == WorkspaceRole.OWNER
 
 
 class WorkspaceList(BaseModel):
@@ -75,64 +96,71 @@ class Outcome(BaseModel):
     action: Literal["create", "edit"] | None = None
 
 
-def workspace_grant(user_id: UUID, workspace_id: UUID):
-    return select(WorkspaceRoleAssignment.workspace_id).where(
-        WorkspaceRoleAssignment.workspace_id == workspace_id,
-        WorkspaceRoleAssignment.group_id.in_(group_ids(user_id)),
-        WorkspaceRoleAssignment.role == WorkspaceRole.OWNER,
-    ).exists()
+def workspace_summary(workspace: NetworkWorkspace, role: WorkspaceRole) -> WorkspaceSummary:
+    return WorkspaceSummary(role=role, id=workspace.id, name=workspace.name, description=workspace.description,
+                            active=workspace.active, metadata_revision=workspace.metadata_revision)
 
 
-def get_workspace(db: Session, actor: SignedIn, workspace_id: UUID, *, write: bool = False) -> NetworkWorkspace:
-    query = select(NetworkWorkspace).where(
-        NetworkWorkspace.id == workspace_id, NetworkWorkspace.active, workspace_grant(actor.user.id, workspace_id),
-    )
-    workspace = db.scalar(query.with_for_update() if write else query)
+def get_workspace(db: Session, actor: SignedIn, workspace_id: UUID, *,
+                  edit_metadata: bool = False) -> tuple[NetworkWorkspace, WorkspaceRole]:
+    role = effective_role(db, actor.user.id, workspace_id)
+    if role is None:
+        raise Denied("workspace_unavailable", 404, actor)
+    query = select(NetworkWorkspace).where(NetworkWorkspace.id == workspace_id, NetworkWorkspace.active)
+    workspace = db.scalar(query.with_for_update() if edit_metadata and role == WorkspaceRole.OWNER else query)
     if workspace is None:
         raise Denied("workspace_unavailable", 404, actor)
-    return workspace
+    if edit_metadata and role != WorkspaceRole.OWNER:
+        raise Denied("workspace_metadata_denied", 403, actor)
+    return workspace, role
 
 
-def accessible_workspaces(user_id: UUID, q: str):
-    groups = group_ids(user_id).subquery()
-    # Each current Workspace assignment grants read. The group index covers both columns.
-    # Keep its order and lookup boundary so a large unrelated group does not drive a table scan.
-    grants = (
-        select(WorkspaceRoleAssignment.workspace_id)
-        .where(WorkspaceRoleAssignment.group_id == groups.c.id)
-        .order_by(WorkspaceRoleAssignment.workspace_id)
-        .offset(0).lateral()
-    )
-    ids = select(grants.c.workspace_id).select_from(groups.join(grants, true())).distinct().subquery()
-    lookup = select(NetworkWorkspace).where(NetworkWorkspace.id == ids.c.workspace_id, NetworkWorkspace.active)
+def accessible_workspaces(user_id: UUID, q: str = "", workspace_ids: list[UUID] | None = None):
+    grants = workspace_grants(user_id, workspace_ids)
+    lookup = select(NetworkWorkspace).where(NetworkWorkspace.id == grants.c.workspace_id, NetworkWorkspace.active)
     if q:
         lookup = lookup.where(NetworkWorkspace.name.icontains(q, autoescape=True))
     rows = lookup.offset(0).lateral()
-    return select(*rows.c).select_from(ids.join(rows, true())).order_by(rows.c.name, rows.c.id)
+    return select(*rows.c, grants.c.level).select_from(grants.join(rows, true())).order_by(rows.c.name, rows.c.id)
+
+
+def workspace_summaries(db: Session, user_id: UUID, q: str = "",
+                        workspace_ids: list[UUID] | None = None) -> list[WorkspaceSummary]:
+    return [
+        WorkspaceSummary.model_validate({**row, "role": ROLES_BY_LEVEL[row["level"]]})
+        for row in db.execute(accessible_workspaces(user_id, q, workspace_ids)).mappings()
+    ]
 
 
 @router.get("")
 def list_workspaces(request: Request, source: Source, q: Annotated[str, Query(max_length=NAME_LIMIT)] = "") -> WorkspaceList:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request)
-        rows = db.execute(accessible_workspaces(actor.user.id, q.strip())).mappings()
         return WorkspaceList(
             can_create=has_permission(db, actor.user.id, WORKSPACE_CREATE),
-            items=[WorkspaceSummary.model_validate(row) for row in rows],
+            items=workspace_summaries(db, actor.user.id, q.strip()),
         )
+
+
+@router.get("/effective")
+def read_open_workspaces(request: Request, source: Source,
+                         id: Annotated[list[UUID], Query(min_length=1, max_length=OPEN_WORKSPACES_BATCH_LIMIT)],
+                         ) -> list[WorkspaceSummary]:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request)
+        return workspace_summaries(db, actor.user.id, workspace_ids=id)
 
 
 def own_event(db: Session, actor: SignedIn, operation_id: UUID) -> SecurityEvent | None:
     return db.scalar(select(SecurityEvent).where(
         SecurityEvent.actor_id == actor.user.id, SecurityEvent.workspace_operation_id == operation_id,
-        SecurityEvent.kind == AUDIT_KIND,
     ))
 
 
 def visible_event(db: Session, actor: SignedIn, event: SecurityEvent) -> bool:
-    return bool(db.scalar(select(NetworkWorkspace.id).where(
-        NetworkWorkspace.id == event.subject_id, NetworkWorkspace.active,
-        workspace_grant(actor.user.id, event.subject_id),
+    role = effective_role(db, actor.user.id, event.subject_id)
+    return role is not None and bool(db.scalar(select(NetworkWorkspace.active).where(
+        NetworkWorkspace.id == event.subject_id,
     )))
 
 
@@ -141,7 +169,7 @@ def workspace_outcome(request: Request, source: Source, operation_id: UUID) -> O
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request)
         event = own_event(db, actor, operation_id)
-        if event is None or not visible_event(db, actor, event):
+        if event is None or event.kind != AUDIT_KIND or not visible_event(db, actor, event):
             return Outcome(status="unknown")
         return Outcome.model_validate(event.workspace_change["outcome"])
 
@@ -150,16 +178,17 @@ def workspace_outcome(request: Request, source: Source, operation_id: UUID) -> O
 def read_workspace(request: Request, source: Source, workspace_id: UUID) -> WorkspaceSummary:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request)
-        return WorkspaceSummary.model_validate(get_workspace(db, actor, workspace_id))
+        workspace, role = get_workspace(db, actor, workspace_id)
+        return workspace_summary(workspace, role)
 
 
 @router.get("/{workspace_id}/system-map")
 def read_system_map(request: Request, source: Source, workspace_id: UUID) -> SystemMap:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request)
-        workspace = get_workspace(db, actor, workspace_id)
+        workspace, role = get_workspace(db, actor, workspace_id)
         system_map = db.get_one(WorkspaceSystemMap, workspace.id)
-        return SystemMap(workspace=WorkspaceSummary.model_validate(workspace), id=system_map.id)
+        return SystemMap(workspace=workspace_summary(workspace, role), id=system_map.id)
 
 
 def workspace_facts(workspace: NetworkWorkspace) -> dict:
@@ -175,11 +204,15 @@ def change_workspace(request: Request, source: Source, change: Change) -> Outcom
         # Creation and managed access loss take the same exclusive lock. Edits hold its
         # shared side and lock the target row before comparing the metadata revision.
         actor = context_actor(db, request, lock_access=isinstance(change, CreateWorkspace))
-        workspace = get_workspace(db, actor, change.workspace_id, write=True) if isinstance(change, EditWorkspace) else None
+        workspace = None
+        if isinstance(change, EditWorkspace):
+            workspace, _ = get_workspace(db, actor, change.workspace_id, edit_metadata=True)
+        elif not has_permission(db, actor.user.id, WORKSPACE_CREATE):
+            raise Denied("workspace_create_denied", 403, actor)
         intent = change.model_dump(mode="json", exclude={"operation_id"})
         event = own_event(db, actor, change.operation_id)
         if event is not None:
-            if not visible_event(db, actor, event):
+            if event.kind != AUDIT_KIND or not visible_event(db, actor, event):
                 return Outcome(status="unknown")
             if event.workspace_change["intent"] != intent:
                 return Outcome(status="intent_conflict")
@@ -188,8 +221,6 @@ def change_workspace(request: Request, source: Source, change: Change) -> Outcom
         before = None
         created = {}
         if workspace is None:
-            if not has_permission(db, actor.user.id, WORKSPACE_CREATE):
-                raise Denied("workspace_create_denied", 403, actor)
             group_id = db.scalars(select(AppGroup.id).where(AppGroup.member_id == actor.user.id)).one()
             workspace = NetworkWorkspace(
                 id=uuid4(), active=True, metadata_revision=uuid4(), **change.metadata.model_dump(),

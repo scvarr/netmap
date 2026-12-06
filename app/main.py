@@ -16,6 +16,7 @@ from app.auth_service import audit
 from app.database import check_database, make_auth_engine, make_engine
 from app.local_administration import router as administration_router
 from app.user_settings import router as settings_router
+from app.workspace_assignments import router as workspace_assignments_router
 from app.workspaces import router as workspaces_router
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ app.include_router(settings_router)
 app.include_router(auth_policy_router)
 app.include_router(administration_router)
 app.include_router(workspaces_router)
+app.include_router(workspace_assignments_router)
 
 
 @app.middleware("http")

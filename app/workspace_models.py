@@ -1,7 +1,7 @@
 from enum import StrEnum
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Uuid
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Uuid, case
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -11,7 +11,17 @@ DESCRIPTION_LIMIT = 500
 
 
 class WorkspaceRole(StrEnum):
+    READER = "reader"
+    EDITOR = "editor"
     OWNER = "owner"
+
+
+ROLE_LEVELS = {role: level for level, role in enumerate(WorkspaceRole, start=1)}
+ROLES_BY_LEVEL = {level: role for role, level in ROLE_LEVELS.items()}
+
+
+def role_level(column):
+    return case({role.value: level for role, level in ROLE_LEVELS.items()}, value=column)
 
 
 class NetworkWorkspace(Base):
@@ -37,10 +47,11 @@ class WorkspaceSystemMap(Base):
 class WorkspaceRoleAssignment(Base):
     __tablename__ = "workspace_role_assignments"
     __table_args__ = (
-        CheckConstraint(f"role = '{WorkspaceRole.OWNER}'", name="ck_workspace_role"),
-        Index("ix_workspace_role_group", "group_id", "workspace_id"),
+        CheckConstraint("role IN (" + ", ".join(f"'{role}'" for role in WorkspaceRole) + ")", name="ck_workspace_role"),
+        Index("ix_workspace_role_group", "group_id", "workspace_id", postgresql_include=["role"]),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("network_workspaces.id"), primary_key=True)
     group_id: Mapped[UUID] = mapped_column(ForeignKey("app_groups.id"), primary_key=True)
     role: Mapped[str] = mapped_column(String(16))
+    revision: Mapped[UUID] = mapped_column(default=uuid4)

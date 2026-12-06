@@ -3,10 +3,14 @@ import { ownsTrackedIntent, readTrackedIntent, removeTrackedIntent, storeTracked
 
 export const workspaceNameLimit = 120;
 export const workspaceDescriptionLimit = 500;
+export const openWorkspacesBatchLimit = 50;
 
+export type WorkspaceRole = 'reader' | 'editor' | 'owner';
 export type Workspace = {
-  id: string; name: string; description: string | null; metadata_revision: string; active: boolean; can_edit: boolean;
+  id: string; name: string; description: string | null; metadata_revision: string; active: boolean;
+  role: WorkspaceRole; can_read: boolean; can_write: boolean; can_edit_metadata: boolean; can_manage_access: boolean;
 };
+export type WorkspaceAccessChange = { group_id: string; expected_revision: string | null; role: WorkspaceRole | null };
 export type SystemMap = { workspace: Workspace; id: string };
 export type WorkspaceListResult = { items: Workspace[]; can_create: boolean };
 export type Metadata = { name: string; description: string };
@@ -15,7 +19,7 @@ export type WorkspaceChange = { action: 'create'; metadata: Metadata } |
 type Status = 'applied' | 'unknown' | 'revision_conflict' | 'intent_conflict';
 type Outcome = { status: Status; workspace_id: string | null; action: WorkspaceChange['action'] | null };
 export type AppliedWorkspace = { workspace_id: string; action: WorkspaceChange['action'] };
-type Feedback = Status | 'appliedRefreshFailed' | 'invalid_request' | 'workspace_create_denied';
+type Feedback = Status | 'appliedRefreshFailed' | 'invalid_request' | 'workspace_create_denied' | 'workspace_metadata_denied';
 
 export class WorkspaceError extends Error {
   constructor(readonly code: string) { super(code); }
@@ -27,7 +31,7 @@ export function sessionDenied(error: unknown) {
 }
 
 export async function workspaceRequest<T>(context: string, suffix = '',
-  body?: WorkspaceChange & { operation_id: string; confirmed: true }, signal?: AbortSignal) {
+  body?: (WorkspaceChange | WorkspaceAccessChange) & { operation_id: string; confirmed: true }, signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(6000);
   const response = await fetch('/api/auth/workspaces' + suffix, {
     method: body ? 'POST' : 'GET',
@@ -144,9 +148,10 @@ export function useWorkspaceOperation(
       return await record(active, id, outcome);
     } catch (error) {
       if (!owns(active, id)) return false;
-      if (error instanceof WorkspaceError && ['invalid_request', 'workspace_create_denied', 'workspace_unavailable'].includes(error.code)) {
+      if (error instanceof WorkspaceError &&
+          ['invalid_request', 'workspace_create_denied', 'workspace_metadata_denied', 'workspace_unavailable'].includes(error.code)) {
         forget(active, id);
-        if (error.code === 'invalid_request' || error.code === 'workspace_create_denied') {
+        if (error.code !== 'workspace_unavailable') {
           setState((previous) => ({ ...previous, feedback: error.code as Feedback }));
         }
         onDenied(error, change.action === 'edit' ? change.workspace_id : undefined);

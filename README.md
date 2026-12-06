@@ -1,9 +1,9 @@
 # NetMap G2
 
-R01-05 добавляет защищённые сети и двухуровневый Workbench поверх локального
-доступа, настроек и администрирования G2. Поддерживаются RU и EN, светлая,
+R01-06 добавляет совместный доступ к защищённым сетям и управление ролями
+в двухуровневом Workbench G2. Поддерживаются RU и EN, светлая,
 тёмная и системная темы. PostgreSQL, FastAPI и Nginx запускаются в Docker
-Compose. [Контракт Workspace](docs/contracts/02-workspace-access.md#r01-05-первый-защищённый-workspace).
+Compose. [Контракт Workspace](docs/contracts/02-workspace-access.md#r01-06-совместный-доступ-к-workspace).
 
 ## Маршруты интерфейса
 
@@ -16,6 +16,7 @@ Compose. [Контракт Workspace](docs/contracts/02-workspace-access.md#r01-
 | `/administration/users`, `/administration/groups` | Локальные пользователи и группы при соответствующем допуске. |
 | `/workspaces` | Список и поиск доступных сетей, создание и изменение свойств при соответствующих разрешениях. |
 | `/workspaces/{uuid}`, `/workspaces/{uuid}/map`, `/workspaces/{uuid}/properties` | Корневой контекст сети, её Общая карта и свойства. |
+| `/workspaces/{uuid}/access` | Групповые назначения сети при действующем делегировании. |
 
 `/` открывает вход, обязательную смену или стартовый центр по результату
 проверки сессии. Сервер проверяет полноценную сессию и `app.access` перед
@@ -135,6 +136,12 @@ UUID при потере ответа. [Операции и HTTP API](docs/contr
 `workspace_id` и `expected_revision` из `metadata_revision`. Исход
 читается через `GET /operations/{operation_id}` по тому же префиксу.
 [Проверка R01-05 и измерения](docs/acceptance/R01-05.md).
+
+`GET /effective?id={uuid}&id={uuid}` под тем же префиксом проверяет
+групповые полномочия открытых сетей. Владелец управляет назначениями
+через `/{uuid}/access`, выбирает группы через `/{uuid}/access/groups?q=…`
+и читает исход по `/{uuid}/access/operations/{operation_id}`.
+[Проверка R01-06 и измерения](docs/acceptance/R01-06.md).
 
 ### Ручная приёмка R01-04
 

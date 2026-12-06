@@ -15,7 +15,10 @@ from app.auth_models import (
 from app.auth_policy import LOGIN_PATTERN, PolicyId, password_allowed
 from app.auth_routes import Confirmation, Denied, Source, context_actor
 from app.auth_service import SignedIn, has_permission, now, password_hash
-from app.workspace_access import affected_owner_groups, leaves_workspace_unmanaged
+from app.workspace_access import (
+    affected_owned_workspaces, app_access_escalates, enabling_escalates, group_users, leaves_workspace_unmanaged,
+    membership_escalates,
+)
 
 router = APIRouter(prefix="/auth/administration")
 AUDIT_KIND = "local_administration"
@@ -160,6 +163,8 @@ def set_user_enabled(db: Session, actor: SignedIn, change: SetUserEnabled) -> tu
     if user is None:
         return Outcome(status="missing_target"), {}
     before = user.enabled
+    if change.enabled and not before and enabling_escalates(db, actor.user.id, user.id):
+        return Outcome(status="protected_target"), {}
     # The existing account trigger deletes all sessions in this transaction on disable.
     user.enabled = change.enabled
     return Outcome(status="applied", user_id=user.id), {"before": before, "after": user.enabled}
@@ -176,7 +181,7 @@ def create_group(db: Session, change: CreateGroup) -> tuple[Outcome, dict]:
     return Outcome(status="applied", group_id=group_id), {"after": {"name": name}}
 
 
-def change_group(db: Session, change: GroupChange) -> tuple[Outcome, dict]:
+def change_group(db: Session, actor: SignedIn, change: GroupChange) -> tuple[Outcome, dict]:
     group = db.get(AppGroup, change.group_id)
     if group is None:
         return Outcome(status="missing_target"), {}
@@ -194,6 +199,11 @@ def change_group(db: Session, change: GroupChange) -> tuple[Outcome, dict]:
             return Outcome(status="missing_target"), {}
         member = db.get(AppGroupMember, (group.id, change.user_id))
         if change.member and member is None:
+            if (change.user_id == actor.user.id and any(permission == WORKSPACE_CREATE for _, permission in roles)
+                    and not has_permission(db, actor.user.id, WORKSPACE_CREATE)):
+                return Outcome(status="protected_target"), {}
+            if membership_escalates(db, actor.user.id, change.user_id, group.id):
+                return Outcome(status="protected_target"), {}
             db.add(AppGroupMember(group_id=group.id, user_id=change.user_id))
         elif not change.member and member is not None:
             db.delete(member)
@@ -205,6 +215,13 @@ def change_group(db: Session, change: GroupChange) -> tuple[Outcome, dict]:
                                  else (WORKSPACE_CREATE, WORKSPACE_CREATE_ROLE_ID))
     assigned = [role_id for role_id, granted in roles if granted == permission]
     if change.granted and not assigned:
+        if permission == APP_ACCESS and app_access_escalates(db, actor.user.id, group.id):
+            return Outcome(status="protected_target"), {}
+        if permission == WORKSPACE_CREATE and not has_permission(db, actor.user.id, WORKSPACE_CREATE):
+            members = group_users(group.id).subquery()
+            own_group = select(members.c.id).where(members.c.id == actor.user.id).exists()
+            if db.scalar(select(own_group)):
+                return Outcome(status="protected_target"), {}
         db.add(AppRoleAssignment(group_id=group.id, role_id=standard_role))
     elif not change.granted:
         for role_id in assigned:
@@ -221,10 +238,10 @@ def apply_access_change(db: Session, actor: SignedIn, change: SetUserEnabled | G
         user_id = change.user_id
     elif isinstance(change, SetAppAccess) and not change.granted:
         group_id = change.group_id
-    affected = affected_owner_groups(db, user_id=user_id, access_group_id=group_id) if user_id or group_id else []
+    affected = affected_owned_workspaces(db, user_id=user_id, access_group_id=group_id) if user_id or group_id else []
     with db.begin_nested() as proposed:
         result, facts = (set_user_enabled(db, actor, change) if isinstance(change, SetUserEnabled)
-                         else change_group(db, change))
+                         else change_group(db, actor, change))
         if result.status == "applied" and leaves_workspace_unmanaged(db, affected):
             proposed.rollback()
             return Outcome(status="protected_target"), {}

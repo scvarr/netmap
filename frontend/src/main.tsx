@@ -9,10 +9,11 @@ import { pendingPolicyIntent } from './security-settings';
 import { securityMessages } from './security-i18n';
 import { useUserSettings } from './user-settings';
 import {
-  hasPendingWorkspace, sessionDenied, useWorkspaceOperation, workspaceRequest,
+  hasPendingWorkspace, openWorkspacesBatchLimit, sessionDenied, useWorkspaceOperation, WorkspaceError, workspaceRequest,
   type AppliedWorkspace, type SystemMap, type Workspace,
 } from './workspace-api';
 import { workspaceMessages } from './workspace-i18n';
+import { forgetAccessOutcome, forgetSessionAccessOutcomes, WorkspaceAccessSurface } from './workspace-access-surface';
 import {
   isWorkspaceUnavailable, WorkspaceDirectory, WorkspaceOperationNotice, WorkspaceProperties, workspaceLocation,
   workspaceIdentifiers, workspacePath, type WorkspaceDraft, type WorkspaceRoute, type WorkspaceSurface,
@@ -36,8 +37,9 @@ type Route = '/login' | '/password' | ApplicationRoute | WorkspaceRoute;
 type WorkspaceRoot = { data: SystemMap; tabs: WorkspaceSurface[]; surface: WorkspaceSurface | null };
 type CheckedWorkspace = {
   route: WorkspaceRoute; id: string; surface: WorkspaceSurface | null; data: SystemMap | null;
-  error?: 'workspace_unavailable' | 'unavailable';
+  error?: 'workspace_unavailable' | 'accessUnavailable' | 'unavailable';
 };
+const workspaceAccessCheckIntervalMs = 15_000;
 type PasswordOutcome = 'confirmed' | 'unknown' | null;
 const passwordOutcomeKey = 'netmap.passwordChangeUnconfirmed';
 const failures: readonly string[] = [
@@ -119,10 +121,13 @@ function App() {
   const directoryDirty = useRef(false);
   const [workspaceRoots, setWorkspaceRoots] = useState<WorkspaceRoot[]>([]);
   const openedWorkspaces = useRef<WorkspaceRoot[]>([]);
+  const workspaceReadVersion = useRef(0);
+  const backgroundWorkspaceRead = useRef<AbortController | null>(null);
+  const workspaceFocusCheck = useRef(false);
   const workspaceDrafts = useRef<Record<string, WorkspaceDraft>>({});
   const [, renderDrafts] = useState(0);
   const [workspaceNotice, setWorkspaceNotice] = useState<CheckedWorkspace['error']>();
-  const [deniedWorkspace, setDeniedWorkspace] = useState<{ id: string }>();
+  const [deniedWorkspace, setDeniedWorkspace] = useState<ReadonlySet<string>>();
   const applicationRoute = useRef<ApplicationRoute>('/start');
   const directoryClosing = useRef(false);
   const requestedWorkspace = useRef<WorkspaceRoute | null>(null);
@@ -198,7 +203,10 @@ function App() {
     if (value.state === 'authenticated') {
       requestedWorkspace.current = null;
       setWorkspaceNotice(checked?.error);
-      if (checked?.data) revealWorkspace(checked.data, checked.surface);
+      if (checked?.data) {
+        if (!checked.data.workspace.can_manage_access && context) forgetAccessOutcome(context, checked.id);
+        revealWorkspace(checked.data, checked.surface);
+      }
       else if (checked?.error === 'workspace_unavailable') dropWorkspace(checked.id);
       if (destination === '/start' || destination === '/settings' || destination === '/workspaces' ||
           destination === '/administration/users' || destination === '/administration/groups') {
@@ -237,6 +245,7 @@ function App() {
   }
 
   function updateWorkspaces(update: (roots: WorkspaceRoot[]) => WorkspaceRoot[]) {
+    workspaceReadVersion.current++;
     openedWorkspaces.current = update(openedWorkspaces.current);
     setWorkspaceRoots(openedWorkspaces.current);
   }
@@ -244,13 +253,17 @@ function App() {
   function revealWorkspace(data: SystemMap, surface: WorkspaceSurface | null) {
     updateWorkspaces((roots) => {
       const current = roots.find((root) => root.data.workspace.id === data.workspace.id);
-      const tabs = current?.tabs ?? [];
+      const tabs = (current?.tabs ?? []).filter((tab) => tab !== 'access' || data.workspace.can_manage_access);
       const next = { data, surface, tabs: surface && !tabs.includes(surface) ? [...tabs, surface] : tabs };
       return current ? roots.map((root) => root === current ? next : root) : [...roots, next];
     });
   }
 
   function clearWorkspaceContext() {
+    backgroundWorkspaceRead.current?.abort();
+    workspaceFocusCheck.current = false;
+    const context = sessionContext.current;
+    if (context) forgetSessionAccessOutcomes(context);
     updateWorkspaces(() => []);
     workspaceDrafts.current = {};
     directoryDirty.current = false;
@@ -263,10 +276,12 @@ function App() {
   }
 
   function dropWorkspace(id: string) {
+    const context = sessionContext.current;
+    if (context) forgetAccessOutcome(context, id);
     updateWorkspaces((roots) => roots.filter((root) => root.data.workspace.id !== id));
     delete workspaceDrafts.current[id];
     workspaceOperation.forgetRefresh(id);
-    setDeniedWorkspace({ id });
+    setDeniedWorkspace((previous) => new Set([...(previous ?? []), id]));
     setDirectoryVersion((version) => version + 1);
   }
 
@@ -277,6 +292,13 @@ function App() {
     const route = workspacePath(id, surface);
     try {
       const data = await workspaceRequest<SystemMap>(context, '/' + id + '/system-map');
+      if (!data.workspace.can_manage_access) {
+        if (surface === 'access') {
+          const current = openedWorkspaces.current.find((entry) => entry.data.workspace.id === id);
+          const fallback = current?.tabs.filter((tab) => tab !== 'access').at(-1) ?? 'map';
+          return { route: workspacePath(id, fallback), id, surface: fallback, data, error: 'accessUnavailable' };
+        }
+      }
       return { route, id, surface, data };
     } catch (error) {
       if (sessionDenied(error)) throw new ApiError((error as Error).message);
@@ -305,26 +327,109 @@ function App() {
       setDirectoryVersion((version) => version + 1);
       return true;
     }
+    if (error instanceof WorkspaceError && error.code === 'workspace_metadata_denied' && workspaceId) {
+      void refreshWorkspaceAuthority(workspaceId);
+      setDirectoryVersion((version) => version + 1);
+      return true;
+    }
     return false;
+  }
+
+  function updateWorkspaceAuthority(workspace: Workspace) {
+    const id = workspace.id;
+    const root = openedWorkspaces.current.find((entry) => entry.data.workspace.id === id);
+    if (!root) return;
+    if (!workspace.can_manage_access && sessionContext.current) forgetAccessOutcome(sessionContext.current, id);
+    const tabs = root.tabs.filter((tab) => tab !== 'access' || workspace.can_manage_access);
+    const surface = root.surface === 'access' && !workspace.can_manage_access ? tabs.at(-1) ?? null : root.surface;
+    updateWorkspaces((roots) => roots.map((entry) => entry === root
+      ? { data: { ...root.data, workspace }, tabs, surface } : entry));
+    const visible = workspaceLocation(window.location.pathname);
+    if (visible?.id === id && visible.surface === 'access' && !workspace.can_manage_access) {
+      const destination = workspacePath(id, surface);
+      history.replaceState(null, '', destination);
+      lastPath.current = destination;
+      setRoute(destination);
+      setWorkspaceNotice('accessUnavailable');
+    }
+  }
+
+  async function refreshWorkspaceAuthority(id: string) {
+    const context = sessionContext.current;
+    if (!context) return;
+    const version = ++workspaceReadVersion.current;
+    try {
+      const workspace = await workspaceRequest<Workspace>(context, '/' + id);
+      if (sessionContext.current === context && workspaceReadVersion.current === version) {
+        updateWorkspaceAuthority(workspace);
+      }
+    } catch (error) {
+      if (sessionContext.current === context && workspaceReadVersion.current === version) workspaceDenied(error, id);
+    }
+  }
+
+  function accessDenied(error: unknown, id: string) {
+    if (workspaceDenied(error, id)) return;
+    const root = openedWorkspaces.current.find((entry) => entry.data.workspace.id === id);
+    if (root) updateWorkspaceAuthority({ ...root.data.workspace, can_manage_access: false, can_edit_metadata: false });
+    void refreshWorkspaceAuthority(id);
+  }
+
+  async function refreshOpenWorkspaces() {
+    const context = sessionContext.current;
+    if (!context || document.hidden || backgroundWorkspaceRead.current || busy.current) return;
+    const ids = openedWorkspaces.current.map(({ data }) => data.workspace.id);
+    if (!ids.length) return;
+    const version = workspaceReadVersion.current;
+    const controller = new AbortController();
+    backgroundWorkspaceRead.current = controller;
+    try {
+      const summaries = new Map<string, Workspace>();
+      for (let offset = 0; offset < ids.length; offset += openWorkspacesBatchLimit) {
+        const query = new URLSearchParams(ids.slice(offset, offset + openWorkspacesBatchLimit).map((id) => ['id', id]));
+        const rows = await workspaceRequest<Workspace[]>(context, '/effective?' + query, undefined, controller.signal);
+        for (const workspace of rows) summaries.set(workspace.id, workspace);
+        if (controller.signal.aborted || sessionContext.current !== context || workspaceReadVersion.current !== version) return;
+      }
+      let accessChanged = false;
+      for (const { data: { workspace: previous } } of openedWorkspaces.current) {
+        const current = summaries.get(previous.id);
+        if (!current) workspaceDenied(new WorkspaceError('workspace_unavailable'), previous.id);
+        else if (current.role !== previous.role || current.metadata_revision !== previous.metadata_revision ||
+            current.can_manage_access !== previous.can_manage_access ||
+            current.can_edit_metadata !== previous.can_edit_metadata) {
+          updateWorkspaceAuthority(current);
+          accessChanged = true;
+        }
+      }
+      if (accessChanged) setDirectoryVersion((value) => value + 1);
+    } catch (error) {
+      if (!controller.signal.aborted && sessionContext.current === context && workspaceReadVersion.current === version &&
+          sessionDenied(error)) invalidateSession();
+    } finally {
+      if (backgroundWorkspaceRead.current === controller) backgroundWorkspaceRead.current = null;
+    }
   }
 
   async function readWorkspaceMetadata(id: string, signal: AbortSignal) {
     const context = sessionContext.current;
     if (!context) return null;
+    const version = ++workspaceReadVersion.current;
     try {
       const workspace = await workspaceRequest<Workspace>(context, '/' + id, undefined, signal);
-      if (signal.aborted || sessionContext.current !== context) return null;
-      updateWorkspaces((roots) => roots.map((root) => root.data.workspace.id === id
-        ? { ...root, data: { ...root.data, workspace } } : root));
+      if (signal.aborted || sessionContext.current !== context || version !== workspaceReadVersion.current) return null;
+      updateWorkspaceAuthority(workspace);
       setDirectoryVersion((version) => version + 1);
       return workspace;
     } catch (error) {
-      if (signal.aborted || sessionContext.current !== context || workspaceDenied(error, id)) return null;
+      if (signal.aborted || sessionContext.current !== context || version !== workspaceReadVersion.current ||
+          workspaceDenied(error, id)) return null;
       throw error;
     }
   }
 
   async function refreshAppliedWorkspace(receipt: AppliedWorkspace, context: string) {
+    const version = ++workspaceReadVersion.current;
     try {
       const id = receipt.workspace_id;
       const data = await workspaceRequest<SystemMap>(context, '/' + id + '/system-map');
@@ -337,8 +442,8 @@ function App() {
         setWorkspaceNotice(undefined);
         revealWorkspace(data, 'map');
         setRoute(destination);
-      } else if (root) {
-        revealWorkspace(data, root.surface);
+      } else if (root && version === workspaceReadVersion.current) {
+        updateWorkspaceAuthority(data.workspace);
       }
       setDirectoryVersion((version) => version + 1);
       return true;
@@ -363,8 +468,8 @@ function App() {
 
   function clearProtectedContext() {
     endPolicyDraft();
-    sessionContext.current = null;
     clearWorkspaceContext();
+    sessionContext.current = null;
     workspaceOperation.activate(null);
     closingSettings.current = false;
     setSettingsOpen(false);
@@ -389,8 +494,9 @@ function App() {
     } catch { /* The notice still works for this page. */ }
   }
 
-  async function checkSession(recheckOpen = false) {
+  async function checkSession() {
     if (busy.current) return;
+    workspaceReadVersion.current++;
     busy.current = true;
     setRevalidating(true);
     try {
@@ -419,27 +525,14 @@ function App() {
       if (!authChanged.current) {
         setFailure(null);
         applyIdentity(resolved, false, checked);
-        if (recheckOpen && resolved.state === 'authenticated' && resolved.settings_context) {
-          const context = resolved.settings_context;
-          const others = openedWorkspaces.current.filter(({ data }) => data.workspace.id !== checked?.id);
-          await Promise.all(others.map(async ({ data }) => {
-            const id = data.workspace.id;
-            const current = await checkWorkspace(workspacePath(id, null), context);
-            if (sessionContext.current !== context || authChanged.current) return;
-            if (current?.error === 'workspace_unavailable') dropWorkspace(id);
-            else if (current?.data) {
-              const verified = current.data;
-              updateWorkspaces((roots) => roots.map((root) => root.data.workspace.id === id ? { ...root, data: verified } : root));
-            }
-          }));
-          if (path === '/workspaces') setDirectoryVersion((version) => version + 1);
-        }
       }
     } catch (error) {
       if (authChanged.current) return;
       if (error instanceof ApiError && ['no_session', 'access_denied'].includes(error.code)) {
         applyIdentity({ state: 'anonymous', login: null });
         setFailure(error.code as Failure);
+      } else if (sessionContext.current && !(error instanceof ApiError)) {
+        setWorkspaceNotice('unavailable');
       } else {
         clearProtectedContext();
         setView('unavailable');
@@ -452,6 +545,10 @@ function App() {
         void checkSession();
       } else {
         setRevalidating(false);
+        if (workspaceFocusCheck.current) {
+          workspaceFocusCheck.current = false;
+          void refreshOpenWorkspaces();
+        }
       }
     }
   }
@@ -478,28 +575,38 @@ function App() {
       event.preventDefault();
       event.returnValue = '';
     }
-    function recheckWorkspaces() {
-      if (!document.hidden && (openedWorkspaces.current.length || window.location.pathname === '/workspaces')) {
-        void checkSession(true);
-      }
-    }
     void checkSession();
     window.addEventListener('beforeunload', beforeUnload);
     window.addEventListener('popstate', revalidate);
     window.addEventListener('pageshow', restore);
     window.addEventListener('pagehide', hideBeforeCaching);
-    window.addEventListener('focus', recheckWorkspaces);
-    document.addEventListener('visibilitychange', recheckWorkspaces);
     return () => {
       channel?.close();
       window.removeEventListener('beforeunload', beforeUnload);
       window.removeEventListener('popstate', revalidate);
       window.removeEventListener('pageshow', restore);
       window.removeEventListener('pagehide', hideBeforeCaching);
-      window.removeEventListener('focus', recheckWorkspaces);
-      document.removeEventListener('visibilitychange', recheckWorkspaces);
     };
   }, []);
+
+  useEffect(() => {
+    if (!authenticated) return;
+    function recheckWorkspaces() {
+      if (document.hidden) return;
+      if (busy.current) workspaceFocusCheck.current = true;
+      else void refreshOpenWorkspaces();
+      if (window.location.pathname === '/workspaces') setDirectoryVersion((value) => value + 1);
+    }
+    const timer = window.setInterval(() => void refreshOpenWorkspaces(), workspaceAccessCheckIntervalMs);
+    window.addEventListener('focus', recheckWorkspaces);
+    document.addEventListener('visibilitychange', recheckWorkspaces);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', recheckWorkspaces);
+      document.removeEventListener('visibilitychange', recheckWorkspaces);
+      backgroundWorkspaceRead.current?.abort();
+    };
+  }, [authenticated, identity?.state === 'authenticated' ? identity.settings_context : undefined]);
 
   function navigate(destination: Route, replace = false) {
     if (busy.current || workspaceOperation.running || window.location.pathname === destination) return;
@@ -753,6 +860,10 @@ function App() {
             onClick={() => navigate(workspacePath(activeWorkspace.data.workspace.id, 'map'))}>{workspaceCopy.map}</button>
           <button type="button" className="command" aria-disabled={navigationBusy || undefined}
             onClick={() => navigate(workspacePath(activeWorkspace.data.workspace.id, 'properties'))}>{workspaceCopy.properties}</button>
+          {activeWorkspace.data.workspace.can_manage_access && <button type="button" className="command"
+            aria-disabled={navigationBusy || undefined}
+            onClick={() => navigate(workspacePath(activeWorkspace.data.workspace.id, 'access'))}>{workspaceCopy.access}</button>}
+          <span className="workspace-role">{workspaceCopy.role} · {workspaceCopy[activeWorkspace.data.workspace.role]}</span>
         </nav>}
         {authenticated && <WorkTabs tabs={tabs} name={copy.windows} busy={navigationBusy} />}
         {authenticated && !atSettings && <div className="settings-feedback"><SettingsFeedback settings={settings} copy={copy} /></div>}
@@ -783,7 +894,14 @@ function App() {
             className={surface === 'map' ? 'workspace-map' : undefined}
             id={workspaceSurface(surface) + '-panel'} role="tabpanel" aria-labelledby={workspaceSurface(surface) + '-tab'}
             hidden={activeWorkspaceTab !== surface}>
-            {surface === 'map' ? <p>{workspaceCopy.emptyMap}</p> : activeWorkspaceTab === surface && <WorkspaceProperties
+            {surface === 'map' && <p>{workspaceCopy.emptyMap}</p>}
+            {surface === 'access' && activeWorkspaceTab === surface && activeWorkspace.data.workspace.can_manage_access &&
+              authenticated && identity.settings_context && <WorkspaceAccessSurface
+                key={activeWorkspace.data.workspace.id} context={identity.settings_context}
+                workspaceId={activeWorkspace.data.workspace.id} copy={workspaceCopy}
+                onDenied={(error) => accessDenied(error, activeWorkspace.data.workspace.id)}
+                onChanged={() => void refreshWorkspaceAuthority(activeWorkspace.data.workspace.id)} />}
+            {surface === 'properties' && activeWorkspaceTab === surface && <WorkspaceProperties
               key={activeWorkspace.data.workspace.id}
               copy={workspaceCopy} workspace={activeWorkspace.data.workspace}
               draft={activeWorkspaceDraft}
