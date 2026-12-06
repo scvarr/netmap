@@ -31,21 +31,42 @@ async function replacePassword(page: Page, initial: string, password: string) {
   await expect(page).toHaveURL(/\/start$/);
 }
 
-test('administration tabs, confirmed access changes and receipt recovery', async ({ page, browser, baseURL }, info) => {
+async function signInAsAdministrator(page: Page) {
   const owner = process.env.NETMAP_TEST_ADMIN_LOGIN;
   const initial = process.env.NETMAP_TEST_ADMIN_PASSWORD;
-  if (!owner || !initial || !baseURL) throw new Error('Supply isolated browser test credentials and origin.');
-  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 1000 });
+  if (!owner || !initial) throw new Error('Supply isolated browser test credentials.');
   resetInitialAdministrator();
-  const suffix = randomUUID().slice(0, 8);
-  const localLogin = 'r0104-' + suffix;
-  const groupName = 'Группа ' + suffix;
-  const localInitial = 'temporary-local-password-' + randomUUID();
   await page.goto('/start');
   await signIn(page, owner, initial);
   await replacePassword(page, initial, 'changed-owner-password-' + randomUUID());
   await page.getByRole('button', { name: /^(Настройки|Settings)$/ }).click();
   await page.locator('[id="setting-ui.locale"]').selectOption('ru');
+  await expect(page.getByRole('button', { name: 'Администрирование', exact: true })).toBeVisible();
+  return owner;
+}
+
+async function expectGlobalMenu(page: Page, labels: string[], accountName: string) {
+  const nav = page.getByRole('navigation', { name: 'NetMap' });
+  const brand = nav.getByRole('link', { name: 'NetMap' });
+  await expect(brand.or(nav.getByRole('button'))).toHaveText(['NetMap', ...labels]);
+  await brand.focus();
+  for (const label of labels) {
+    await page.keyboard.press('Tab');
+    await expect(nav.getByRole('button', { name: label, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: accountName })).toBeFocused();
+}
+
+test('administration tabs, confirmed access changes and receipt recovery', async ({ page, browser, baseURL }, info) => {
+  if (!baseURL) throw new Error('Supply the isolated browser test origin.');
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 1000 });
+  const owner = await signInAsAdministrator(page);
+  const suffix = randomUUID().slice(0, 8);
+  const localLogin = 'r0104-' + suffix;
+  const groupName = 'Группа ' + suffix;
+  const localInitial = 'temporary-local-password-' + randomUUID();
+  await expectGlobalMenu(page, ['Администрирование', 'Окна', 'Настройки'], `Меню пользователя: ${owner}`);
   await page.getByRole('button', { name: 'Администрирование', exact: true }).click();
   await page.getByRole('button', { name: 'Пользователи', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Пользователи' })).toHaveAttribute('aria-selected', 'true');
@@ -141,6 +162,7 @@ test('administration tabs, confirmed access changes and receipt recovery', async
 
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
   await page.locator('[id="setting-ui.locale"]').selectOption('en');
+  await expectGlobalMenu(page, ['Administration', 'Windows', 'Settings'], `User menu: ${owner}`);
   await page.getByRole('button', { name: 'Administration', exact: true }).click();
   await page.getByRole('button', { name: 'Groups', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Search by name' })).toBeVisible();
@@ -149,4 +171,92 @@ test('administration tabs, confirmed access changes and receipt recovery', async
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('[id="setting-ui.locale"]').selectOption('ru');
   await expect(page.getByRole('button', { name: 'Администрирование', exact: true })).toBeVisible();
+});
+
+test('older response cannot clear a newer intent after reopening the tab', async ({ page }) => {
+  const olderSettled = Promise.withResolvers<void>();
+  const olderCommitted = Promise.withResolvers<string>();
+  const newerCommitted = Promise.withResolvers<string>();
+  const sendOlder = Promise.withResolvers<void>();
+  await page.exposeFunction('olderAdministrationResponseSettled', () => olderSettled.resolve());
+  await page.addInitScript(() => {
+    const fetchRequest = window.fetch.bind(window);
+    let first = true;
+    window.fetch = async (input, init) => {
+      const isOlder = first && input === '/api/auth/administration' && init?.method === 'POST';
+      if (isOlder) first = false;
+      const response = await fetchRequest(input, init);
+      if (isOlder) {
+        const parse = response.json.bind(response);
+        response.json = async () => {
+          const result = await parse();
+          // Wait a browser task so the application's response continuations have run.
+          setTimeout(() => {
+            void (window as Window & { olderAdministrationResponseSettled: () => Promise<void> })
+              .olderAdministrationResponseSettled();
+          }, 0);
+          return result;
+        };
+      }
+      return response;
+    };
+  });
+  const owner = await signInAsAdministrator(page);
+  const key = 'netmap.administration.operation.' + owner;
+  const names = ['Older ' + randomUUID(), 'Newer ' + randomUUID()];
+  const posted: string[] = [];
+
+  await page.route('**/api/auth/administration', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const { name, operation_id: id } = route.request().postDataJSON();
+    posted.push(id);
+    const committed = await route.fetch();
+    expect((await committed.json()).status).toBe('applied');
+    if (name === names[0]) {
+      olderCommitted.resolve(id);
+      await sendOlder.promise;
+      await route.fulfill({ response: committed });
+    } else {
+      newerCommitted.resolve(id);
+      // Leave the browser without this response so reopening must read its receipt.
+    }
+  });
+
+  async function createGroup(name: string) {
+    await page.getByRole('button', { name: 'Создать группу' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Название').fill(name);
+    await dialog.getByRole('button', { name: 'Подтвердить' }).click();
+  }
+
+  try {
+    await page.getByRole('button', { name: 'Администрирование', exact: true }).click();
+    await page.getByRole('button', { name: 'Группы', exact: true }).click();
+    await createGroup(names[0]);
+    const older = await olderCommitted.promise;
+    await page.getByRole('tab', { name: 'Настройки', exact: true }).click();
+    const recovered = page.waitForResponse((response) =>
+      response.url().endsWith('/operations/' + older) && response.ok());
+    await page.getByRole('tab', { name: 'Группы', exact: true }).click();
+    expect((await (await recovered).json()).status).toBe('applied');
+    await expect(page.getByRole('row').filter({ hasText: names[0] })).toBeVisible();
+    await createGroup(names[1]);
+    const newer = await newerCommitted.promise;
+    expect(newer).not.toBe(older);
+    expect(await page.evaluate((storageKey) => sessionStorage.getItem(storageKey), key)).toBe(newer);
+
+    sendOlder.resolve();
+    await olderSettled.promise;
+    expect(await page.evaluate((storageKey) => sessionStorage.getItem(storageKey), key)).toBe(newer);
+    await expect(page.getByText('Применение…', { exact: true })).toBeVisible();
+    const recoveredNewer = page.waitForResponse((response) =>
+      response.url().endsWith('/operations/' + newer) && response.ok());
+    await page.reload();
+    expect((await (await recoveredNewer).json()).status).toBe('applied');
+    await expect(page.getByRole('row').filter({ hasText: names[1] })).toHaveCount(1);
+    expect(await page.evaluate((storageKey) => sessionStorage.getItem(storageKey), key)).toBeNull();
+    expect(posted).toEqual([older, newer]);
+  } finally {
+    sendOlder.resolve();
+  }
 });

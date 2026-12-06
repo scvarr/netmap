@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { administrationMessages, type AdministrationCopy } from './administration-i18n';
 import type { Locale } from './i18n';
 
@@ -52,11 +52,16 @@ export function hasPendingAdministration(login: string) {
   return readIntent('netmap.administration.operation.' + login) !== null;
 }
 
-function storeIntent(key: string, id: string | null) {
+function storeIntent(key: string, id: string) {
   try {
-    if (id) sessionStorage.setItem(key, id);
-    else sessionStorage.removeItem(key);
+    sessionStorage.setItem(key, id);
   } catch { /* The open tab still tracks the operation in memory. */ }
+}
+
+function removeStoredIntent(key: string, id: string) {
+  try {
+    if (sessionStorage.getItem(key) === id) sessionStorage.removeItem(key);
+  } catch { /* The open tab still clears its own operation in memory. */ }
 }
 
 export function Administration({ section, login, context, locale, filter, setFilter, readOnly, onSessionChanged }: {
@@ -71,6 +76,7 @@ export function Administration({ section, login, context, locale, filter, setFil
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [loading, setLoading] = useState(true);
   const active = useRef(false);
+  const trackedOperation = useRef(operation);
   const inFlight = useRef(false);
   const restoreFocus = useRef<HTMLElement | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -103,53 +109,68 @@ export function Administration({ section, login, context, locale, filter, setFil
     }
   }
 
-  async function reconcile(id?: string) {
-    if (inFlight.current) return;
+  async function reconcile() {
+    if (!active.current || inFlight.current) return;
+    const id = trackedOperation.current;
     inFlight.current = true;
     setLoading(true);
     try {
       let applied = feedback === 'applied' || feedback === 'appliedRefreshFailed';
       if (id) {
         const { status } = await request<{ status: Outcome }>(context, '/operations/' + id);
-        recordOutcome(status);
+        if (!recordOutcome(id, status)) return;
         applied = status === 'applied';
       }
       await refresh(applied);
     } catch (error) {
-      if (!denied(error) && active.current) setFeedback('unknown');
+      if ((!id || ownsIntent(id)) && !denied(error) && active.current) setFeedback('unknown');
     } finally {
       inFlight.current = false;
       if (active.current) setLoading(false);
     }
   }
 
-  useEffect(() => {
+  // The Workbench remounts this view when its session context or active tab changes.
+  useLayoutEffect(() => {
     active.current = true;
-    void reconcile(operation ?? undefined);
     return () => { active.current = false; };
   }, []);
 
+  useEffect(() => { void reconcile(); }, []);
+
   useEffect(() => {
     function onFocus() {
-      if (!document.hidden && !editor) void reconcile(operation ?? undefined);
+      if (!document.hidden && !editor) void reconcile();
     }
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [editor, operation, feedback]);
+  }, [editor, feedback]);
 
-  function recordOutcome(status: Outcome) {
-    if (status !== 'unknown') {
-      storeIntent(storageKey, null);
-      if (active.current) setOperation(null);
-    }
-    if (active.current) setFeedback(status);
+  function ownsIntent(id: string) {
+    if (!active.current || trackedOperation.current !== id) return false;
+    const saved = readIntent(storageKey);
+    return saved === null || saved === id;
+  }
+
+  function forgetIntent(id: string) {
+    removeStoredIntent(storageKey, id);
+    trackedOperation.current = null;
+    setOperation(null);
+  }
+
+  function recordOutcome(id: string, status: Outcome) {
+    if (!ownsIntent(id)) return false;
+    if (status !== 'unknown') forgetIntent(id);
+    setFeedback(status);
+    return true;
   }
 
   async function submit(change: Change) {
-    if (inFlight.current || operation || readOnly) return;
+    if (!active.current || inFlight.current || trackedOperation.current || readOnly) return;
     inFlight.current = true;
     const id = crypto.randomUUID();
     storeIntent(storageKey, id);
+    trackedOperation.current = id;
     setOperation(id);
     setLoading(true);
     setFeedback(null);
@@ -158,19 +179,18 @@ export function Administration({ section, login, context, locale, filter, setFil
       const { status } = await request<{ status: Outcome }>(context, '', {
         ...change, operation_id: id, confirmed: true,
       });
-      recordOutcome(status);
-      await refresh(status === 'applied');
+      if (recordOutcome(id, status)) await refresh(status === 'applied');
     } catch (error) {
+      if (!ownsIntent(id)) return;
       if (error instanceof AdministrationError && error.code === 'invalid_request') {
-        recordOutcome('invalid_request');
+        recordOutcome(id, 'invalid_request');
       } else if (!denied(error)) {
         // The server may have committed even if the request failed locally.
         try {
           const { status } = await request<{ status: Outcome }>(context, '/operations/' + id);
-          recordOutcome(status);
-          await refresh(status === 'applied');
+          if (recordOutcome(id, status)) await refresh(status === 'applied');
         } catch (readError) {
-          if (!denied(readError)) recordOutcome('unknown');
+          if (ownsIntent(id) && !denied(readError)) recordOutcome(id, 'unknown');
         }
       }
     } finally {
@@ -206,11 +226,12 @@ export function Administration({ section, login, context, locale, filter, setFil
     {feedback && <div className="notice administration-notice" role="status">
       <span>{copy[feedback]}</span>
       {(operation || !snapshot) && <button type="button" disabled={loading}
-        onClick={() => void reconcile(operation ?? undefined)}>{copy.retry}</button>}
+        onClick={() => void reconcile()}>{copy.retry}</button>}
       {operation && feedback === 'unknown' && <button type="button" disabled={loading} onClick={() => {
-        storeIntent(storageKey, null);
-        setOperation(null);
-        setFeedback(null);
+        if (ownsIntent(operation)) {
+          forgetIntent(operation);
+          setFeedback(null);
+        }
       }}>{copy.dismiss}</button>}
     </div>}
     {snapshot && <div className="administration-table" role="region" aria-label={sectionName} tabIndex={0}>

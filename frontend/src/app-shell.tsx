@@ -122,8 +122,6 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
           <nav className="app-navigation" aria-label="NetMap">
             <a className="brand command" href="/start" aria-current={account.atStart ? 'page' : undefined}
               aria-disabled={account.busy || undefined} onClick={(event) => followStart(event, account)}>{brand}</a>
-            <button type="button" className="command" aria-disabled={account.busy || undefined}
-              onClick={account.settings}>{copy.settings}</button>
             {account.administration.length > 0 && <CommandPopup id="administration-actions"
               label={administrationMessages[locale].menu} className="administration-menu" busy={account.busy}>
               {(run) => account.administration.map((entry) => <button type="button" key={entry.label}
@@ -135,6 +133,8 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
                 <button type="button" onClick={() => run(tab.close)}>{tab.closeLabel}</button>
               </div>) : <p className="popup-note" tabIndex={-1}>{copy.noWindows}</p>}
             </CommandPopup>
+            <button type="button" className="command" aria-disabled={account.busy || undefined}
+              onClick={account.settings}>{copy.settings}</button>
           </nav>
           <CommandPopup id="user-actions" label={account.login} className="user-menu"
             name={`${copy.userMenu}: ${account.login}`} busy={account.busy}>
