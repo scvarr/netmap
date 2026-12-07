@@ -5,7 +5,7 @@ export type SearchPage = { items: SearchOption[]; nextCursor: string | null };
 type LoadPage = (query: string, cursor: string | null, signal: AbortSignal) => Promise<SearchPage>;
 type SearchCopy = {
   label: string; loading: string; empty: string; unavailable: string; retry: string; more: string;
-  expand: string; collapse: string;
+  expand: string; collapse: string; clear: string;
 };
 const searchDebounceMs = 180;
 const searchLoadingDelayMs = 250;
@@ -59,7 +59,8 @@ export function SearchCombobox({ copy, maxLength, loadPage, onSelect, onError }:
   const errorHandler = useRef(onError);
   errorHandler.current = onError;
   const [text, setText] = useState('');
-  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState({ query: '' });
+  const { query } = search;
   const [open, setOpen] = useState(true);
   const [page, setPage] = useState<SearchPage>({ items: [], nextCursor: null });
   const [highlight, setHighlight] = useState(-1);
@@ -112,7 +113,7 @@ export function SearchCombobox({ copy, maxLength, loadPage, onSelect, onError }:
       activeRequest.current?.abort();
       activeRequest.current = null;
     };
-  }, [query, loadPage]);
+  }, [search, loadPage]);
 
   function dismiss() {
     setOpen(false);
@@ -187,6 +188,20 @@ export function SearchCombobox({ copy, maxLength, loadPage, onSelect, onError }:
     dismiss();
   }
 
+  function changeText(value: string) {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    setCurrentOptions(false);
+    setLoading(true);
+    setShowLoading(false);
+    setFailedCursor(undefined);
+    setSearch({ query: value });
+    onSelect(null);
+    setText(value);
+    setHighlight(-1);
+    setOpen(true);
+  }
+
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -217,27 +232,18 @@ export function SearchCombobox({ copy, maxLength, loadPage, onSelect, onError }:
     }}>
     <label htmlFor={id}>{copy.label}</label>
     <div className="search-combobox-trigger">
-      <input id={id} ref={input} autoFocus type="search" role="combobox" autoComplete="off"
-      aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={open} aria-controls={listId}
-      aria-activedescendant={open && currentOptions && highlight >= 0 ? optionId(highlight) : undefined}
-      maxLength={maxLength} value={text} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={keyDown}
-      onChange={(event) => {
-        const value = event.target.value;
-        if (value !== query) {
-          activeRequest.current?.abort();
-          activeRequest.current = null;
-          setCurrentOptions(false);
-          setLoading(true);
-          setShowLoading(false);
-          setFailedCursor(undefined);
-          setQuery(value);
-        }
-        onSelect(null);
-        setText(value);
-        setHighlight(-1);
-        setOpen(true);
-      }} />
-      <button type="button" className="search-combobox-toggle" aria-label={open ? copy.collapse : copy.expand}
+      <input id={id} ref={input} autoFocus type="text" role="combobox" autoComplete="off"
+        aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={open} aria-controls={listId}
+        aria-activedescendant={open && currentOptions && highlight >= 0 ? optionId(highlight) : undefined}
+        maxLength={maxLength} value={text} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={keyDown}
+        onChange={(event) => changeText(event.target.value)} />
+      <button type="button" className="search-combobox-action search-combobox-clear"
+        aria-label={copy.clear} disabled={!text} onPointerDown={(event) => event.preventDefault()} onClick={() => {
+          input.current?.focus({ preventScroll: true });
+          changeText('');
+        }}><span aria-hidden="true">×</span></button>
+      <button type="button" className="search-combobox-action search-combobox-toggle"
+        aria-label={open ? copy.collapse : copy.expand}
         aria-expanded={open} aria-controls={listId} onPointerDown={(event) => event.preventDefault()} onClick={() => {
           if (open) dismiss();
           else {

@@ -172,7 +172,32 @@ test('Workspace access follows effective roles across independent browser sessio
     await expect(progress).toHaveCount(0);
     expect((await popup.boundingBox())!.height).toBeLessThan(popupBox.height);
     expect(await geometry()).toEqual(position);
-    await groups.clear();
+    const clearGroups = dialog.getByRole('button', { name: 'Очистить поиск группы' });
+    const toggleGroups = dialog.getByRole('button', { name: 'Скрыть варианты' });
+    const clearBounds = (await clearGroups.boundingBox())!;
+    const toggleBounds = (await toggleGroups.boundingBox())!;
+    expect([clearBounds.width, clearBounds.height]).toEqual([toggleBounds.width, toggleBounds.height]);
+    const neutral = await clearGroups.evaluate((button) => getComputedStyle(button).backgroundColor);
+    await clearGroups.hover({ position: { x: 3, y: 3 } });
+    const hover = await clearGroups.evaluate((button) => getComputedStyle(button).backgroundColor);
+    expect(hover).not.toBe(neutral);
+    await page.screenshot({ path: info.outputPath('workspace-combobox-clear-hover-ru-light.png') });
+    await toggleGroups.hover({ position: { x: 3, y: 3 } });
+    await expect(toggleGroups).toHaveCSS('background-color', hover);
+    await clearGroups.hover({ position: { x: 3, y: 3 } });
+    const unfiltered = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/access/groups') && url.searchParams.get('q') === '';
+    });
+    await page.mouse.down();
+    try {
+      await expect(clearGroups).not.toHaveCSS('background-color', hover);
+      await expect(groups).toBeFocused();
+    } finally { await page.mouse.up(); }
+    expect((await unfiltered).ok()).toBe(true);
+    await expect(groups).toHaveValue('');
+    await expect(groups).toBeFocused();
+    expect(await toggleGroups.boundingBox()).toEqual(toggleBounds);
     await expect(options.getByRole('option').first()).toBeVisible();
     expect(await geometry()).toEqual(position);
     await popup.evaluate((element) => {
@@ -192,6 +217,19 @@ test('Workspace access follows effective roles across independent browser sessio
     await expect(groups).toHaveValue(login + ' · Персональная');
     await expect(options).toBeHidden();
     expect(await geometry()).toEqual(position);
+    await expect(applyRole).toBeEnabled();
+    await groups.press('Tab');
+    await expect(clearGroups).toBeFocused();
+    expect(await clearGroups.evaluate((button) => button.matches(':focus-visible'))).toBe(true);
+    await clearGroups.press('Enter');
+    await expect(groups).toBeFocused();
+    await expect(groups).toHaveValue('');
+    await expect(applyRole).toBeDisabled();
+    expect(await geometry()).toEqual(position);
+    await groups.fill(login);
+    await expect(options.getByRole('option', { name: login + ' · Персональная' })).toBeEnabled();
+    await groups.press('ArrowDown');
+    await groups.press('Enter');
     await rolePicker.selectOption('owner');
     await page.screenshot({ path: info.outputPath('workspace-access-selector-ru.png') });
     let writes = 0;
@@ -336,6 +374,18 @@ test('Workspace access follows effective roles across independent browser sessio
     const groupsInEnglish = page.getByRole('combobox', { name: 'Find groups by name prefix' });
     await expect(groupsInEnglish).toBeFocused();
     await expect(dialog.getByRole('option').first()).toHaveText(/ · (Personal|Regular)$/);
+    await groupsInEnglish.fill(login);
+    const clearInEnglish = dialog.getByRole('button', { name: 'Clear group search' });
+    const neutralInDark = await clearInEnglish.evaluate((button) => getComputedStyle(button).backgroundColor);
+    await clearInEnglish.hover({ position: { x: 3, y: 3 } });
+    await expect(clearInEnglish).not.toHaveCSS('background-color', neutralInDark);
+    await groupsInEnglish.press('Tab');
+    await expect(clearInEnglish).toBeFocused();
+    await expect(clearInEnglish).toHaveCSS('outline-style', 'solid');
+    await page.screenshot({ path: info.outputPath('workspace-combobox-clear-focus-en-dark.png') });
+    await clearInEnglish.press('Space');
+    await expect(groupsInEnglish).toHaveValue('');
+    await expect(groupsInEnglish).toBeFocused();
     await page.screenshot({ path: info.outputPath('workspace-group-combobox-en-dark.png') });
     await groupsInEnglish.press('Escape');
     await groupsInEnglish.press('Escape');

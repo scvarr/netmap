@@ -249,7 +249,7 @@ function AssignmentDialog({ editor, copy, context, base, denied, close, submit, 
           onSelect={(option) => setGroup(option?.id ?? '')} onError={denied}
           copy={{ label: copy.findGroup, loading: copy.loading, empty: copy.noGroups,
             unavailable: copy.unavailable, retry: copy.retry, more: copy.moreGroups,
-            expand: copy.expandGroups, collapse: copy.collapseGroups }} />}
+            expand: copy.expandGroups, collapse: copy.collapseGroups, clear: copy.clearGroups }} />}
       {editor.action !== 'revoke' && <label>{copy.role}
         <select value={role} onChange={(event) => setRole(event.target.value as WorkspaceRole)}>
           {roles.map((value) => <option value={value} key={value}>{copy[value]}</option>)}

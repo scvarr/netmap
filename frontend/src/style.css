@@ -405,11 +405,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .administration-dialog select { min-width: 0; }
 .search-combobox { display: grid; gap: var(--gap); }
 .search-combobox-trigger { position: relative; }
-.search-combobox-trigger input { width: 100%; padding-inline-end: var(--control); }
-.search-combobox-toggle {
+.search-combobox-trigger input { width: 100%; padding-inline-end: calc(2 * var(--control)); }
+.search-combobox-action {
   position: absolute;
   inset-block: 0;
-  inset-inline-end: 0;
   inline-size: var(--control);
   display: grid;
   place-items: center;
@@ -417,6 +416,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   border: 0;
   background: transparent;
 }
+.search-combobox-action:active:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+.search-combobox-action:focus-visible { outline-offset: calc(-1 * var(--gap) / 2); }
+.search-combobox-clear { inset-inline-end: var(--control); }
+.search-combobox-clear:disabled { visibility: hidden; }
+.search-combobox-toggle { inset-inline-end: 0; }
 .search-combobox-toggle span {
   inline-size: var(--gap);
   block-size: var(--gap);
