@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel
-from sqlalchemy import false, func, or_, select, true, union_all
+from sqlalchemy import false, func, or_, select, true, tuple_, union_all
 from sqlalchemy.orm import Session
 
 from app.auth_models import AppGroup, LocalUser, SecurityEvent
@@ -17,12 +17,18 @@ router = APIRouter(prefix="/auth/workspaces")
 AUDIT_KIND = "workspace_access"
 GROUP_SEARCH_LIMIT = 25
 GROUP_SEARCH_LENGTH = 64
+GROUP_CURSOR_LENGTH = 37 + GROUP_SEARCH_LENGTH
 
 
 class GroupSummary(BaseModel):
     id: UUID
     name: str
     personal: bool
+
+
+class GroupPage(BaseModel):
+    items: list[GroupSummary]
+    next_cursor: str | None
 
 
 class Assignment(BaseModel):
@@ -77,27 +83,42 @@ def read_assignments(request: Request, source: Source, workspace_id: UUID,
 
 @router.get("/{workspace_id}/access/groups")
 def search_groups(request: Request, source: Source, workspace_id: UUID,
-                  q: Annotated[str, Query(max_length=GROUP_SEARCH_LENGTH, min_length=1)]) -> list[GroupSummary]:
+                  q: Annotated[str, Query(max_length=GROUP_SEARCH_LENGTH)] = "",
+                  cursor: Annotated[str | None, Query(max_length=GROUP_CURSOR_LENGTH)] = None) -> GroupPage:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request)
         require_delegation(db, actor, workspace_id)
         search = q.strip()
-        if not search:
-            return []
+        after = None
+        if cursor is not None:
+            try:
+                raw_id, name = cursor.split(":", 1)
+                after = (name, UUID(raw_id))
+            except ValueError:
+                raise Denied("invalid_request", 422, actor) from None
         unassigned = ~select(WorkspaceRoleAssignment.group_id).where(
             WorkspaceRoleAssignment.workspace_id == workspace_id, WorkspaceRoleAssignment.group_id == AppGroup.id,
         ).exists()
         ordinary = select(AppGroup.id, AppGroup.name, false().label("personal")).where(
-            AppGroup.member_id.is_(None), AppGroup.name.istartswith(search, autoescape=True), unassigned,
-        ).order_by(AppGroup.name, AppGroup.id).limit(GROUP_SEARCH_LIMIT)
+            AppGroup.member_id.is_(None), unassigned,
+        )
         personal = select(AppGroup.id, LocalUser.login.label("name"), true().label("personal")).select_from(
             LocalUser,
-        ).join(AppGroup, AppGroup.member_id == LocalUser.id).where(
-            LocalUser.login.startswith(search.lower(), autoescape=True), unassigned,
-        ).order_by(LocalUser.login, AppGroup.id).limit(GROUP_SEARCH_LIMIT)
+        ).join(AppGroup, AppGroup.member_id == LocalUser.id).where(unassigned)
+        if search:
+            ordinary = ordinary.where(AppGroup.name.istartswith(search, autoescape=True))
+            personal = personal.where(LocalUser.login.startswith(search.lower(), autoescape=True))
+        if after is not None:
+            ordinary = ordinary.where(tuple_(AppGroup.name, AppGroup.id) > after)
+            personal = personal.where(tuple_(LocalUser.login, AppGroup.id) > after)
+        page_probe = GROUP_SEARCH_LIMIT + 1
+        ordinary = ordinary.order_by(AppGroup.name, AppGroup.id).limit(page_probe)
+        personal = personal.order_by(LocalUser.login, AppGroup.id).limit(page_probe)
         groups = union_all(ordinary, personal).subquery()
-        rows = db.execute(select(groups).order_by(groups.c.name, groups.c.id).limit(GROUP_SEARCH_LIMIT)).mappings()
-        return [GroupSummary.model_validate(row) for row in rows]
+        rows = db.execute(select(groups).order_by(groups.c.name, groups.c.id).limit(page_probe)).mappings().all()
+        items = [GroupSummary.model_validate(row) for row in rows[:GROUP_SEARCH_LIMIT]]
+        last = items[-1] if len(rows) > GROUP_SEARCH_LIMIT else None
+        return GroupPage(items=items, next_cursor=f"{last.id}:{last.name}" if last else None)
 
 
 @router.get("/{workspace_id}/access/operations/{operation_id}")

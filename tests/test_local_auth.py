@@ -1330,14 +1330,31 @@ def test_workspace_access_roles_intents_and_owner_transfer(engine):
             for suffix in ("", "/groups?q=r01", f"/operations/{absent}"):
                 assert client.get(f"{WORKSPACES}/{hidden}/access{suffix}").json() == client.get(
                     f"{WORKSPACES}/{absent}/access{suffix}").json() == {"code": "workspace_unavailable"}
-        groups = first.get(endpoint + "/groups?q=r0106").json()
+        groups = first.get(endpoint + "/groups?q=r0106").json()["items"]
         assert groups and all(set(group) == {"id", "name", "personal"} for group in groups)
         assert b_group in {group["id"] for group in groups}
-        assert first.get(endpoint + "/groups?q=r01-06").json() == [{
+        assert first.get(endpoint + "/groups?q=r01-06").json()["items"] == [{
             "id": team, "name": "R01-06 Overlap", "personal": False,
         }]
         assert a_group not in {group["id"] for group in groups}
-        assert first.get(endpoint + "/groups?q=%25").json() == []
+        assert first.get(endpoint + "/groups?q=%25").json() == {"items": [], "next_cursor": None}
+        execute(engine, """
+            INSERT INTO app_groups (id, name)
+            SELECT gen_random_uuid(), 'selector-page-' || lpad(CAST(i AS text), 2, '0') FROM generate_series(1, 26) i
+        """)
+        first_page = first.get(endpoint + "/groups", params={"q": "selector-page-"}).json()
+        assert len(first_page["items"]) == 25 and first_page["next_cursor"]
+        second_page = first.get(endpoint + "/groups", params={
+            "q": "selector-page-", "cursor": first_page["next_cursor"],
+        }).json()
+        assert second_page["next_cursor"] is None
+        assert [row["name"] for row in first_page["items"] + second_page["items"]] == [
+            f"selector-page-{index:02}" for index in range(1, 27)
+        ]
+        empty_query_page = first.get(endpoint + "/groups").json()
+        assert len(empty_query_page["items"]) == 25
+        assert a_group not in {row["id"] for row in empty_query_page["items"]}
+        assert first.get(endpoint + "/groups", params={"cursor": "malformed"}).status_code == 422
         assert assignment_command(first, workspace, a_group, "editor",
                                   assignment_revision(first, workspace, a_group)).json()["status"] == "protected_target"
         assert assignment_command(first, workspace, team, "reader").json()["status"] == "applied"

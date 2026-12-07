@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ownsTrackedIntent, readTrackedIntent, removeTrackedIntent, storeTrackedIntent } from './operation-receipt';
 import { sessionDenied, WorkspaceError, workspaceRequest, type WorkspaceAccessChange, type WorkspaceRole } from './workspace-api';
 import type { WorkspaceCopy } from './workspace-i18n';
 import { isWorkspaceUnavailable, WorkspaceDialog } from './workspace-surfaces';
+import { SearchCombobox } from './search-combobox';
 
 type Group = { id: string; name: string; personal: boolean };
+type GroupPage = { items: Group[]; next_cursor: string | null };
 type Assignment = { group: Group; role: WorkspaceRole; revision: string };
 type Outcome = { status: 'applied' | 'unknown' | 'intent_conflict' | 'revision_conflict' |
   'protected_target' | 'missing_target' };
@@ -215,37 +217,25 @@ function AssignmentDialog({ editor, copy, context, base, denied, close, submit, 
   editor: Editor; copy: WorkspaceCopy; context: string; base: string; denied: (error: unknown) => boolean;
   close: () => void; submit: (change: WorkspaceAccessChange) => void; restoreFocus: () => void;
 }) {
-  const [query, setQuery] = useState('');
-  const [groups, setGroups] = useState<Group[]>([]);
   const [group, setGroup] = useState(editor.assignment?.group.id ?? '');
   const [role, setRole] = useState<WorkspaceRole>(editor.assignment?.role ?? 'reader');
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [version, setVersion] = useState(0);
   const title = copy[editor.action === 'assign' ? 'assignRole' : editor.action === 'change' ? 'changeRole' : 'revokeRole'];
 
-  useEffect(() => {
-    if (!query.trim()) return;
-    const controller = new AbortController();
-    setLoading(true);
-    setFailed(false);
-    const timer = window.setTimeout(async () => {
-      try {
-        const result = await workspaceRequest<Group[]>(context, base + '/groups?q=' + encodeURIComponent(query),
-          undefined, controller.signal);
-        if (!controller.signal.aborted) setGroups(result);
-      } catch (error) {
-        if (!controller.signal.aborted && !denied(error)) setFailed(true);
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }, 180);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [query, version]);
+  const loadGroups = useCallback(async (query: string, cursor: string | null, signal: AbortSignal) => {
+    const params = new URLSearchParams({ q: query });
+    if (cursor) params.set('cursor', cursor);
+    const result = await workspaceRequest<GroupPage>(context, base + '/groups?' + params, undefined, signal);
+    return {
+      items: result.items.map((item) => ({
+        id: item.id, label: item.name + ' · ' + (item.personal ? copy.personal : copy.ordinary),
+      })),
+      nextCursor: result.next_cursor,
+    };
+  }, [context, base, copy.personal, copy.ordinary]);
 
   function confirm(event: FormEvent) {
     event.preventDefault();
-    if (group && !loading && !failed) submit({
+    if (group) submit({
       group_id: group, expected_revision: editor.assignment?.revision ?? null,
       role: editor.action === 'revoke' ? null : role,
     });
@@ -254,23 +244,11 @@ function AssignmentDialog({ editor, copy, context, base, denied, close, submit, 
   return <WorkspaceDialog title={title} close={close} restoreFocus={restoreFocus}>
     <form onSubmit={confirm}>
       <h2>{title}</h2>
-      {editor.assignment ? <p>{editor.assignment.group.name} · {copy[editor.assignment.role]}</p> : <>
-        <label>{copy.findGroup}<input autoFocus type="search" maxLength={groupSearchLength} value={query}
-          onChange={(event) => {
-            setGroup(''); setGroups([]); setFailed(false); setLoading(Boolean(event.target.value.trim()));
-            setQuery(event.target.value);
-          }} /></label>
-        {query.trim() && (loading ? <p role="status">{copy.loading}</p>
-          : failed ? <p role="status">{copy.unavailable} <button type="button"
-            onClick={() => setVersion((previous) => previous + 1)}>{copy.retry}</button></p>
-          : !groups.length ? <p role="status">{copy.noGroups}</p>
-          : <label>{copy.group}<select required value={group} onChange={(event) => setGroup(event.target.value)}>
-            <option value="">{copy.chooseGroup}</option>
-            {groups.map((item) => <option key={item.id} value={item.id}>
-              {item.name} · {item.personal ? copy.personal : copy.ordinary}
-            </option>)}
-          </select></label>)}
-      </>}
+      {editor.assignment ? <p>{editor.assignment.group.name} · {copy[editor.assignment.role]}</p>
+        : <SearchCombobox maxLength={groupSearchLength} loadPage={loadGroups}
+          onSelect={(option) => setGroup(option?.id ?? '')} onError={denied}
+          copy={{ label: copy.findGroup, loading: copy.loading, empty: copy.noGroups,
+            unavailable: copy.unavailable, retry: copy.retry, more: copy.moreGroups }} />}
       {editor.action !== 'revoke' && <label>{copy.role}
         <select value={role} onChange={(event) => setRole(event.target.value as WorkspaceRole)}>
           {roles.map((value) => <option value={value} key={value}>{copy[value]}</option>)}
@@ -278,7 +256,7 @@ function AssignmentDialog({ editor, copy, context, base, denied, close, submit, 
       </label>}
       <div className="actions">
         <button type="button" onClick={close}>{copy.cancel}</button>
-        <button type="submit" className="primary" disabled={!group || loading || failed || editor.action === 'change' &&
+        <button type="submit" className="primary" disabled={!group || editor.action === 'change' &&
           role === editor.assignment?.role}>{copy.apply}</button>
       </div>
     </form>

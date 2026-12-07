@@ -403,6 +403,38 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .administration-dialog h2 { font-size: inherit; margin: 0; }
 .administration-dialog label { display: grid; gap: var(--gap); }
 .administration-dialog select { min-width: 0; }
+.search-combobox { display: grid; gap: var(--gap); }
+.search-combobox-popup {
+  --search-options-height: 8rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.search-combobox-popup ul {
+  block-size: var(--search-options-height);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.search-combobox-popup [role="option"] {
+  min-block-size: var(--control);
+  padding: var(--gap) var(--space);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.search-combobox-popup [role="option"]:hover,
+.search-combobox-popup [aria-selected="true"] { background: var(--over); }
+.search-combobox-popup [aria-selected="true"] { outline: 1px solid var(--focus); outline-offset: -1px; }
+.search-combobox-status {
+  min-block-size: calc(2 * var(--control));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: var(--gap) var(--space);
+  border-top: 1px solid var(--border);
+}
 .settings-layout {
   --settings-group-width: 38rem;
   --settings-content-width: 78rem;
