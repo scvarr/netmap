@@ -20,6 +20,10 @@ ROLE_LEVELS = {role: level for level, role in enumerate(WorkspaceRole, start=1)}
 ROLES_BY_LEVEL = {level: role for role, level in ROLE_LEVELS.items()}
 
 
+def allows_engineering_write(active: bool, role: WorkspaceRole) -> bool:
+    return active and role in (WorkspaceRole.EDITOR, WorkspaceRole.OWNER)
+
+
 def role_level(column):
     return case({role.value: level for role, level in ROLE_LEVELS.items()}, value=column)
 
@@ -35,6 +39,7 @@ class NetworkWorkspace(Base):
     description: Mapped[str | None] = mapped_column(String(DESCRIPTION_LIMIT))
     active: Mapped[bool]
     metadata_revision: Mapped[UUID]
+    lifecycle_revision: Mapped[UUID] = mapped_column(default=uuid4)
 
 
 class WorkspaceSystemMap(Base):

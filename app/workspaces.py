@@ -12,12 +12,15 @@ from app.auth_service import SignedIn, has_permission, now
 from app.workspace_access import effective_role, workspace_grants
 from app.workspace_models import (
     DESCRIPTION_LIMIT, NAME_LIMIT, ROLES_BY_LEVEL, NetworkWorkspace, WorkspaceRole, WorkspaceRoleAssignment,
-    WorkspaceSystemMap,
+    WorkspaceSystemMap, allows_engineering_write,
 )
 
 router = APIRouter(prefix="/auth/workspaces")
 AUDIT_KIND = "workspace_metadata"
+LIFECYCLE_AUDIT_KIND = "workspace_lifecycle"
 OPEN_WORKSPACES_BATCH_LIMIT = 50
+LifecycleAction = Literal["archive", "restore"]
+StateFilter = Literal["active", "archived", "all"]
 
 
 class Metadata(BaseModel):
@@ -46,7 +49,13 @@ class EditWorkspace(Confirmation):
     metadata: Metadata
 
 
-Change = Annotated[CreateWorkspace | EditWorkspace, Body(discriminator="action")]
+class ChangeLifecycle(Confirmation):
+    action: LifecycleAction
+    workspace_id: UUID
+    expected_lifecycle_revision: UUID
+
+
+Change = Annotated[CreateWorkspace | EditWorkspace | ChangeLifecycle, Body(discriminator="action")]
 
 
 class WorkspaceSummary(BaseModel):
@@ -57,6 +66,7 @@ class WorkspaceSummary(BaseModel):
     description: str | None
     active: bool
     metadata_revision: UUID
+    lifecycle_revision: UUID
     role: WorkspaceRole
 
     @computed_field
@@ -67,7 +77,7 @@ class WorkspaceSummary(BaseModel):
     @computed_field
     @property
     def can_write(self) -> bool:
-        return self.role in (WorkspaceRole.EDITOR, WorkspaceRole.OWNER)
+        return allows_engineering_write(self.active, self.role)
 
     @computed_field
     @property
@@ -93,31 +103,51 @@ class SystemMap(BaseModel):
 class Outcome(BaseModel):
     status: Literal["applied", "unknown", "intent_conflict", "revision_conflict"]
     workspace_id: UUID | None = None
-    action: Literal["create", "edit"] | None = None
+    action: Literal["create", "edit", "archive", "restore"] | None = None
 
 
 def workspace_summary(workspace: NetworkWorkspace, role: WorkspaceRole) -> WorkspaceSummary:
     return WorkspaceSummary(role=role, id=workspace.id, name=workspace.name, description=workspace.description,
-                            active=workspace.active, metadata_revision=workspace.metadata_revision)
+                            active=workspace.active, metadata_revision=workspace.metadata_revision,
+                            lifecycle_revision=workspace.lifecycle_revision)
 
 
 def get_workspace(db: Session, actor: SignedIn, workspace_id: UUID, *,
-                  edit_metadata: bool = False) -> tuple[NetworkWorkspace, WorkspaceRole]:
+                  write: Literal["metadata", "lifecycle", "engineering"] | None = None,
+                  ) -> tuple[NetworkWorkspace, WorkspaceRole]:
     role = effective_role(db, actor.user.id, workspace_id)
     if role is None:
         raise Denied("workspace_unavailable", 404, actor)
-    query = select(NetworkWorkspace).where(NetworkWorkspace.id == workspace_id, NetworkWorkspace.active)
-    workspace = db.scalar(query.with_for_update() if edit_metadata and role == WorkspaceRole.OWNER else query)
+    if write == "metadata" and role != WorkspaceRole.OWNER:
+        raise Denied("workspace_metadata_denied", 403, actor)
+    if write == "lifecycle" and role != WorkspaceRole.OWNER:
+        raise Denied("workspace_lifecycle_denied", 403, actor)
+    if write == "engineering" and not allows_engineering_write(True, role):
+        raise Denied("workspace_write_denied", 403, actor)
+    query = select(NetworkWorkspace).where(NetworkWorkspace.id == workspace_id)
+    if write is not None:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    workspace = db.scalar(query)
     if workspace is None:
         raise Denied("workspace_unavailable", 404, actor)
-    if edit_metadata and role != WorkspaceRole.OWNER:
-        raise Denied("workspace_metadata_denied", 403, actor)
+    if write == "engineering" and not allows_engineering_write(workspace.active, role):
+        raise Denied("workspace_write_denied", 403, actor)
     return workspace, role
 
 
-def accessible_workspaces(user_id: UUID, q: str = "", workspace_ids: list[UUID] | None = None):
+def require_engineering_write(db: Session, request: Request, workspace_id: UUID) -> NetworkWorkspace:
+    """Call before domain writes in the same transaction, holding the locks through commit."""
+    actor = context_actor(db, request)
+    workspace, _ = get_workspace(db, actor, workspace_id, write="engineering")
+    return workspace
+
+
+def accessible_workspaces(user_id: UUID, q: str = "", workspace_ids: list[UUID] | None = None,
+                          *, state: StateFilter = "all"):
     grants = workspace_grants(user_id, workspace_ids)
-    lookup = select(NetworkWorkspace).where(NetworkWorkspace.id == grants.c.workspace_id, NetworkWorkspace.active)
+    lookup = select(NetworkWorkspace).where(NetworkWorkspace.id == grants.c.workspace_id)
+    if state != "all":
+        lookup = lookup.where(NetworkWorkspace.active.is_(state == "active"))
     if q:
         lookup = lookup.where(NetworkWorkspace.name.icontains(q, autoescape=True))
     rows = lookup.offset(0).lateral()
@@ -125,20 +155,22 @@ def accessible_workspaces(user_id: UUID, q: str = "", workspace_ids: list[UUID] 
 
 
 def workspace_summaries(db: Session, user_id: UUID, q: str = "",
-                        workspace_ids: list[UUID] | None = None) -> list[WorkspaceSummary]:
+                        workspace_ids: list[UUID] | None = None, *, state: StateFilter = "all",
+                        ) -> list[WorkspaceSummary]:
     return [
         WorkspaceSummary.model_validate({**row, "role": ROLES_BY_LEVEL[row["level"]]})
-        for row in db.execute(accessible_workspaces(user_id, q, workspace_ids)).mappings()
+        for row in db.execute(accessible_workspaces(user_id, q, workspace_ids, state=state)).mappings()
     ]
 
 
 @router.get("")
-def list_workspaces(request: Request, source: Source, q: Annotated[str, Query(max_length=NAME_LIMIT)] = "") -> WorkspaceList:
+def list_workspaces(request: Request, source: Source, q: Annotated[str, Query(max_length=NAME_LIMIT)] = "",
+                    state: StateFilter = "active") -> WorkspaceList:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request)
         return WorkspaceList(
             can_create=has_permission(db, actor.user.id, WORKSPACE_CREATE),
-            items=workspace_summaries(db, actor.user.id, q.strip()),
+            items=workspace_summaries(db, actor.user.id, q.strip(), state=state),
         )
 
 
@@ -159,9 +191,9 @@ def own_event(db: Session, actor: SignedIn, operation_id: UUID) -> SecurityEvent
 
 def visible_event(db: Session, actor: SignedIn, event: SecurityEvent) -> bool:
     role = effective_role(db, actor.user.id, event.subject_id)
-    return role is not None and bool(db.scalar(select(NetworkWorkspace.active).where(
-        NetworkWorkspace.id == event.subject_id,
-    )))
+    if event.kind == LIFECYCLE_AUDIT_KIND:
+        return role == WorkspaceRole.OWNER
+    return role is not None
 
 
 @router.get("/operations/{operation_id}")
@@ -169,7 +201,7 @@ def workspace_outcome(request: Request, source: Source, operation_id: UUID) -> O
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request)
         event = own_event(db, actor, operation_id)
-        if event is None or event.kind != AUDIT_KIND or not visible_event(db, actor, event):
+        if event is None or event.kind not in (AUDIT_KIND, LIFECYCLE_AUDIT_KIND) or not visible_event(db, actor, event):
             return Outcome(status="unknown")
         return Outcome.model_validate(event.workspace_change["outcome"])
 
@@ -198,27 +230,37 @@ def workspace_facts(workspace: NetworkWorkspace) -> dict:
     }
 
 
+def lifecycle_facts(workspace: NetworkWorkspace) -> dict:
+    return {"active": workspace.active, "lifecycle_revision": str(workspace.lifecycle_revision)}
+
+
 @router.post("")
 def change_workspace(request: Request, source: Source, change: Change) -> Outcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
-        # Creation and managed access loss take the same exclusive lock. Edits hold its
-        # shared side and lock the target row before comparing the metadata revision.
+        # Creation and managed access loss take the same exclusive lock. Metadata
+        # and lifecycle hold its shared side and lock the target row before comparing revisions.
         actor = context_actor(db, request, lock_access=isinstance(change, CreateWorkspace))
         workspace = None
+        kind = AUDIT_KIND
+        facts = workspace_facts
         if isinstance(change, EditWorkspace):
-            workspace, _ = get_workspace(db, actor, change.workspace_id, edit_metadata=True)
+            workspace, _ = get_workspace(db, actor, change.workspace_id, write="metadata")
+        elif isinstance(change, ChangeLifecycle):
+            workspace, _ = get_workspace(db, actor, change.workspace_id, write="lifecycle")
+            kind = LIFECYCLE_AUDIT_KIND
+            facts = lifecycle_facts
         elif not has_permission(db, actor.user.id, WORKSPACE_CREATE):
             raise Denied("workspace_create_denied", 403, actor)
         intent = change.model_dump(mode="json", exclude={"operation_id"})
         event = own_event(db, actor, change.operation_id)
         if event is not None:
-            if event.kind != AUDIT_KIND or not visible_event(db, actor, event):
+            if event.kind not in (AUDIT_KIND, LIFECYCLE_AUDIT_KIND) or not visible_event(db, actor, event):
                 return Outcome(status="unknown")
             if event.workspace_change["intent"] != intent:
                 return Outcome(status="intent_conflict")
             return Outcome.model_validate(event.workspace_change["outcome"])
 
-        before = None
+        before = facts(workspace) if workspace is not None else None
         created = {}
         if workspace is None:
             group_id = db.scalars(select(AppGroup.id).where(AppGroup.member_id == actor.user.id)).one()
@@ -232,8 +274,15 @@ def change_workspace(request: Request, source: Source, change: Change) -> Outcom
             db.add(WorkspaceRoleAssignment(workspace_id=workspace.id, group_id=group_id, role=WorkspaceRole.OWNER))
             created = {"system_map_id": str(system_map_id), "owner_group_id": str(group_id)}
             outcome = Outcome(status="applied", workspace_id=workspace.id, action="create")
+        elif isinstance(change, ChangeLifecycle):
+            active = change.action == "restore"
+            if workspace.lifecycle_revision != change.expected_lifecycle_revision or workspace.active == active:
+                outcome = Outcome(status="revision_conflict", workspace_id=workspace.id, action=change.action)
+            else:
+                workspace.active = active
+                workspace.lifecycle_revision = uuid4()
+                outcome = Outcome(status="applied", workspace_id=workspace.id, action=change.action)
         else:
-            before = workspace_facts(workspace)
             if workspace.metadata_revision != change.expected_revision:
                 outcome = Outcome(status="revision_conflict", workspace_id=workspace.id, action="edit")
             else:
@@ -243,10 +292,10 @@ def change_workspace(request: Request, source: Source, change: Change) -> Outcom
                 outcome = Outcome(status="applied", workspace_id=workspace.id, action="edit")
 
         db.add(SecurityEvent(
-            at=now(), kind=AUDIT_KIND, actor_id=actor.user.id, subject_id=workspace.id,
+            at=now(), kind=kind, actor_id=actor.user.id, subject_id=workspace.id,
             workspace_operation_id=change.operation_id,
             workspace_change={
-                "scope": "workspace", "intent": intent, "before": before, "after": workspace_facts(workspace),
+                "scope": "workspace", "intent": intent, "before": before, "after": facts(workspace),
                 "outcome": outcome.model_dump(mode="json"), **created,
             },
         ))

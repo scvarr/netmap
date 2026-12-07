@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 function resetInitialAdministrator() {
   const project = process.env.NETMAP_TEST_PROJECT;
   const envFile = process.env.NETMAP_TEST_ENV_FILE;
-  if (!project || !/^netmap-r01-0[456]-browser$/.test(project) || !envFile) {
+  if (!project || !/^netmap-r01-0[4567]-browser$/.test(project) || !envFile) {
     throw new Error('Supply an isolated administration browser project.');
   }
   const compose = (...args: string[]) => execFileSync(
@@ -16,6 +16,148 @@ function resetInitialAdministrator() {
   const id = compose('prepare-reset');
   expect(compose('reset-admin-password', id)).toBe('applied');
 }
+
+test('Workspace lifecycle preserves drafts, open tabs and access across sessions', async ({
+  page, browser, baseURL,
+}, info) => {
+  test.setTimeout(60_000);
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 1000 });
+  await signInAsAdministrator(page);
+  await page.locator('[id="setting-ui.theme"]').selectOption('light');
+  const suffix = randomUUID().slice(0, 8);
+  const name = 'Lifecycle ' + suffix;
+  const login = 'lifecycle-' + suffix;
+  const initial = 'isolated-initial-' + randomUUID();
+  const api = '/api/auth/workspaces';
+  const identity = await (await page.request.get('/api/auth/protected')).json();
+  const headers = { origin: baseURL!, 'X-NetMap-CSRF': '1', 'X-NetMap-Settings-Context': identity.settings_context };
+  async function post(url: string, data: object) {
+    const response = await page.request.post(url, {
+      headers, data: { ...data, operation_id: randomUUID(), confirmed: true },
+    });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  }
+  const admin = '/api/auth/administration';
+  const user = await post(admin, { action: 'create_user', login, initial_password: initial });
+  expect(await post(admin, { action: 'set_app_access', group_id: user.group_id, granted: true }))
+    .toMatchObject({ status: 'applied' });
+  const { workspace_id: workspace } = await post(api, { action: 'create', metadata: { name } });
+  expect(await post(api + '/' + workspace + '/access', {
+    group_id: user.group_id, expected_revision: null, role: 'editor',
+  })).toEqual({ status: 'applied' });
+  const map = '/workspaces/' + workspace + '/map';
+  const context = await browser.newContext({ baseURL, viewport: page.viewportSize() });
+  const member = await context.newPage();
+
+  try {
+    await member.goto('/start');
+    await signIn(member, login, initial);
+    await replacePassword(member, initial, 'isolated-password-' + randomUUID());
+    await member.getByRole('button', { name: 'Настройки', exact: true }).click();
+    await member.locator('[id="setting-ui.theme"]').selectOption('dark');
+    await expect(member.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await member.locator('[id="setting-ui.locale"]').selectOption('en');
+    await expect(member.getByRole('button', { name: 'Networks', exact: true })).toBeVisible();
+    await member.goto(map);
+    await expect(member.locator('.workspace-role')).toHaveText('Role · Editor');
+
+    await page.goto(map);
+    await page.getByRole('button', { name: 'Свойства сети', exact: true }).click();
+    const properties = page.getByRole('tabpanel', { name: 'Свойства сети' });
+    const draft = properties.getByLabel('Описание (необязательно)');
+    await draft.fill('Допустимый черновик');
+    const archive = properties.getByRole('button', { name: 'Архивировать', exact: true });
+    await archive.focus();
+    page.once('dialog', async (dialog) => {
+      expect(dialog.message()).toContain('Инженерная запись будет запрещена');
+      await dialog.dismiss();
+    });
+    await archive.press('Enter');
+    await expect(archive).toBeFocused();
+    await expect(draft).toHaveValue('Допустимый черновик');
+
+    let writes = 0;
+    await page.route('**' + api, async (route) => {
+      writes++;
+      expect((await route.fetch()).ok()).toBe(true);
+      await route.abort();
+    });
+    const mapRead = '**' + api + '/' + workspace + '/system-map';
+    await page.route(mapRead, (route) => route.fulfill({ status: 503, json: { code: 'unavailable' } }));
+    const receipt = page.waitForResponse((response) =>
+      response.url().includes(api + '/operations/') && response.ok());
+    page.once('dialog', (dialog) => dialog.accept());
+    await archive.press('Enter');
+    expect(await (await receipt).json()).toMatchObject({ status: 'applied', action: 'archive' });
+    await expect(page.getByText('Изменение сети применено. Не удалось обновить данные.')).toBeVisible();
+    await page.unroute(mapRead);
+    await page.getByRole('button', { name: 'Повторить чтение' }).click();
+    await expect(page.locator('.workspace-role')).toHaveText('Роль · Владелец · Архивная');
+    await page.unroute('**' + api);
+    expect(writes).toBe(1);
+    await expect(draft).toHaveValue('Допустимый черновик');
+    await expect(page.getByRole('tab', { name: 'Общая карта' })).toBeVisible();
+    await expect(properties.getByRole('button', { name: 'Разархивировать' })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('archived-properties-ru-light.png') });
+
+    await member.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(member.locator('.workspace-role')).toHaveText('Role · Editor · Archived');
+    await expect(member.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(member).toHaveURL(map);
+    await member.getByRole('button', { name: 'Network properties', exact: true }).click();
+    const memberProperties = member.getByRole('tabpanel', { name: 'Network properties' });
+    await expect(memberProperties.getByText('Status · Archived')).toBeVisible();
+    await expect(memberProperties.getByRole('button', { name: 'Unarchive' })).toHaveCount(0);
+    await member.screenshot({ path: info.outputPath('archived-properties-en-dark.png') });
+
+    await page.getByRole('button', { name: 'Сети', exact: true }).click();
+    const search = page.getByRole('searchbox', { name: 'Поиск сети по названию' });
+    const filter = page.getByRole('combobox', { name: 'Состояние' });
+    const row = page.locator(`tr[data-workspace-id="${workspace}"]`);
+    await search.fill(name);
+    await expect(filter).toHaveValue('active');
+    await expect(row).toHaveCount(0);
+    await filter.selectOption('archived');
+    await expect(row.getByRole('cell', { name: 'Архивная' })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('archived-directory.png') });
+    await row.getByRole('button', { name: 'Изменить свойства' }).click();
+    const editor = page.getByRole('dialog');
+    const description = editor.getByLabel('Описание (необязательно)');
+    await description.fill('Черновик в списке');
+    const effective = '**' + api + '/effective?*';
+    await page.route(effective, (route) => route.fulfill({ status: 503, json: { code: 'unavailable' } }));
+    for (const action of ['restore', 'archive']) {
+      const current = await (await page.request.get(api + '/' + workspace, { headers })).json();
+      expect(await post(api, { action, workspace_id: workspace, expected_lifecycle_revision: current.lifecycle_revision }))
+        .toMatchObject({ status: 'applied' });
+    }
+    page.once('dialog', (dialog) => dialog.accept());
+    await editor.getByRole('button', { name: 'Разархивировать' }).click();
+    await expect(editor.getByText('Состояние сети уже изменилось.', { exact: false })).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Разархивировать' })).toBeEnabled();
+    await expect(description).toHaveValue('Черновик в списке');
+    await page.unroute(effective);
+    page.once('dialog', (dialog) => dialog.accept());
+    await editor.getByRole('button', { name: 'Разархивировать' }).click();
+    await expect(editor.getByRole('button', { name: 'Архивировать' })).toBeEnabled();
+    await expect(description).toHaveValue('Черновик в списке');
+    page.once('dialog', (dialog) => dialog.accept());
+    await description.press('Escape');
+    await expect(search).toBeFocused();
+    await expect(row).toHaveCount(0);
+    await filter.selectOption('all');
+    await expect(row.getByRole('cell', { name: 'Активная' })).toBeVisible();
+    await row.getByRole('button', { name: 'Открыть' }).click();
+    await expect(page.locator('.workspace-role')).toHaveText('Роль · Владелец');
+    await expect(draft).toHaveValue('Допустимый черновик');
+    await member.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(member.locator('.workspace-role')).toHaveText('Role · Editor');
+    await expect(member).toHaveURL('/workspaces/' + workspace + '/properties');
+  } finally {
+    await context.close();
+  }
+});
 
 test('Workspace access follows effective roles across independent browser sessions', async ({
   page, browser, baseURL,
@@ -496,8 +638,11 @@ test('Workspace access follows effective roles across independent browser sessio
     const cookie = (await anotherContext.cookies()).find(({ name }) => name === 'netmap_dev_session')!;
     const digest = createHash('sha256').update(cookie.value).digest('hex');
     const project = process.env.NETMAP_TEST_PROJECT;
-    if (project !== 'netmap-r01-06-browser') throw new Error('Supply the isolated R01-06 browser project.');
-    execFileSync('docker', ['exec', project + '-db-1', 'psql', '-U', 'netmap', '-d', 'netmap_r0106', '-c',
+    if (project !== 'netmap-r01-06-browser' && project !== 'netmap-r01-07-browser') {
+      throw new Error('Supply an isolated Workspace browser project.');
+    }
+    const database = project === 'netmap-r01-07-browser' ? 'netmap_r0107' : 'netmap_r0106';
+    execFileSync('docker', ['exec', project + '-db-1', 'psql', '-U', 'netmap', '-d', database, '-c',
       "UPDATE local_sessions SET last_seen_at = now() - interval '61 minute' WHERE token_hash = decode('" + digest + "','hex')"]);
     await another.clock.fastForward(15_001);
     await expect(another).toHaveURL(/\/login$/);
@@ -1009,7 +1154,7 @@ test('network search retains the table and applies only the latest response', as
 
   await search.fill('Нет такой сети ' + suffix);
   await expect(table.getByText('Нет доступных сетей по этому запросу.')).toBeVisible();
-  await expect(table.getByRole('columnheader')).toHaveCount(3);
+  await expect(table.getByRole('columnheader')).toHaveCount(4);
   expect(await column.boundingBox()).toEqual(initialHeader);
   await search.clear();
   await expect(table.getByRole('button', { name: first, exact: true })).toBeVisible();

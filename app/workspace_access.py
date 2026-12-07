@@ -61,7 +61,7 @@ def leaves_workspace_unmanaged(db: Session, workspace_ids: list[UUID]) -> bool:
     return bool(db.scalar(text("""
         SELECT EXISTS (
             SELECT FROM unnest(CAST(:workspaces AS uuid[])) AS affected(id)
-            JOIN network_workspaces w ON w.id = affected.id AND w.active
+            JOIN network_workspaces w ON w.id = affected.id
             WHERE NOT EXISTS (
                   SELECT FROM workspace_role_assignments owner
                   JOIN app_groups owner_group ON owner_group.id = owner.group_id
@@ -107,7 +107,7 @@ def unauthorized_grant(db: Session, actor_id: UUID, grants) -> bool:
     missing_delegation = (
         select(grants.c.workspace_id)
         .join(NetworkWorkspace, NetworkWorkspace.id == grants.c.workspace_id)
-        .where(NetworkWorkspace.active, ~actor_owns)
+        .where(~actor_owns)
     )
     return bool(db.scalar(select(missing_delegation.exists())))
 
