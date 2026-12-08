@@ -110,7 +110,9 @@ class LoginThrottle(Base):
 class SecurityEvent(Base):
     __tablename__ = "security_audit"
     __table_args__ = (Index("ux_security_audit_workspace_intent", "actor_id", "workspace_operation_id", unique=True,
-                            postgresql_where=text("workspace_operation_id IS NOT NULL")),)
+                            postgresql_where=text("workspace_operation_id IS NOT NULL")),
+                      Index("ux_security_audit_library_intent", "actor_id", "library_operation_id", unique=True,
+                            postgresql_where=text("library_operation_id IS NOT NULL")))
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -123,6 +125,8 @@ class SecurityEvent(Base):
     administration_change: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     workspace_operation_id: Mapped[UUID | None]
     workspace_change: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    library_operation_id: Mapped[UUID | None]
+    library_change: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class AdminPasswordReset(Base):

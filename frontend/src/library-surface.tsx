@@ -1,0 +1,476 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { WorkspaceDialog } from './workspace-surfaces';
+import { SearchCombobox } from './search-combobox';
+import { workspaceMessages } from './workspace-i18n';
+import { libraryMessages } from './library-i18n';
+import {
+  LibraryError, libraryIntentKey, libraryRequest, libraryRoute, librarySessionDenied,
+  type Action, type Change, type Group, type LibraryRole, type Outcome, type Page, type PortInput, type PortType,
+} from './library-api';
+import { readTrackedIntent, removeTrackedIntent, storeTrackedIntent } from './operation-receipt';
+import type { Locale } from './i18n';
+
+type Editor =
+  | { kind: 'port'; row?: PortType; values: Omit<PortInput, 'members'>; members: string; current?: PortType }
+  | { kind: 'group'; group?: Group; selection: LibraryRole | null; create?: boolean }
+  | { kind: 'lifecycle'; row: PortType; action: Action };
+type Notice = keyof (typeof libraryMessages)['en'];
+
+const selectedFromUrl = () => {
+  const id = new URLSearchParams(location.search).get('id');
+  return id && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : null;
+};
+function readTableContext(login: string): { q: string; state: string; sort: string; cursors: string[] } {
+  const saved = history.state?.portTypes;
+  if (location.pathname === libraryRoute && saved?.login === login && typeof saved.q === 'string' &&
+      ['active', 'archived', 'all'].includes(saved.state) && ['asc', 'desc'].includes(saved.sort) &&
+      Array.isArray(saved.cursors) && saved.cursors.every((cursor: unknown) => typeof cursor === 'string')) return saved;
+  return { q: '', state: 'active', sort: 'asc', cursors: [] };
+}
+
+export function LibrarySurface({ context, login, role, locale, visible, onSessionChanged, onDenied }: {
+  context: string; login: string; role: LibraryRole; locale: Locale; visible: boolean;
+  onSessionChanged: () => void; onDenied: (readDenied?: boolean) => void;
+}) {
+  const copy = libraryMessages[locale];
+  const workspaceCopy = workspaceMessages[locale];
+  const canWrite = role !== 'auditor';
+  const canAdminister = role === 'administrator';
+  const key = libraryIntentKey(login);
+  const [selected, setSelected] = useState(selectedFromUrl);
+  const [initialTable] = useState(() => readTableContext(login));
+  const [detail, setDetail] = useState<PortType | null>(null);
+  const [q, setQ] = useState(initialTable.q);
+  const [groupQ, setGroupQ] = useState('');
+  const [state, setState] = useState(initialTable.state);
+  const [sort, setSort] = useState(initialTable.sort);
+  const [access, setAccess] = useState(false);
+  const groups = access && canAdminister;
+  const [cursors, setCursors] = useState(initialTable.cursors);
+  const [groupCursors, setGroupCursors] = useState<string[]>([]);
+  const [page, setPage] = useState<Page<PortType>>();
+  const [groupPage, setGroupPage] = useState<Page<Group>>();
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState(false);
+  const [version, setVersion] = useState(0);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [confirmation, setConfirmation] = useState<Change | null>(null);
+  const [operation, setOperation] = useState(() => readTrackedIntent(key));
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [conflicted, setConflicted] = useState(false);
+  const [running, setRunning] = useState(false);
+  const live = useRef(false);
+  const busy = useRef(false);
+  const focus = useRef<HTMLElement | null>(null);
+  const firstAction = useRef<HTMLButtonElement>(null);
+  const firstGroupField = useRef<HTMLSelectElement>(null);
+  const firstPortField = useRef<HTMLInputElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  const invalidUuid = useRef<string | null>(null);
+  const wasConfirming = useRef(false);
+
+  function handleError(error: unknown, readDenied = false) {
+    if (!live.current) return;
+    if (librarySessionDenied(error)) { onSessionChanged(); return; }
+    if (error instanceof LibraryError && error.code === 'library_access_denied') {
+      onDenied(readDenied);
+      setConfirmation(null);
+      if (readDenied) {
+        setPage(undefined);
+        setDetail(null);
+        setEditor(null);
+      }
+    }
+    const code = error instanceof LibraryError ? error.code : 'unavailable';
+    setNotice(Object.prototype.hasOwnProperty.call(copy, code) ? code as Notice : 'unavailable');
+  }
+
+  function choose(id: string | null, replace = false) {
+    setSelected(id);
+    if (location.pathname !== libraryRoute) return;
+    const url = id ? libraryRoute + '?id=' + id : libraryRoute;
+    if (replace) history.replaceState(history.state, '', url);
+    else if (location.pathname + location.search !== url) history.pushState(history.state, '', url);
+  }
+
+  useEffect(() => {
+    if (visible && location.pathname === libraryRoute) {
+      history.replaceState({ ...history.state, portTypes: { login, q, state, sort, cursors } }, '');
+    }
+  }, [visible, login, q, state, sort, cursors]);
+
+  useEffect(() => {
+    live.current = true;
+    const pop = () => {
+      if (location.pathname !== libraryRoute) return;
+      const saved = readTableContext(login);
+      setSelected(selectedFromUrl()); setQ(saved.q); setState(saved.state); setSort(saved.sort); setCursors(saved.cursors);
+    };
+    window.addEventListener('popstate', pop);
+    if (operation && canWrite) void checkOutcome(operation);
+    return () => { live.current = false; window.removeEventListener('popstate', pop); };
+  }, [context]);
+
+  useEffect(() => {
+    if (!visible) { setConfirmation(null); setEditor(null); }
+    else if (selected && !location.search && selected !== invalidUuid.current) choose(selected, true);
+  }, [visible]);
+
+  useEffect(() => {
+    if (!canAdminister) { setAccess(false); setGroupPage(undefined); setGroupQ(''); setGroupCursors([]); }
+    if (!canWrite || (!canAdminister && (editor?.kind === 'group' ||
+        (editor?.kind === 'lifecycle' && editor.action === 'delete')))) {
+      setEditor(null);
+      setConfirmation(null);
+    }
+  }, [role]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams(groups ? { q: groupQ, state: 'assigned' } : { q, state, sort });
+    const cursor = (groups ? groupCursors : cursors).at(-1);
+    if (cursor) params.set('cursor', cursor);
+    setLoading(true);
+    setListError(false);
+    const timer = window.setTimeout(async () => {
+      try {
+        if (groups) {
+          const value = await libraryRequest<Page<Group>>(context, '/groups?' + params, controller.signal);
+          if (!controller.signal.aborted) {
+            if (cursor && !value.items.length) setGroupCursors((previous) => previous.slice(0, -1));
+            else setGroupPage(value);
+          }
+        } else {
+          const value = await libraryRequest<Page<PortType>>(context, '/port-types?' + params, controller.signal);
+          if (!controller.signal.aborted) {
+            if (cursor && !value.items.length) setCursors((previous) => previous.slice(0, -1));
+            else setPage(value);
+          }
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) { setListError(true); handleError(error, !groups); }
+      } finally { if (!controller.signal.aborted) setLoading(false); }
+    }, 140);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [context, visible, groups, q, groupQ, state, sort, cursors, groupCursors, version]);
+
+  useEffect(() => {
+    if (!visible || !selected || groups) { setDetail(null); return; }
+    const controller = new AbortController();
+    void libraryRequest<PortType>(context, '/port-types/' + selected, controller.signal).then((value) => {
+      if (!controller.signal.aborted) setDetail(value);
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (error instanceof LibraryError && error.code === 'port_type_missing') {
+        invalidUuid.current = selected;
+        choose(null, true);
+      }
+      handleError(error, true);
+    });
+    return () => controller.abort();
+  }, [context, selected, groups, visible, version]);
+
+  function finish(id: string, value: Outcome) {
+    if (!live.current) return;
+    setNotice(value.status);
+    if (value.status === 'unknown') {
+      setConfirmation(null);
+      if (editor?.kind === 'lifecycle') setEditor(null);
+      onDenied();
+      return;
+    }
+    removeTrackedIntent(key, id);
+    setOperation(null);
+    setConfirmation(null);
+    setVersion((previous) => previous + 1);
+    if (value.status === 'applied') {
+      setEditor(null);
+      if (value.action === 'create' || value.action === 'edit') choose(value.id);
+      if (value.action === 'delete' && value.id === selected) choose(null, true);
+      if (value.action === 'assign') onDenied();
+    }
+    if (value.status === 'revision_conflict') {
+      setConflicted(true);
+      if (editor?.kind !== 'port') setEditor(null);
+    }
+  }
+
+  async function checkOutcome(id: string) {
+    if (busy.current) return;
+    busy.current = true;
+    setRunning(true);
+    try {
+      finish(id, await libraryRequest<Outcome>(context, '/operations/' + id));
+    } catch (error) {
+      handleError(error);
+    } finally {
+      busy.current = false;
+      if (live.current) setRunning(false);
+    }
+  }
+
+  async function apply() {
+    if (busy.current || operation || !confirmation) return;
+    busy.current = true;
+    setRunning(true);
+    setNotice(null);
+    const id = crypto.randomUUID();
+    storeTrackedIntent(key, id);
+    setOperation(id);
+    try {
+      finish(id, await libraryRequest<Outcome>(context, '/operations', undefined,
+        { ...confirmation, operation_id: id, confirmed: true }));
+    } catch (error) {
+      if (!live.current) return;
+      const definitive = error instanceof LibraryError &&
+        ['invalid_request', 'intent_conflict', 'library_access_denied'].includes(error.code);
+      if (definitive) {
+        removeTrackedIntent(key, id);
+        setOperation(null);
+      }
+      setConfirmation(null);
+      if (editor?.kind === 'lifecycle') setEditor(null);
+      handleError(error);
+      if (!definitive && !librarySessionDenied(error)) setNotice('unknown');
+    } finally {
+      busy.current = false;
+      if (live.current) setRunning(false);
+    }
+  }
+
+  function open(event: MouseEvent<HTMLElement>, value: Editor) {
+    focus.current = event.currentTarget;
+    setNotice(null);
+    setConflicted(false);
+    setEditor(value);
+    if (value.kind === 'lifecycle') {
+      setConfirmation({ action: value.action, id: value.row.id, expected_revision: value.row.revision });
+    }
+  }
+
+  function openPort(event: MouseEvent<HTMLElement>, row?: PortType) {
+    const values: Omit<PortInput, 'members'> = row
+      ? { name: row.name, description: row.description, color: row.color, medium: row.medium }
+      : { name: '', description: null, color: '#426E99', medium: 'COPPER' };
+    open(event, { kind: 'port', row, values, members: row?.members.join('\n') ?? '1' });
+  }
+
+  function closeEditor() {
+    if (busy.current) return;
+    setEditor(null);
+    setConfirmation(null);
+  }
+
+  function review(event: FormEvent) {
+    event.preventDefault();
+    if (editor?.kind === 'group' && editor.group) {
+      setConfirmation({ action: 'assign', group_id: editor.group.group_id,
+        expected_revision: editor.group.revision, role: editor.selection });
+    } else if (editor?.kind === 'port') {
+      const data = { ...editor.values, members: editor.members.split('\n') };
+      setConfirmation(editor.row
+        ? { action: 'edit', id: editor.row.id, expected_revision: editor.row.revision, data }
+        : { action: 'create', data });
+    }
+  }
+
+  const loadGroups = useCallback(async (query: string, cursor: string | null, signal: AbortSignal) => {
+    const params = new URLSearchParams({ q: query, state: 'unassigned' });
+    if (cursor) params.set('cursor', cursor);
+    const result = await libraryRequest<Page<Group>>(context, '/groups?' + params, signal);
+    return {
+      items: result.items.map((row) => ({ id: row.group_id, label: row.name + ' · ' + row.group_id })),
+      nextCursor: result.next_cursor,
+    };
+  }, [context]);
+
+  async function inspectPort(row: PortType) {
+    try {
+      const current = await libraryRequest<PortType>(context, '/port-types/' + row.id);
+      if (live.current) setEditor((draft) => draft?.kind === 'port' && draft.row?.id === row.id
+        ? { ...draft, current } : draft);
+    } catch (error) { handleError(error, true); }
+  }
+
+  useEffect(() => {
+    if (confirmation) confirmButton.current?.focus();
+    else if (wasConfirming.current) (firstPortField.current ?? firstGroupField.current)?.focus();
+    wasConfirming.current = !!confirmation;
+  }, [confirmation]);
+
+  const editBlocked = !!operation || running || loading || listError;
+  const currentPort = detail?.id === selected ? detail : null;
+  const currentPage = groups ? groupPage : page;
+  const historyCursors = groups ? groupCursors : cursors;
+  const setHistoryCursors = groups ? setGroupCursors : setCursors;
+  const title = editor?.kind === 'port' ? copy[editor.row ? 'edit' : 'create']
+    : editor?.kind === 'group' ? copy[editor.create ? 'grant' : 'assign'] : editor ? copy[editor.action] : '';
+  const target = editor?.kind === 'port' ? editor.values.name : editor?.kind === 'group' ? editor.group?.name : editor?.row.name;
+
+  return <div className="administration library-catalog">
+    <div className="administration-toolbar library-toolbar">
+      {groups ? <button type="button" onClick={() => setAccess(false)}>{copy.back}</button> :
+        canWrite && <button className="primary" type="button" disabled={editBlocked}
+          onClick={(event) => openPort(event)}>{copy.create}</button>}
+      {groups && <button className="primary" type="button" disabled={editBlocked}
+        onClick={(event) => open(event, { kind: 'group', create: true, selection: 'auditor' })}>{copy.grant}</button>}
+      {!groups && canAdminister && <button type="button" onClick={() => setAccess(true)}>{copy.access}</button>}
+      <div className="library-filters">
+        {!groups && <>
+          <select aria-label={copy.state} value={state} onChange={(event) => { setCursors([]); setState(event.target.value); }}>
+            <option value="active">{copy.active}</option><option value="archived">{copy.archived}</option>
+            <option value="all">{copy.all}</option>
+          </select>
+          <select aria-label={copy.sort} value={sort} onChange={(event) => { setCursors([]); setSort(event.target.value); }}>
+            <option value="asc">{copy.ascending}</option><option value="desc">{copy.descending}</option>
+          </select>
+        </>}
+        <input ref={search} type="search" aria-label={groups ? copy.groupSearch : copy.search}
+          placeholder={groups ? copy.groupSearch : copy.search} maxLength={groups ? 64 : 255} value={groups ? groupQ : q}
+          onChange={(event) => {
+            setHistoryCursors([]);
+            (groups ? setGroupQ : setQ)(event.target.value);
+          }} />
+      </div>
+    </div>
+    <div className="workspace-actions library-feedback" role="status">
+      {notice && copy[notice]} {loading && copy.loading} {running && copy.working}
+      {listError && <button type="button" onClick={() => setVersion(version + 1)}>{copy.retry}</button>}
+      {operation && <>
+        <button type="button" disabled={running || !canWrite} onClick={() => void checkOutcome(operation)}>{copy.check}</button>
+        <button type="button" disabled={running} onClick={() => {
+          removeTrackedIntent(key, operation); setOperation(null);
+        }}>{copy.forget}</button>
+      </>}
+    </div>
+    <div className="administration-table" aria-busy={loading}>
+      {groups ? <table>
+        <thead><tr><th scope="col">{copy.group}</th><th scope="col">{copy.role}</th><th scope="col"><span className="sr-only">{copy.assign}</span></th></tr></thead>
+        <tbody>{groupPage?.items.map((group) => <tr key={group.group_id}>
+          <th scope="row">{group.name}<small>{group.group_id}</small></th><td>{copy[group.role ?? 'none']}</td>
+          <td><button type="button" disabled={editBlocked || group.protected} onClick={(event) =>
+            open(event, { kind: 'group', group, selection: group.role })}>{copy.assign}</button></td>
+        </tr>)}</tbody>
+      </table> : <table>
+        <thead><tr>{(['name', 'medium', 'members', 'cardinality', 'state'] as const).map((field) =>
+          <th key={field} scope="col">{copy[field]}</th>)}</tr></thead>
+        <tbody>{page?.items.map((row) => <tr key={row.id} data-selected={selected === row.id}>
+          <th scope="row"><button type="button" aria-pressed={selected === row.id}
+            aria-disabled={loading || undefined} onClick={() => { if (!loading) choose(row.id); }}>
+            {row.name}</button><small>{row.id}</small></th>
+          <td>{copy[row.medium === 'COPPER' ? 'copper' : 'fiber']}</td>
+          <td className="port-members">{row.members.join(', ')}</td><td>{row.cardinality}</td>
+          <td>{copy[row.active ? 'activeStatus' : 'archivedStatus']}</td>
+        </tr>)}</tbody>
+      </table>}
+      {!loading && !listError && currentPage?.items.length === 0 && <p>{copy.empty}</p>}
+    </div>
+    <div className="workspace-actions">
+      <button type="button" disabled={loading || !historyCursors.length} onClick={() =>
+        setHistoryCursors(historyCursors.slice(0, -1))}>{copy.previous}</button>
+      <button type="button" disabled={loading || listError || !currentPage?.next_cursor} onClick={() => {
+        if (currentPage?.next_cursor) setHistoryCursors([...historyCursors, currentPage.next_cursor]);
+      }}>{copy.next}</button>
+    </div>
+    {!groups && currentPort && <div className="workspace-current-metadata">
+      <strong>{currentPort.name}</strong><small>{currentPort.id}</small>
+      <dl>
+        <dt>{copy.description}</dt><dd>{currentPort.description || '—'}</dd>
+        <dt>{copy.medium}</dt><dd>{copy[currentPort.medium === 'COPPER' ? 'copper' : 'fiber']}</dd>
+        <dt>{copy.members}</dt><dd>{currentPort.members.join(', ')}</dd>
+        <dt>{copy.color}</dt><dd>{currentPort.color}</dd>
+        <dt>{copy.state}</dt><dd>{copy[currentPort.active ? 'activeStatus' : 'archivedStatus']}</dd>
+      </dl>
+      <p>{copy.noUsage}</p>
+      {canWrite && <div className="workspace-actions">
+        <button type="button" disabled={editBlocked} onClick={(event) => openPort(event, currentPort)}>{copy.edit}</button>
+        {([currentPort.active ? 'archive' : 'restore', ...(canAdminister ? ['delete'] : [])] as Action[]).map((action) =>
+          <button key={action} type="button" disabled={editBlocked} onClick={(event) =>
+            open(event, { kind: 'lifecycle', row: currentPort, action })}>{copy[action]}</button>)}
+      </div>}
+    </div>}
+    {editor && visible && <WorkspaceDialog title={title} descriptionId={confirmation ? 'library-confirm-target' : undefined}
+      initialFocus={editor.kind === 'group' && !editor.create ? firstGroupField
+        : editor.kind === 'lifecycle' ? firstAction : undefined}
+      close={closeEditor} restoreFocus={() => {
+        if (focus.current?.isConnected && !focus.current.closest('[hidden]')) focus.current.focus();
+        else search.current?.focus();
+      }}>
+      {confirmation ? <div className="workspace-lifecycle-confirmation">
+        <h2>{title}</h2><p id="library-confirm-target">{target}
+          {editor.kind === 'port' && editor.row && <small>{editor.row.id}</small>}
+          {editor.kind === 'lifecycle' && <small>{editor.row.id}</small>}
+          {editor.kind === 'group' && <small>{editor.group?.group_id}</small>}
+        </p>
+        {editor.kind === 'group' && <p>{copy[editor.group?.role ?? 'none']} → {copy[editor.selection ?? 'none']}</p>}
+        <div className="workspace-actions">
+          <button ref={firstAction} type="button" disabled={running} onClick={() => {
+            if (editor.kind === 'lifecycle') closeEditor();
+            else {
+              if (editor.kind === 'group' && editor.create) setEditor({ ...editor, group: undefined });
+              setConfirmation(null);
+            }
+          }}>{copy.cancel}</button>
+          <button ref={editor.kind === 'lifecycle' ? undefined : confirmButton} className="primary" type="button"
+            disabled={running || !!operation} onClick={() => void apply()}>{running ? copy.saving : copy.confirm}</button>
+        </div>
+      </div> : <form onSubmit={review}>
+        <h2>{title}</h2>
+        {editor.kind === 'port' && <>
+          <label>{copy.name}<input ref={firstPortField} name="name" required maxLength={255} value={editor.values.name}
+            onChange={(event) => setEditor({ ...editor, values: { ...editor.values, name: event.target.value } })} /></label>
+          <label>{copy.description}<textarea value={editor.values.description ?? ''} rows={2}
+            onChange={(event) => setEditor({ ...editor, values: { ...editor.values, description: event.target.value || null } })} /></label>
+          <label>{copy.medium}<select value={editor.values.medium} onChange={(event) =>
+            setEditor({ ...editor, values: { ...editor.values, medium: event.target.value as PortInput['medium'] } })}>
+            <option value="COPPER">{copy.copper}</option><option value="FIBER">{copy.fiber}</option>
+          </select></label>
+          <label>{copy.color}<input required pattern="#[0-9a-fA-F]{6}" value={editor.values.color}
+            onChange={(event) => setEditor({ ...editor, values: { ...editor.values, color: event.target.value } })} /></label>
+          <label>{copy.members}<textarea required rows={4} value={editor.members} aria-describedby="port-members-hint"
+            onChange={(event) => setEditor({ ...editor, members: event.target.value })} /></label>
+          <small id="port-members-hint">{copy.memberHint}</small>
+          {conflicted && editor.row && <div className="workspace-conflict">
+            <button type="button" onClick={() => void inspectPort(editor.row!)}>{copy.inspect}</button>
+            {editor.current && <>
+              <div className="workspace-current-metadata">
+                <strong>{editor.current.name}</strong><p>{editor.current.description}</p>
+                <p>{editor.current.members.join(', ')} · {copy[editor.current.medium === 'COPPER' ? 'copper' : 'fiber']} · {editor.current.color}</p>
+              </div>
+              <button type="button" onClick={() => {
+                setEditor({ ...editor, row: editor.current, current: undefined });
+                setConflicted(false); setNotice(null);
+              }}>{copy.keepDraft}</button>
+            </>}
+          </div>}
+        </>}
+        {editor.kind === 'group' && <>
+          {editor.create && <SearchCombobox maxLength={64} loadPage={loadGroups} onError={handleError}
+            onSelect={(option) => setEditor({ ...editor, group: option ? {
+              group_id: option.id, name: option.label, role: null, revision: null, protected: false,
+            } : undefined })}
+            copy={{ label: workspaceCopy.findGroup, loading: workspaceCopy.loading, empty: workspaceCopy.noGroups,
+              unavailable: workspaceCopy.unavailable, retry: workspaceCopy.retry, more: workspaceCopy.moreGroups,
+              expand: workspaceCopy.expandGroups, collapse: workspaceCopy.collapseGroups, clear: workspaceCopy.clearGroups }} />}
+          {!editor.create && <p>{editor.group?.name}</p>}
+          <label>{copy.role}<select ref={firstGroupField} value={editor.selection ?? ''}
+            onChange={(event) => setEditor({ ...editor, selection: (event.target.value || null) as LibraryRole | null })}>
+            {!editor.create && <option value="">{copy.none}</option>}
+            {(['auditor', 'operator', 'administrator'] as const).map((value) =>
+              <option key={value} value={value}>{copy[value]}</option>)}
+          </select></label>
+        </>}
+        {notice && <p role="status">{copy[notice]}</p>}
+        <div className="workspace-actions">
+          <button type="button" onClick={closeEditor}>{copy.cancel}</button>
+          {operation && <button type="button" disabled={running} onClick={() => void checkOutcome(operation)}>
+            {copy.check}</button>}
+          <button className="primary" type="submit"
+            disabled={running || !!operation || conflicted || (editor.kind === 'group' && !editor.group)}>{copy.review}</button>
+        </div>
+      </form>}
+    </WorkspaceDialog>}
+  </div>;
+}

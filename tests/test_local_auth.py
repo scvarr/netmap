@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.requests import Request
 
-from app import auth_routes, auth_service, local_administration, user_settings, workspace_assignments, workspaces
+from app import auth_routes, auth_service, library, local_administration, user_settings, workspace_assignments, workspaces
 from app.auth_models import (
     ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS_ROLE_ID, AUTH_POLICY_ROLE_ID, LOCAL_ADMIN_ROLES,
     MANAGE_ASSIGNMENTS, MANAGE_MEMBERSHIP, MANAGE_USERS, WORKSPACE_CREATE_ROLE_ID,
@@ -63,6 +63,7 @@ def failing_audit(engine, kind):
     assert kind in {
         "admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout",
         "auth_policy_change", "local_administration", "workspace_metadata", "workspace_access", "workspace_lifecycle",
+        "library_change",
     }
     execute(engine, f"""
         CREATE FUNCTION integration_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -108,7 +109,7 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0009"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0010"
         with engine.connect() as conn:
             row = conn.execute(text("""
                 SELECT password_hash, must_change_password, current_password_failures, current_password_until
@@ -145,6 +146,7 @@ def deployed():
         assert event_count(engine, "admin_bootstrapped") == 1
         assert scalar(engine, "SELECT id FROM local_users") == ADMIN_ID
         assert scalar(engine, "SELECT id FROM app_groups") == ADMIN_GROUP_ID
+        assert scalar(engine, "SELECT role FROM library_assignments") == "administrator"
         with engine.connect() as conn:
             assert set(conn.execute(text("SELECT role_id FROM app_role_assignments")).scalars()) == {
                 ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID, WORKSPACE_CREATE_ROLE_ID, *LOCAL_ADMIN_ROLES.values(),
@@ -808,7 +810,7 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         """, admin=ADMIN_ID, receipt=administration_id)
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
-        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0009"
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0010"
         assert admin("bootstrap", changes=env) == "ready"
         assert scalar(historic, "SELECT password_hash FROM local_users") == "existing-hash"
         assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
@@ -1828,7 +1830,12 @@ def test_workspace_roles_and_lifecycle_migrate_existing_identity(deployed):
     env = {"POSTGRES_DB": database}
     try:
         assert command("alembic", "upgrade", "g2_0007", changes=env).returncode == 0
-        assert admin("bootstrap", changes=env) == "ready"
+        execute(historic, """
+            INSERT INTO local_users (id, login, password_hash, enabled, must_change_password)
+            VALUES (:admin, 'existing-admin', 'existing-hash', true, true)
+        """, admin=ADMIN_ID)
+        execute(historic, "INSERT INTO app_groups (id, member_id) VALUES (:group, :admin)",
+                group=ADMIN_GROUP_ID, admin=ADMIN_ID)
         workspace, map_id, revision = uuid4(), uuid4(), uuid4()
         with historic.begin() as conn:
             conn.execute(text("INSERT INTO network_workspaces VALUES (:id, 'Existing', 'Metadata', true, :rev)"),
@@ -1841,6 +1848,8 @@ def test_workspace_roles_and_lifecycle_migrate_existing_identity(deployed):
         assert result.returncode == 0, result.stderr
         assignment = scalar(historic, "SELECT revision FROM workspace_role_assignments")
         execute(historic, "UPDATE network_workspaces SET active = false")
+        assert command("alembic", "upgrade", "g2_0009", changes=env).returncode == 0
+        lifecycle_revision = scalar(historic, "SELECT lifecycle_revision FROM network_workspaces")
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
         assert command("alembic", "check", changes=env).returncode == 0
@@ -1854,6 +1863,247 @@ def test_workspace_roles_and_lifecycle_migrate_existing_identity(deployed):
         assert tuple(row[:-1]) == (
             workspace, revision, "Existing", "Metadata", map_id, ADMIN_GROUP_ID, ADMIN_ID, "owner", assignment, False,
         )
-        assert isinstance(row.lifecycle_revision, UUID)
+        assert row.lifecycle_revision == lifecycle_revision
+        assert scalar(historic, "SELECT role FROM library_assignments WHERE group_id = :group",
+                      group=ADMIN_GROUP_ID) == "administrator"
+        assert scalar(historic, "SELECT count(*) FROM port_types") == 0
     finally:
         historic.dispose()
+        with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.execute(text("DROP DATABASE netmap_r0106_upgrade"))
+
+
+LIBRARY = "/auth/library"
+PORT_LIST = LIBRARY + "/port-types"
+PORT_DATA = {"name": "LC Duplex", "color": "#a0b1c2", "medium": "FIBER", "members": ["A", "B"]}
+
+
+def library_change(client, action, *, operation=None, **fields):
+    return client.post(LIBRARY + "/operations", json={
+        "action": action, "operation_id": str(operation or uuid4()), "confirmed": True, **fields,
+    })
+
+
+def assign_library(client, group, role, revision=None):
+    return library_change(client, "assign", group_id=group, role=role, expected_revision=revision)
+
+
+def library_administrator(client):
+    assert login(client).status_code == 200
+    assert change(client, LOCAL_PASSWORD).status_code == 200
+    bind_administration(client)
+    assert client.get(LIBRARY + "/authority").json() == "administrator"
+
+
+def test_library_port_types_identity_structure_lifecycle_and_receipts(engine):
+    with browser() as client:
+        library_administrator(client)
+        for override in ({"members": []}, {"members": [" "]}, {"members": ["A", " a "]},
+                         {"members": ["ß", "SS"]}, {"members": ["A\nB"]}, {"members": ["a\x00b"]},
+                         {"name": " \t\u00a0"}, {"color": "#123"}, {"color": "#XYZ123"},
+                         {"medium": "SC"}, {"cardinality": 99}):
+            assert library_change(client, "create", data=PORT_DATA | override).status_code == 422
+
+        examples = (
+            ("RJ45", "COPPER", ["1"]), ("LC Simplex", "FIBER", ["1"]), ("LC Duplex", "FIBER", ["A", "B"]),
+            ("Оптическое окончание 12", "FIBER", list(map(str, range(1, 13)))),
+        )
+        for name, medium, members in examples:
+            data = PORT_DATA | {"name": name, "medium": medium, "members": members}
+            result = library_change(client, "create", data=data).json()
+            assert result["status"] == "applied"
+            row = client.get(f"{PORT_LIST}/{result['id']}").json()
+            assert row["members"] == members and row["cardinality"] == len(members)
+            assert row["medium"] == medium and row["color"] == "#A0B1C2"
+
+        intent = uuid4()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(lambda _: library_change(client, "create", operation=intent, data=PORT_DATA),
+                                      range(2)))
+        assert all(response.status_code == 200 for response in responses)
+        result = responses[0].json()
+        assert responses[1].json() == result
+        assert scalar(engine, "SELECT count(*) FROM security_audit WHERE library_operation_id = :id", id=intent) == 1
+        assert library_change(client, "create", operation=intent, data=PORT_DATA | {"members": ["B", "A"]}).status_code == 409
+        assert client.get(LIBRARY + f"/operations/{uuid4()}").json()["status"] == "unknown"
+        assert client.post("/auth/logout").status_code == 204
+        assert login(client, LOCAL_PASSWORD).json()["state"] == "authenticated"
+        bind_administration(client)
+        assert client.get(LIBRARY + f"/operations/{intent}").json() == result
+        identifier = result["id"]
+        path = f"{PORT_LIST}/{identifier}"
+        row = client.get(path).json()
+        duplicates = client.get(PORT_LIST, params={"q": "lc duplex"}).json()["items"]
+        assert len(duplicates) == 2 and len({item["id"] for item in duplicates}) == 2
+        edits = dict(id=identifier, expected_revision=row["revision"], data=PORT_DATA)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = list(pool.map(lambda value: library_change(client, "edit", **(edits | {
+                "data": PORT_DATA | {"description": value, "members": ["B", "A"]},
+            })).json()["status"], ("First", "Second")))
+        assert sorted(statuses) == ["applied", "revision_conflict"]
+        updated = client.get(path).json()
+        assert updated["id"] == identifier and updated["members"] == ["B", "A"]
+        assert updated["description"] in {"First", "Second"}
+        assert updated["revision"] != row["revision"]
+
+        failed = uuid4()
+        with failing_audit(engine, "library_change"):
+            response = library_change(client, "archive", operation=failed, id=identifier,
+                                      expected_revision=updated["revision"])
+            assert response.status_code == 503
+        assert client.get(path).json() == updated
+        assert client.get(LIBRARY + f"/operations/{failed}").json()["status"] == "unknown"
+        assert library_change(client, "archive", operation=failed, id=identifier,
+                              expected_revision=updated["revision"]).json()["status"] == "applied"
+        archived = client.get(path).json()
+        assert not archived["active"] and archived["revision"] != updated["revision"]
+        assert all(row["id"] != identifier for row in client.get(PORT_LIST).json()["items"])
+        assert [row["id"] for row in client.get(PORT_LIST, params={"state": "archived"}).json()["items"]] == [identifier]
+        assert library_change(client, "archive", id=identifier,
+                              expected_revision=archived["revision"]).json()["status"] == "invalid_state"
+        assert library_change(client, "restore", id=identifier,
+                              expected_revision=archived["revision"]).json()["status"] == "applied"
+        restored = client.get(path).json()
+        assert restored["active"]
+        assert library_change(client, "delete", id=identifier,
+                              expected_revision=restored["revision"]).json()["status"] == "applied"
+        assert client.get(path).status_code == 404
+
+
+def test_library_delegation_and_no_implicit_authority(engine):
+    with browser() as admin_client, browser("127.0.0.2") as local_admin, browser("127.0.0.3") as member:
+        library_administrator(admin_client)
+        delegate = local_workspace_user(admin_client, local_admin, "r0201-local-admin")
+        target = local_workspace_user(admin_client, member, "r0201-library-user")
+        for permission in (MANAGE_MEMBERSHIP, MANAGE_ASSIGNMENTS, MANAGE_USERS):
+            role = uuid4()
+            execute(engine, "INSERT INTO app_roles VALUES (:id, :key, :permission)",
+                    id=role, key="r0201-fixture-" + permission, permission=permission)
+            execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)",
+                    group=UUID(delegate["group_id"]), role=role)
+        assert local_admin.get(LIBRARY + "/authority").json() is None
+        assert local_admin.get(PORT_LIST).status_code == 403
+        assert member.get(WORKSPACES).json()["items"] == []
+        assert assign_library(local_admin, delegate["group_id"], "administrator").status_code == 403
+        assert assign_library(admin_client, target["group_id"], "auditor").json()["status"] == "applied"
+        assert member.get(PORT_LIST).status_code == 200
+        assert library_change(member, "create", data=PORT_DATA).status_code == 403
+        assert member.get(LIBRARY + "/groups").status_code == 403
+
+        group = applied(admin_client, "create_group", name="R02 Library operators")["group_id"]
+        with failing_audit(engine, "library_change"):
+            assert assign_library(admin_client, group, "operator").status_code == 503
+        assert scalar(engine, "SELECT count(*) FROM library_assignments WHERE group_id = :group", group=group) == 0
+        assert assign_library(admin_client, group, "operator").json()["status"] == "applied"
+        assert administration_change(local_admin, "set_membership", group_id=group, user_id=delegate["user_id"],
+                                     member=True).json()["code"] == "library_delegation_denied"
+        applied(admin_client, "set_membership", group_id=group, user_id=target["user_id"], member=True)
+        assert member.get(LIBRARY + "/authority").json() == "operator"
+        intent = uuid4()
+        created = library_change(member, "create", operation=intent, data=PORT_DATA).json()
+        assert created["status"] == "applied"
+        assert admin_client.get(LIBRARY + f"/operations/{intent}").json()["status"] == "unknown"
+        current = member.get(f"{PORT_LIST}/{created['id']}").json()
+        assert library_change(member, "delete", id=created["id"], expected_revision=current["revision"]).status_code == 403
+
+        dormant = create_local_user(admin_client, "r0201-dormant-library")
+        applied(admin_client, "set_membership", group_id=group, user_id=dormant["user_id"], member=True)
+        admission = applied(admin_client, "create_group", name="R02 Application access")["group_id"]
+        applied(admin_client, "set_app_access", group_id=admission, granted=True)
+        assert administration_change(local_admin, "set_membership", group_id=admission, user_id=dormant["user_id"],
+                                     member=True).json()["code"] == "library_delegation_denied"
+        assert administration_change(local_admin, "set_app_access", group_id=dormant["group_id"],
+                                     granted=True).json()["code"] == "library_delegation_denied"
+        applied(admin_client, "set_app_access", group_id=dormant["group_id"], granted=True)
+        applied(admin_client, "set_user_enabled", user_id=dormant["user_id"], enabled=False)
+        assert administration_change(local_admin, "set_user_enabled", user_id=dormant["user_id"],
+                                     enabled=True).json()["code"] == "library_delegation_denied"
+
+        applied(admin_client, "set_membership", group_id=group, user_id=target["user_id"], member=False)
+        assert member.get(PORT_LIST).status_code == 200
+        assert member.get(LIBRARY + f"/operations/{intent}").status_code == 403
+        assert library_change(member, "create", operation=intent, data=PORT_DATA).status_code == 403
+        revision = next(row["revision"] for row in admin_client.get(LIBRARY + "/groups").json()["items"]
+                        if row["group_id"] == target["group_id"])
+        assert assign_library(admin_client, target["group_id"], "administrator", revision).json()["status"] == "applied"
+        assert member.get(LIBRARY + "/groups").status_code == 200
+        assert member.get(ADMINISTRATION).status_code == 403
+        assert member.get(WORKSPACES).json()["items"] == []
+
+
+def test_library_revocation_precedes_waiting_write_and_outcome(engine, monkeypatch):
+    with browser() as admin_client, browser("127.0.0.2") as client:
+        library_administrator(admin_client)
+        user = local_workspace_user(admin_client, client, "r0201-concurrent-revocation")
+        group = user["group_id"]
+        assert assign_library(admin_client, group, "operator").json()["status"] == "applied"
+        receipt = uuid4()
+        assert library_change(client, "create", data=PORT_DATA, operation=receipt).json()["status"] == "applied"
+        revision = next(row["revision"] for row in admin_client.get(LIBRARY + "/groups").json()["items"]
+                        if row["group_id"] == group)
+        inside, release, writer, reader = Event(), Event(), Event(), Event()
+        apply_assignment = library.apply_assignment
+        context_actor = library.context_actor
+
+        def hold_revoke(*args):
+            result = apply_assignment(*args)
+            inside.set()
+            assert release.wait(5)
+            return result
+
+        def observe_request(db, request, **kwargs):
+            if request.url.path.endswith(str(receipt)):
+                reader.set()
+            if request.url.path == LIBRARY + "/operations" and inside.is_set():
+                writer.set()
+            return context_actor(db, request, **kwargs)
+
+        monkeypatch.setattr(library, "apply_assignment", hold_revoke)
+        monkeypatch.setattr(library, "context_actor", observe_request)
+        before = scalar(engine, "SELECT count(*) FROM port_types")
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            revoke = pool.submit(assign_library, admin_client, group, "auditor", revision)
+            try:
+                assert inside.wait(5)
+                write = pool.submit(library_change, client, "create", data=PORT_DATA)
+                read = pool.submit(client.get, LIBRARY + f"/operations/{receipt}")
+                assert writer.wait(5) and reader.wait(5)
+                assert not write.done() and not read.done()
+            finally:
+                release.set()
+            assert revoke.result().json()["status"] == "applied"
+            assert write.result().status_code == read.result().status_code == 403
+        assert scalar(engine, "SELECT count(*) FROM port_types") == before
+        assert client.get(PORT_LIST).status_code == 200
+
+
+def test_library_background_authority_does_not_extend_idle(engine):
+    with browser() as client:
+        library_administrator(client)
+        query = "SELECT last_seen_at FROM local_sessions WHERE token_hash = :digest"
+        digest = sha256(client.cookies.get(COOKIE).encode("ascii")).digest()
+        at = scalar(engine, query, digest=digest)
+        assert client.get(LIBRARY + "/authority").json() == "administrator"
+        assert client.get(PORT_LIST).status_code == 200
+        assert client.get(LIBRARY + f"/operations/{uuid4()}").status_code == 200
+        assert scalar(engine, query, digest=digest) == at
+
+
+def test_library_search_state_and_keyset_pagination(engine):
+    execute(engine, """
+        INSERT INTO port_types (id, name, color, medium, members, active, revision)
+        SELECT gen_random_uuid(), 'R02 page %', '#112233', 'FIBER', ARRAY['A', 'B'], n <= 102, gen_random_uuid()
+        FROM generate_series(1, 103) n
+    """)
+    with browser() as client:
+        library_administrator(client)
+        query = {"q": "page %", "state": "active", "sort": "asc"}
+        first = client.get(PORT_LIST, params=query).json()
+        second = client.get(PORT_LIST, params=query | {"cursor": first["next_cursor"]}).json()
+        ids = [row["id"] for row in first["items"] + second["items"]]
+        assert len(first["items"]) == 100 and second["next_cursor"] is None
+        assert len(set(ids)) == 102 and ids == sorted(ids)
+        reverse = client.get(PORT_LIST, params=query | {"sort": "desc"}).json()
+        assert [row["id"] for row in reverse["items"]] == ids[::-1][:100]
+        archived = client.get(PORT_LIST, params=query | {"state": "archived"}).json()
+        assert len(archived["items"]) == 1 and not archived["items"][0]["active"]

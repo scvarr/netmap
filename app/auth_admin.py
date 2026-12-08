@@ -16,6 +16,7 @@ from app.auth_policy import ConfigurationError, LOGIN_PATTERN, PolicyId, WebConf
 from app.auth_policy_store import effective_policy, lock_policy
 from app.auth_service import audit, has_permission, now, password_hash, revoke_all
 from app.database import make_auth_engine
+from app.library_models import LibraryAssignment, LibraryRole
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,7 @@ def bootstrap(db: Session) -> None:
     db.flush()
     db.add_all(AppRoleAssignment(group_id=ADMIN_GROUP_ID, role_id=role)
                for role in (ADMIN_ROLE_ID, AUTH_POLICY_ROLE_ID, WORKSPACE_CREATE_ROLE_ID, *LOCAL_ADMIN_ROLES.values()))
+    db.add(LibraryAssignment(group_id=ADMIN_GROUP_ID, role=LibraryRole.ADMINISTRATOR))
     audit(db, "admin_bootstrapped", subject=ADMIN_ID)
 
 

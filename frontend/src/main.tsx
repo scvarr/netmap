@@ -5,6 +5,9 @@ import { Administration, hasPendingAdministration, type AdministrationSection } 
 import { administrationMessages } from './administration-i18n';
 import { messages, type Copy, type Locale, type Theme } from './i18n';
 import { SettingsFeedback, SettingsSurface } from './settings-surface';
+import { hasPendingLibrary, libraryRoute, useLibraryAuthority } from './library-api';
+import { libraryMessages } from './library-i18n';
+import { LibrarySurface } from './library-surface';
 import { pendingPolicyIntent } from './security-settings';
 import { securityMessages } from './security-i18n';
 import { useUserSettings } from './user-settings';
@@ -34,7 +37,7 @@ type Failure = 'invalid_credentials' | 'rate_limited' | 'current_password_invali
   | 'password_unchanged' | 'no_session' | 'access_denied' | 'invalid_request' | 'required' | 'mismatch';
 type Action = 'login' | 'password' | 'logout';
 const administrationRoutes = { users: '/administration/users', groups: '/administration/groups' } as const;
-type ApplicationRoute = '/start' | '/settings' | '/workspaces' | typeof administrationRoutes[AdministrationSection];
+type ApplicationRoute = '/start' | '/settings' | '/workspaces' | typeof libraryRoute | typeof administrationRoutes[AdministrationSection];
 type Route = '/login' | '/password' | ApplicationRoute | WorkspaceRoute;
 type WorkspaceRoot = { data: SystemMap; tabs: WorkspaceSurface[]; surface: WorkspaceSurface | null };
 type WorkspaceRead = { id?: string; batchResult?: Workspace | null };
@@ -118,6 +121,8 @@ function App() {
   const [administrationOpen, setAdministrationOpen] = useState<AdministrationSection[]>([]);
   const [administrationFilters, setAdministrationFilters] = useState({ users: '', groups: '' });
   const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const requestedLibrary = useRef<string | null>(null);
   const [directoryFilter, setDirectoryFilter] = useState('');
   const [directoryState, setDirectoryState] = useState<WorkspaceStateFilter>('active');
   const [directoryVersion, setDirectoryVersion] = useState(0);
@@ -168,6 +173,8 @@ function App() {
   const copy = messages[locale];
   const administrationCopy = administrationMessages[locale];
   const workspaceCopy = workspaceMessages[locale];
+  const libraryCopy = libraryMessages[locale];
+  const library = useLibraryAuthority(authenticated ? identity.settings_context : undefined, invalidateSession);
   const workspaceOperation = useWorkspaceOperation(refreshAppliedWorkspace, workspaceDenied);
 
   useEffect(() => {
@@ -184,6 +191,7 @@ function App() {
 
   function applyIdentity(value: Identity, goToStart = false, checked: CheckedWorkspace | null = null) {
     const path = window.location.pathname;
+    if (value.state !== 'authenticated' && path === libraryRoute) requestedLibrary.current = window.location.search;
     if (value.state !== 'authenticated' && workspaceLocation(path)) requestedWorkspace.current = path as WorkspaceRoute;
     const permitted = value.state === 'authenticated' ? availableAdministration(value) : [];
     const requested = permitted.find((section) => administrationRoutes[section] === path);
@@ -195,19 +203,24 @@ function App() {
     const recoverPolicy = value.state === 'authenticated' && value.can_manage_auth_policy &&
       pendingPolicyIntent(value.login) && value.settings_context !== sessionContext.current;
     const recoverWorkspace = !sameContext && value.state === 'authenticated' && hasPendingWorkspace(value.login);
+    const recoverLibrary = value.state === 'authenticated' &&
+      (path === libraryRoute || requestedLibrary.current !== null || (!sameContext && hasPendingLibrary(value.login)));
     const destination: Route = value.state === 'anonymous' ? '/login'
       : value.state === 'password_change_required' ? '/password'
         : checked ? (checked.data ? checked.route : '/workspaces')
         : recoverPolicy ? '/settings'
         : requested ? administrationRoutes[requested]
         : recoverySection ? administrationRoutes[recoverySection]
+        : recoverLibrary ? libraryRoute
         : path === '/workspaces' || recoverWorkspace ? '/workspaces'
         : !goToStart && (path === '/password' || path === '/settings') ? path : '/start';
-    const url = checked?.error === 'unavailable' ? checked.route : destination;
+    const url = checked?.error === 'unavailable' ? checked.route
+      : destination === libraryRoute && path !== libraryRoute ? libraryRoute + (requestedLibrary.current ?? '') : destination;
     if (window.location.pathname !== url) history.replaceState(null, '', url);
-    lastPath.current = url;
+    lastPath.current = window.location.pathname;
     if (value.state === 'authenticated') {
       requestedWorkspace.current = null;
+      requestedLibrary.current = null;
       setWorkspaceNotice(checked?.error);
       if (checked?.data) {
         if (!checked.data.workspace.can_manage_access && context) forgetAccessOutcome(context, checked.id);
@@ -217,7 +230,7 @@ function App() {
         dropWorkspace(checked.id);
         directoryPermissions.current?.(new Map([[checked.id, null]]));
       }
-      if (destination === '/start' || destination === '/settings' || destination === '/workspaces' ||
+      if (destination === '/start' || destination === '/settings' || destination === '/workspaces' || destination === libraryRoute ||
           destination === '/administration/users' || destination === '/administration/groups') {
         applicationRoute.current = destination;
       }
@@ -246,6 +259,7 @@ function App() {
     setDirectoryReadDeferred(false);
     directoryClosing.current = false;
     setDirectoryOpen((open) => destination === '/workspaces' || (keepDirectory && open));
+    setLibraryOpen((open) => destination === libraryRoute || (sameContext && open));
     closingSettings.current = false;
     setSettingsOpen((open) => destination === '/settings' || (keepSettingsOpen && open));
     setRoute(destination);
@@ -686,6 +700,13 @@ function App() {
     void checkSession();
   }
 
+  useEffect(() => {
+    if (library.role !== null || !authenticated || busy.current) return;
+    setLibraryOpen(false);
+    if (applicationRoute.current === libraryRoute) applicationRoute.current = '/start';
+    if (route === libraryRoute) navigate('/start', true);
+  }, [library.role, route, authenticated, revalidating, pending]);
+
   function closeSettings() {
     if (busy.current || !allowDiscardPolicyDraft()) return;
     policyDraft.current = false;
@@ -853,6 +874,7 @@ function App() {
   const start = authenticated && route === '/start';
   const atSettings = authenticated && route === '/settings';
   const atDirectory = authenticated && route === '/workspaces';
+  const atLibrary = authenticated && route === libraryRoute;
   const workspacePage = authenticated ? workspaceLocation(route) : null;
   const activeWorkspace = workspacePage
     ? workspaceRoots.find((root) => root.data.workspace.id === workspacePage.id) : undefined;
@@ -868,6 +890,7 @@ function App() {
     checking: copy.checking, anonymous: copy.signIn, password_change_required: copy.change,
     authenticated: activeWorkspace ? (activeWorkspaceTab ? workspaceCopy[activeWorkspaceTab] : activeWorkspace.data.workspace.name)
       : atDirectory ? workspaceCopy.networks
+      : atLibrary ? libraryCopy.title
       : start || workspacePage ? copy.start : atSettings ? copy.settings : adminSection ? administrationCopy[adminSection] : copy.change,
     unavailable: copy.unavailable,
   };
@@ -877,6 +900,12 @@ function App() {
     ...(directoryOpen ? [{ id: 'networks-tab', panel: 'networks-panel', label: workspaceCopy.networks,
       closeLabel: workspaceCopy.close(workspaceCopy.networks), active: atDirectory,
       open: () => navigate('/workspaces'), close: closeDirectory }] : []),
+    ...(libraryOpen && library.role ? [{ id: 'library-tab', panel: 'library-panel', label: libraryCopy.title,
+      closeLabel: libraryCopy.close, active: atLibrary, open: () => navigate(libraryRoute), close: () => {
+        setLibraryOpen(false);
+        if (applicationRoute.current === libraryRoute) applicationRoute.current = '/start';
+        if (atLibrary) navigate('/start', true);
+      } }] : []),
     ...administrationOpen.map((section) => ({
       id: `administration-${section}-tab`, panel: `administration-${section}-panel`, label: administrationCopy[section],
       closeLabel: section === 'users' ? administrationCopy.closeUsers : administrationCopy.closeGroups,
@@ -914,6 +943,7 @@ function App() {
       account={authenticated ? {
         login: identity.login, busy: navigationBusy, atStart: start, tabs,
         networks: { label: workspaceCopy.networks, open: () => navigate('/workspaces') },
+        catalogs: library.role ? { menu: libraryCopy.menu, label: libraryCopy.title, open: () => navigate(libraryRoute) } : undefined,
         administration: administration.map((section) => ({
           label: administrationCopy[section], open: () => navigate(administrationRoutes[section]),
         })),
@@ -938,9 +968,9 @@ function App() {
         {authenticated && <WorkTabs tabs={tabs} name={copy.windows} busy={navigationBusy} />}
         {authenticated && !atSettings && <div className="settings-feedback"><SettingsFeedback settings={settings} copy={copy} /></div>}
         <section key={authenticated ? identity.settings_context : view}
-          className={start ? 'start-center' : atSettings || adminSection || atDirectory || workspacePage ? 'settings-page' : 'panel'}
+          className={start ? 'start-center' : atSettings || adminSection || atLibrary || atDirectory || workspacePage ? 'settings-page' : 'panel'}
           aria-labelledby="page-title">
-          <h1 id="page-title" className={start || atSettings || adminSection || atDirectory || workspacePage ? 'sr-only' : undefined}
+          <h1 id="page-title" className={start || atSettings || adminSection || atLibrary || atDirectory || workspacePage ? 'sr-only' : undefined}
             tabIndex={-1} ref={heading}>
             {titles[view]}
           </h1>
@@ -1088,6 +1118,12 @@ function App() {
               observePermissions={observeDirectoryPermissions} deferRead={directoryReadDeferred}
               readDirectory={() => setDirectoryReadDeferred(false)} />
           </div>}
+          {authenticated && libraryOpen && library.role && identity.settings_context && <div
+            id="library-panel" role="tabpanel" aria-labelledby="library-tab" hidden={!atLibrary}>
+            <LibrarySurface context={identity.settings_context} login={identity.login} role={library.role}
+              locale={locale} visible={atLibrary} onSessionChanged={invalidateSession} onDenied={library.recheck} />
+          </div>}
+          {atLibrary && library.role === undefined && <p role="status">{libraryCopy.loading}</p>}
           {start && failure && <p className="notice error" role="alert">{copy[failure]}</p>}
           {view === 'unavailable' && (
             <div className="flow">

@@ -3,7 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool, text
 
-from app import auth_models, settings_models, workspace_models  # Register metadata for alembic check.
+from app import auth_models, library_models, settings_models, workspace_models  # Register metadata for alembic check.
 from app.database import Base, database_url
 
 if context.config.config_file_name is not None:

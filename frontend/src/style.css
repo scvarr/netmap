@@ -399,6 +399,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 .administration-toolbar input { width: min(18rem, 100%); }
 .administration-toolbar button { flex: none; }
+.library-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-inline-start: auto; }
+.library-filters input { width: auto; flex: 1 1 auto; }
+.library-feedback { min-block-size: 1lh; }
+.library-catalog tr[data-selected="true"] { background: var(--over); }
+.library-catalog :is(small, .port-members) { overflow-wrap: anywhere; }
+.library-catalog .port-members { min-inline-size: calc(4 * var(--control)); }
 .administration-table { overflow-x: auto; }
 .administration table { width: 100%; border-collapse: collapse; text-align: start; }
 .administration-groups { min-width: var(--group-table-min-width); }

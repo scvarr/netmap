@@ -9,7 +9,7 @@ type User = { id: string; login: string; enabled: boolean; protected: boolean; m
 type Group = { id: string; name: string; personal: boolean; protected: boolean; administrative: boolean;
   members: string[]; app_access: boolean; workspace_create: boolean };
 type Snapshot = { permissions: Permission[]; users: User[]; groups: Group[] };
-type Outcome = 'applied' | 'unknown' | 'intent_conflict' | 'protected_target' | 'missing_target'
+type Outcome = 'applied' | 'unknown' | 'intent_conflict' | 'protected_target' | 'missing_target' | 'library_delegation_denied'
   | 'invalid_login' | 'duplicate_login' | 'invalid_group_name' | 'duplicate_group_name' | 'password_policy'
   | 'invalid_request';
 type Change =
@@ -165,8 +165,9 @@ export function Administration({ section, login, context, locale, filter, setFil
       if (recordOutcome(id, status)) await refresh(status === 'applied');
     } catch (error) {
       if (!ownsIntent(id)) return;
-      if (error instanceof AdministrationError && error.code === 'invalid_request') {
-        recordOutcome(id, 'invalid_request');
+      if (error instanceof AdministrationError &&
+          (error.code === 'invalid_request' || error.code === 'library_delegation_denied')) {
+        recordOutcome(id, error.code);
       } else if (!denied(error)) {
         // The server may have committed even if the request failed locally.
         try {

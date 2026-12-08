@@ -15,6 +15,10 @@ from app.auth_models import (
 from app.auth_policy import LOGIN_PATTERN, PolicyId, password_allowed
 from app.auth_routes import Confirmation, Denied, Source, context_actor
 from app.auth_service import SignedIn, has_permission, now, password_hash
+from app.library_access import (
+    app_access_grants_library, effective_library_role, enabling_grants_library, membership_grants_library,
+)
+from app.library_models import LibraryRole
 from app.workspace_access import (
     affected_owned_workspaces, app_access_escalates, enabling_escalates, group_users, leaves_workspace_unmanaged,
     membership_escalates,
@@ -175,6 +179,9 @@ def set_user_enabled(db: Session, actor: SignedIn, change: SetUserEnabled) -> tu
     if user is None:
         return Outcome(status="missing_target"), {}
     before = user.enabled
+    if (change.enabled and not before and enabling_grants_library(db, user.id)
+            and effective_library_role(db, actor.user.id) != LibraryRole.ADMINISTRATOR):
+        raise Denied("library_delegation_denied", 403, actor)
     if change.enabled and not before and enabling_escalates(db, actor.user.id, user.id):
         return Outcome(status="protected_target"), {}
     # The existing account trigger deletes all sessions in this transaction on disable.
@@ -216,6 +223,9 @@ def change_group(db: Session, actor: SignedIn, change: GroupChange) -> tuple[Out
                 return Outcome(status="protected_target"), {}
             if membership_escalates(db, actor.user.id, change.user_id, group.id):
                 return Outcome(status="protected_target"), {}
+            if (membership_grants_library(db, change.user_id, group.id)
+                    and effective_library_role(db, actor.user.id) != LibraryRole.ADMINISTRATOR):
+                raise Denied("library_delegation_denied", 403, actor)
             db.add(AppGroupMember(group_id=group.id, user_id=change.user_id))
         elif not change.member and member is not None:
             db.delete(member)
@@ -229,6 +239,9 @@ def change_group(db: Session, actor: SignedIn, change: GroupChange) -> tuple[Out
     if change.granted and not assigned:
         if permission == APP_ACCESS and app_access_escalates(db, actor.user.id, group.id):
             return Outcome(status="protected_target"), {}
+        if (permission == APP_ACCESS and app_access_grants_library(db, group.id)
+                and effective_library_role(db, actor.user.id) != LibraryRole.ADMINISTRATOR):
+            raise Denied("library_delegation_denied", 403, actor)
         if permission == WORKSPACE_CREATE and not has_permission(db, actor.user.id, WORKSPACE_CREATE):
             members = group_users(group.id).subquery()
             own_group = select(members.c.id).where(members.c.id == actor.user.id).exists()
