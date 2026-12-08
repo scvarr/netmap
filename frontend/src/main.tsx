@@ -37,6 +37,7 @@ const administrationRoutes = { users: '/administration/users', groups: '/adminis
 type ApplicationRoute = '/start' | '/settings' | '/workspaces' | typeof administrationRoutes[AdministrationSection];
 type Route = '/login' | '/password' | ApplicationRoute | WorkspaceRoute;
 type WorkspaceRoot = { data: SystemMap; tabs: WorkspaceSurface[]; surface: WorkspaceSurface | null };
+type WorkspaceRead = { id?: string; batchResult?: Workspace | null };
 type CheckedWorkspace = {
   route: WorkspaceRoute; id: string; surface: WorkspaceSurface | null; data: SystemMap | null;
   error?: 'workspace_unavailable' | 'accessUnavailable' | 'unavailable';
@@ -125,7 +126,7 @@ function App() {
   const directoryDirty = useRef(false);
   const [workspaceRoots, setWorkspaceRoots] = useState<WorkspaceRoot[]>([]);
   const openedWorkspaces = useRef<WorkspaceRoot[]>([]);
-  const workspaceReadVersion = useRef(0);
+  const workspaceRead = useRef<WorkspaceRead>({});
   const backgroundWorkspaceRead = useRef<AbortController | null>(null);
   const workspaceFocusCheck = useRef(false);
   const directoryEditor = useRef<{ id: string; revision: string } | null>(null);
@@ -253,8 +254,14 @@ function App() {
     settings.activate(context);
   }
 
-  function updateWorkspaces(update: (roots: WorkspaceRoot[]) => WorkspaceRoot[]) {
-    workspaceReadVersion.current++;
+  function beginWorkspaceRead(id?: string) {
+    const read: WorkspaceRead = { id };
+    workspaceRead.current = read;
+    return read;
+  }
+
+  function updateWorkspaces(update: (roots: WorkspaceRoot[]) => WorkspaceRoot[], { invalidateRead = true } = {}) {
+    if (invalidateRead) beginWorkspaceRead();
     openedWorkspaces.current = update(openedWorkspaces.current);
     setWorkspaceRoots(openedWorkspaces.current);
   }
@@ -385,7 +392,7 @@ function App() {
     const tabs = root.tabs.filter((tab) => tab !== 'access' || workspace.can_manage_access);
     const surface = root.surface === 'access' && !workspace.can_manage_access ? tabs.at(-1) ?? null : root.surface;
     updateWorkspaces((roots) => roots.map((entry) => entry === root
-      ? { data: { ...root.data, workspace }, tabs, surface } : entry));
+      ? { data: { ...root.data, workspace }, tabs, surface } : entry), { invalidateRead: false });
     const visible = workspaceLocation(window.location.pathname);
     if (visible?.id === id && visible.surface === 'access' && !workspace.can_manage_access) {
       const destination = workspacePath(id, surface);
@@ -399,14 +406,14 @@ function App() {
   async function refreshWorkspaceAuthority(id: string) {
     const context = sessionContext.current;
     if (!context) return;
-    const version = ++workspaceReadVersion.current;
+    const read = beginWorkspaceRead(id);
+    const isCurrent = () => sessionContext.current === context && workspaceRead.current === read &&
+      read.batchResult === undefined;
     try {
       const workspace = await workspaceRequest<Workspace>(context, '/' + id);
-      if (sessionContext.current === context && workspaceReadVersion.current === version) {
-        updateWorkspaceAuthority(workspace);
-      }
+      if (isCurrent()) updateWorkspaceAuthority(workspace);
     } catch (error) {
-      if (sessionContext.current === context && workspaceReadVersion.current === version) workspaceDenied(error, id);
+      if (isCurrent()) workspaceDenied(error, id);
     }
   }
 
@@ -423,7 +430,7 @@ function App() {
     const editor = directoryEditor.current;
     const ids = [...new Set([...openedWorkspaces.current.map(({ data }) => data.workspace.id), ...(editor ? [editor.id] : [])])];
     if (!ids.length) return;
-    const version = workspaceReadVersion.current;
+    const read = workspaceRead.current;
     const controller = new AbortController();
     backgroundWorkspaceRead.current = controller;
     try {
@@ -432,9 +439,11 @@ function App() {
         const query = new URLSearchParams(ids.slice(offset, offset + openWorkspacesBatchLimit).map((id) => ['id', id]));
         const rows = await workspaceRequest<Workspace[]>(context, '/effective?' + query, undefined, controller.signal);
         for (const workspace of rows) summaries.set(workspace.id, workspace);
-        if (controller.signal.aborted || sessionContext.current !== context || workspaceReadVersion.current !== version ||
+        if (controller.signal.aborted || sessionContext.current !== context || workspaceRead.current !== read ||
             directoryEditor.current !== editor) return;
       }
+      // Remember the later read for this UUID even when only the directory editor is open.
+      if (read.id && ids.includes(read.id)) read.batchResult = summaries.get(read.id) ?? null;
       directoryPermissions.current?.(new Map(ids.map((id) => {
         const summary = summaries.get(id);
         return [id, summary ? workspacePermissions(summary) : null];
@@ -457,7 +466,7 @@ function App() {
       }
       if (lifecycleChanged) setDirectoryVersion((version) => version + 1);
     } catch (error) {
-      if (!controller.signal.aborted && sessionContext.current === context && workspaceReadVersion.current === version &&
+      if (!controller.signal.aborted && sessionContext.current === context && workspaceRead.current === read &&
           sessionDenied(error)) invalidateSession();
     } finally {
       if (backgroundWorkspaceRead.current === controller) backgroundWorkspaceRead.current = null;
@@ -467,27 +476,34 @@ function App() {
   async function readWorkspaceMetadata(id: string, signal: AbortSignal) {
     const context = sessionContext.current;
     if (!context) return null;
-    const version = ++workspaceReadVersion.current;
+    const read = beginWorkspaceRead(id);
+    const isCurrent = () => !signal.aborted && sessionContext.current === context && workspaceRead.current === read;
     try {
       const workspace = await workspaceRequest<Workspace>(context, '/' + id, undefined, signal);
-      if (signal.aborted || sessionContext.current !== context || version !== workspaceReadVersion.current) return null;
+      if (!isCurrent()) return null;
+      if (read.batchResult !== undefined) return read.batchResult;
       updateWorkspaceAuthority(workspace);
       setDirectoryVersion((version) => version + 1);
       return workspace;
     } catch (error) {
-      if (signal.aborted || sessionContext.current !== context || version !== workspaceReadVersion.current ||
-          workspaceDenied(error, id)) return null;
+      if (!isCurrent()) return null;
+      if (read.batchResult !== undefined) return read.batchResult;
+      if (workspaceDenied(error, id)) return null;
       throw error;
     }
   }
 
   async function refreshAppliedWorkspace(receipt: AppliedWorkspace, context: string) {
+    if (sessionContext.current !== context) return false;
     backgroundWorkspaceRead.current?.abort();
-    const version = ++workspaceReadVersion.current;
+    const id = receipt.workspace_id;
+    const read = beginWorkspaceRead(id);
+    const refreshedByBatch = () => sessionContext.current === context &&
+      receipt.action !== 'create' && read.batchResult !== undefined;
     try {
-      const id = receipt.workspace_id;
       const data = await workspaceRequest<SystemMap>(context, '/' + id + '/system-map');
-      if (sessionContext.current !== context || version !== workspaceReadVersion.current) return false;
+      if (refreshedByBatch()) return true;
+      if (sessionContext.current !== context || workspaceRead.current !== read) return false;
       if (receipt.action === 'create') {
         const destination = workspacePath(id, 'map');
         if (window.location.pathname !== destination) history.pushState(null, '', destination);
@@ -501,8 +517,8 @@ function App() {
       setDirectoryVersion((version) => version + 1);
       return true;
     } catch (error) {
-      if (sessionContext.current === context && version === workspaceReadVersion.current &&
-          workspaceDenied(error, receipt.workspace_id)) return null;
+      if (refreshedByBatch()) return true;
+      if (sessionContext.current === context && workspaceRead.current === read && workspaceDenied(error, id)) return null;
       return false;
     }
   }
@@ -550,7 +566,7 @@ function App() {
 
   async function checkSession() {
     if (busy.current) return;
-    workspaceReadVersion.current++;
+    beginWorkspaceRead();
     busy.current = true;
     setRevalidating(true);
     try {

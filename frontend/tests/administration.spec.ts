@@ -159,6 +159,145 @@ test('Workspace lifecycle preserves drafts, open tabs and access across sessions
   }
 });
 
+for (const batchFirst of [true, false]) {
+  test(`Workspace lifecycle orders directory reads when the ${batchFirst ? 'batch' : 'refresh'} arrives first`, async ({
+    page, browser, baseURL,
+  }) => {
+    await signInAsAdministrator(page);
+    const suffix = randomUUID().slice(0, 8);
+    const name = 'Lifecycle race ' + suffix;
+    const login = 'lifecycle-race-' + suffix;
+    const initial = 'isolated-initial-' + randomUUID();
+    const api = '/api/auth/workspaces';
+    const admin = '/api/auth/administration';
+    const otherContext = await browser.newContext({ baseURL });
+
+    async function workspaceClient(actor: Page) {
+      const { settings_context } = await (await actor.request.get('/api/auth/protected')).json();
+      const headers = { origin: baseURL!, 'X-NetMap-CSRF': '1', 'X-NetMap-Settings-Context': settings_context };
+      return {
+        get: async (url: string) => {
+          const response = await actor.request.get(url, { headers });
+          expect(response.ok()).toBe(true);
+          return response.json();
+        },
+        post: async (url: string, data: object) => {
+          const response = await actor.request.post(url, {
+            headers, data: { ...data, operation_id: randomUUID(), confirmed: true },
+          });
+          expect(response.ok()).toBe(true);
+          const outcome = await response.json();
+          expect(outcome.status).toBe('applied');
+          return outcome;
+        },
+      };
+    }
+
+    const mapCaptured = Promise.withResolvers<void>();
+    const batchCaptured = Promise.withResolvers<void>();
+    const releaseMap = Promise.withResolvers<void>();
+    const releaseBatch = Promise.withResolvers<void>();
+    try {
+      const owner = await workspaceClient(page);
+      const user = await owner.post(admin, { action: 'create_user', login, initial_password: initial });
+      await owner.post(admin, { action: 'set_app_access', group_id: user.group_id, granted: true });
+      const { workspace_id: workspace } = await owner.post(api, { action: 'create', metadata: { name } });
+      const path = api + '/' + workspace;
+      await owner.post(path + '/access', { group_id: user.group_id, expected_revision: null, role: 'owner' });
+      const other = await otherContext.newPage();
+      await other.goto('/start');
+      await signIn(other, login, initial);
+      await replacePassword(other, initial, 'isolated-password-' + randomUUID());
+      const secondOwner = await workspaceClient(other);
+
+      await page.bringToFront();
+      await page.getByRole('button', { name: 'Сети', exact: true }).click();
+      const filter = page.getByRole('combobox', { name: 'Состояние' });
+      await filter.selectOption('all');
+      const search = page.getByRole('searchbox', { name: 'Поиск сети по названию' });
+      await search.fill(name);
+      const row = page.locator(`tr[data-workspace-id="${workspace}"]`);
+      const edit = row.getByRole('button', { name: 'Изменить свойства' });
+      await expect(edit).toBeVisible();
+      await page.clock.install();
+      await page.clock.pauseAt(new Date(Date.now() + 500));
+      const firstBatch = page.waitForResponse((response) =>
+        response.url().includes(api + '/effective?') && response.ok());
+      await edit.click();
+      await firstBatch;
+      await expect(page.getByRole('tab', { name, exact: true })).toHaveCount(0);
+      const editor = page.getByRole('dialog', { name: 'Изменить свойства' });
+      const description = editor.getByLabel('Описание (необязательно)');
+      await description.fill('Черновик во время гонки');
+      const transition = editor.locator('.workspace-lifecycle button');
+      const lifecycle = editor.locator('.workspace-lifecycle');
+
+      await page.route('**' + path + '/system-map', async (route) => {
+        const response = await route.fetch();
+        expect((await response.json()).workspace.active).toBe(false);
+        mapCaptured.resolve();
+        await releaseMap.promise;
+        await route.fulfill({ response });
+      });
+      page.once('dialog', (dialog) => dialog.accept());
+      await transition.press('Enter');
+      await mapCaptured.promise;
+      const archived = await secondOwner.get(path);
+      expect(archived.active).toBe(false);
+      await secondOwner.post(api, {
+        action: 'restore', workspace_id: workspace, expected_lifecycle_revision: archived.lifecycle_revision,
+      });
+
+      await page.route((url) => url.pathname === api + '/effective' && url.searchParams.getAll('id').includes(workspace),
+        async (route) => {
+          const response = await route.fetch();
+          expect(await response.json()).toMatchObject([{ id: workspace, active: true, role: 'owner' }]);
+          batchCaptured.resolve();
+          await releaseBatch.promise;
+          await route.fulfill({ response });
+        });
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await batchCaptured.promise;
+      if (batchFirst) {
+        const directoryReload = page.waitForRequest((request) => {
+          const url = new URL(request.url());
+          return url.pathname === api && url.searchParams.get('q') === name;
+        });
+        releaseBatch.resolve();
+        await page.clock.resume();
+        await directoryReload;
+        releaseMap.resolve();
+      } else {
+        releaseMap.resolve();
+        await expect(lifecycle).toContainText('Состояние · Архивная');
+        await expect(transition).toBeEnabled();
+        releaseBatch.resolve();
+      }
+
+      await expect(editor.getByText('Изменение сети применено.', { exact: true })).toBeVisible();
+      await expect(transition).toBeEnabled();
+      await expect(lifecycle).toContainText('Состояние · Активная');
+      await expect(transition).toHaveText('Архивировать');
+      await expect(transition).toBeFocused();
+      await expect(description).toHaveValue('Черновик во время гонки');
+      await expect(page.getByRole('tab', { name, exact: true })).toHaveCount(0);
+      page.once('dialog', (dialog) => dialog.accept());
+      await transition.press('Escape');
+      await expect(edit).toBeFocused();
+      await expect(row.getByRole('cell', { name: 'Активная', exact: true })).toBeVisible();
+      if (!batchFirst) await page.clock.resume();
+      await filter.selectOption('archived');
+      await expect(row).toHaveCount(0);
+      await filter.selectOption('active');
+      await expect(row.getByRole('cell', { name: 'Активная', exact: true })).toBeVisible();
+    } finally {
+      releaseMap.resolve();
+      releaseBatch.resolve();
+      await otherContext.close();
+    }
+  });
+}
+
 test('Workspace access follows effective roles across independent browser sessions', async ({
   page, browser, baseURL,
 }, info) => {
