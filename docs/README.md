@@ -21,6 +21,7 @@
 ## Приёмка и OPEN
 
 - Инженерная проверка — [L1](L1_CONNECTIVITY.md), [регрессии G1](acceptance/G1_REGRESSIONS.md), [эталонная сеть](L1_REFERENCE_NETWORK.md).
+- Общая библиотека — [начальные типы окончаний и их источники](r02/port-type-presets.md).
 - Проверка пользовательского пути — [UX/IA](UX_IA_CONTRACT.md), [команды](acceptance/COMMANDS.md), [сценарии](acceptance/SCENARIOS.md), [критерии G2](acceptance/ACCEPTANCE.md), [адресация FN](acceptance/FIELD_NOTES_MAP.md).
 - Профилирование — [baseline PERF-003 и воспроизведение](L1_TRACE_PERF_01.md).
 - Технологический контракт — [TECH-01](open/TECH-01.md), оставшиеся вопросы — [OPEN](OPEN_DECISIONS.md).

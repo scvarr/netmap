@@ -63,7 +63,7 @@ def failing_audit(engine, kind):
     assert kind in {
         "admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout",
         "auth_policy_change", "local_administration", "workspace_metadata", "workspace_access", "workspace_lifecycle",
-        "library_change",
+        "library_change", "library_seeded",
     }
     execute(engine, f"""
         CREATE FUNCTION integration_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -109,7 +109,9 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0010"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0011"
+        assert scalar(engine, "SELECT count(*) FROM port_types") == 77
+        assert event_count(engine, "library_seeded") == 1
         with engine.connect() as conn:
             row = conn.execute(text("""
                 SELECT password_hash, must_change_password, current_password_failures, current_password_until
@@ -138,8 +140,9 @@ def deployed():
 
         with failing_audit(engine, "admin_bootstrapped"):
             assert command("app.auth_admin", "bootstrap").returncode != 0
-        for table in ("local_users", "app_groups", "app_roles", "app_role_assignments", "security_audit"):
+        for table in ("local_users", "app_groups", "app_roles", "app_role_assignments"):
             assert scalar(engine, f"SELECT count(*) FROM {table}") == 0
+        assert scalar(engine, "SELECT kind FROM security_audit") == "library_seeded"
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             assert list(pool.map(lambda _: admin("bootstrap"), range(4))) == ["ready"] * 4
@@ -810,7 +813,7 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         """, admin=ADMIN_ID, receipt=administration_id)
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
-        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0010"
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0011"
         assert admin("bootstrap", changes=env) == "ready"
         assert scalar(historic, "SELECT password_hash FROM local_users") == "existing-hash"
         assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
@@ -1866,7 +1869,7 @@ def test_workspace_roles_and_lifecycle_migrate_existing_identity(deployed):
         assert row.lifecycle_revision == lifecycle_revision
         assert scalar(historic, "SELECT role FROM library_assignments WHERE group_id = :group",
                       group=ADMIN_GROUP_ID) == "administrator"
-        assert scalar(historic, "SELECT count(*) FROM port_types") == 0
+        assert scalar(historic, "SELECT count(*) FROM port_types") == 77
     finally:
         historic.dispose()
         with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
@@ -1893,6 +1896,75 @@ def library_administrator(client):
     assert change(client, LOCAL_PASSWORD).status_code == 200
     bind_administration(client)
     assert client.get(LIBRARY + "/authority").json() == "administrator"
+
+
+def test_library_presets_migrate_once_and_preserve_existing_port_types(deployed):
+    database = "netmap_r0201_presets_upgrade"
+    with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("CREATE DATABASE netmap_r0201_presets_upgrade"))
+    historic = create_engine(deployed.url.set(database=database), hide_parameters=True)
+    env = {"POSTGRES_DB": database}
+    try:
+        assert command("alembic", "upgrade", "g2_0010", changes=env).returncode == 0
+        identity, revision = uuid4(), uuid4()
+        execute(historic, """
+            INSERT INTO port_types (id, name, medium, members, description, color, active, revision)
+            VALUES (:id, 'RJ45', 'COPPER', ARRAY['Existing'], 'User definition', '#112233', false, :revision)
+        """, id=identity, revision=revision)
+        with failing_audit(historic, "library_seeded"):
+            assert command("alembic", "upgrade", "head", changes=env).returncode != 0
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0010"
+        assert scalar(historic, "SELECT count(*) FROM port_types") == 1
+
+        assert command("alembic", "upgrade", "head", changes=env).returncode == 0
+        with historic.connect() as conn:
+            row = conn.execute(text("""
+                SELECT id, revision, name, medium, members, description, color, active
+                FROM port_types WHERE id = :id
+            """), {"id": identity}).one()
+        assert tuple(row) == (identity, revision, "RJ45", "COPPER", ["Existing"], "User definition", "#112233", False)
+        assert scalar(historic, "SELECT count(*) FROM port_types WHERE name = 'RJ45'") == 2
+        assert scalar(historic, "SELECT count(*) FROM port_types") == 78
+        assert scalar(historic, """
+            SELECT library_change FROM security_audit
+            WHERE kind = 'library_seeded' AND actor_id IS NULL AND library_operation_id IS NULL
+        """) == {"scope": "library", "migration": "g2_0011", "count": 77}
+        assert command("alembic", "check", changes=env).returncode == 0
+    finally:
+        historic.dispose()
+        with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.execute(text("DROP DATABASE netmap_r0201_presets_upgrade"))
+
+
+def test_library_presets_support_normal_lifecycle_and_do_not_reappear(engine):
+    with browser() as client:
+        library_administrator(client)
+        rows = client.get(PORT_LIST).json()["items"]
+        rows = {row["name"]: row for row in rows}
+        assert rows["MPO 8 (4+4)"]["members"] == ["1", "2", "3", "4", "9", "10", "11", "12"]
+        assert rows["MPO 72"]["cardinality"] == 72
+        row = rows["RJ45"]
+        assert row["id"] == "f99f45aa-6ebe-47cd-9721-0179348ecc35"
+        assert row["members"] == ["1"] and row["medium"] == "COPPER"
+        path = f"{PORT_LIST}/{row['id']}"
+        data = {field: row[field] for field in ("name", "medium", "members", "description", "color")}
+        data.update(name="Edited preset", color="#123ABC")
+        for action in ("edit", "archive", "restore", "delete"):
+            args = {"data": data} if action == "edit" else {}
+            result = library_change(client, action, id=row["id"], expected_revision=row["revision"], **args)
+            assert result.json()["status"] == "applied"
+            if action != "delete":
+                current = client.get(path).json()
+                assert current["id"] == row["id"] and current["revision"] != row["revision"]
+                assert current["active"] == (action != "archive")
+                assert current["name"] == data["name"] and current["color"] == data["color"]
+                row = current
+        assert client.get(path).status_code == 404
+        assert command("alembic", "upgrade", "head").returncode == 0
+        assert admin("bootstrap") == "ready"
+        assert admin("bootstrap") == "ready"
+        assert client.get(path).status_code == 404
+        assert event_count(engine, "library_seeded") == 1
 
 
 def test_library_port_types_identity_structure_lifecycle_and_receipts(engine):
@@ -1934,7 +2006,8 @@ def test_library_port_types_identity_structure_lifecycle_and_receipts(engine):
         path = f"{PORT_LIST}/{identifier}"
         row = client.get(path).json()
         duplicates = client.get(PORT_LIST, params={"q": "lc duplex"}).json()["items"]
-        assert len(duplicates) == 2 and len({item["id"] for item in duplicates}) == 2
+        assert len(duplicates) == 3 and len({item["id"] for item in duplicates}) == 3
+        assert {item["color"] for item in duplicates} == {"#A34875", "#A0B1C2"}
         edits = dict(id=identifier, expected_revision=row["revision"], data=PORT_DATA)
         with ThreadPoolExecutor(max_workers=2) as pool:
             statuses = list(pool.map(lambda value: library_change(client, "edit", **(edits | {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { version } from '../package.json';
 import { administrationMessages } from './administration-i18n';
 import type { Copy, Locale, Theme } from './i18n';
@@ -24,8 +24,8 @@ type Account = {
   start: () => void; settings: () => void; change: () => void; logout: () => void;
 };
 
-function CommandPopup({ id, label, name, className, busy, children }: {
-  id: string; label: string; name?: string; className: string; busy: boolean;
+function CommandPopup({ id, label, name, alignEnd = false, busy, children }: {
+  id: string; label: string; name?: string; alignEnd?: boolean; busy: boolean;
   children: (run: (action: () => void) => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -38,18 +38,57 @@ function CommandPopup({ id, label, name, className, busy, children }: {
     setOpen(false);
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
-    popup.current?.querySelector<HTMLElement>('button, [tabindex="-1"]')?.focus();
+    const root = container.current!;
+    const button = trigger.current!;
+    const menu = popup.current!;
+    const viewport = window.visualViewport;
+    function place() {
+      const bounds = button.getBoundingClientRect();
+      const anchor = root.getBoundingClientRect();
+      const styles = getComputedStyle(root);
+      const margin = Number.parseFloat(styles.getPropertyValue('--space')) || 0;
+      const gap = Number.parseFloat(styles.getPropertyValue('--gap')) || 0;
+      const left = (viewport?.offsetLeft ?? 0) + margin;
+      const right = left + (viewport?.width ?? document.documentElement.clientWidth) - 2 * margin;
+      const top = (viewport?.offsetTop ?? 0) + margin;
+      const bottom = top + (viewport?.height ?? document.documentElement.clientHeight) - 2 * margin;
+      menu.style.setProperty('--popup-max-width', Math.max(0, right - left) + 'px');
+      const width = menu.getBoundingClientRect().width;
+      const start = alignEnd ? bounds.right - width : bounds.left;
+      menu.style.setProperty('--popup-left', Math.max(left, Math.min(start, right - width)) - anchor.left + 'px');
+      const below = bottom - anchor.bottom - gap;
+      const above = anchor.top - top - gap;
+      const opensAbove = below < menu.scrollHeight && above > below;
+      menu.dataset.above = String(opensAbove);
+      menu.style.setProperty('--popup-max-height', Math.max(0, opensAbove ? above : below) + 'px');
+    }
+    place();
+    menu.querySelector<HTMLElement>('button, [tabindex="-1"]')?.focus();
     function outside(event: PointerEvent) {
       if (event.target instanceof Node && !container.current?.contains(event.target)) dismiss();
     }
+    const observer = new ResizeObserver(place);
+    observer.observe(root);
+    observer.observe(menu);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place);
+    viewport?.addEventListener('resize', place);
+    viewport?.addEventListener('scroll', place);
     document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
-  }, [open]);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place);
+      viewport?.removeEventListener('resize', place);
+      viewport?.removeEventListener('scroll', place);
+      document.removeEventListener('pointerdown', outside);
+    };
+  }, [open, alignEnd]);
 
   return (
-    <div className={`command-popup ${className}`} ref={container}
+    <div className="command-popup" data-align-end={alignEnd || undefined} ref={container}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -138,16 +177,15 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
               aria-disabled={account.busy || undefined} onClick={(event) => followStart(event, account)}>{brand}</a>
             <button type="button" className="command" aria-disabled={account.busy || undefined}
               onClick={account.networks.open}>{account.networks.label}</button>
-            {account.catalogs && <CommandPopup id="catalog-actions" label={account.catalogs.menu}
-              className="catalog-menu" busy={account.busy}>
+            {account.catalogs && <CommandPopup id="catalog-actions" label={account.catalogs.menu} busy={account.busy}>
               {(run) => <button type="button" onClick={() => run(account.catalogs!.open)}>{account.catalogs!.label}</button>}
             </CommandPopup>}
             {account.administration.length > 0 && <CommandPopup id="administration-actions"
-              label={administrationMessages[locale].menu} className="administration-menu" busy={account.busy}>
+              label={administrationMessages[locale].menu} busy={account.busy}>
               {(run) => account.administration.map((entry) => <button type="button" key={entry.label}
                 onClick={() => run(entry.open)}>{entry.label}</button>)}
             </CommandPopup>}
-            <CommandPopup id="window-actions" label={copy.windows} className="windows-menu" busy={account.busy}>
+            <CommandPopup id="window-actions" label={copy.windows} busy={account.busy}>
               {(run) => account.tabs.length ? account.tabs.map((tab) => <div className="window-actions-row"
                 data-active={tab.active} key={tab.id}>
                 <button type="button" className="command window-activate" aria-current={tab.active || undefined}
@@ -158,7 +196,7 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
             <button type="button" className="command" aria-disabled={account.busy || undefined}
               onClick={account.settings}>{copy.settings}</button>
           </nav>
-          <CommandPopup id="user-actions" label={account.login} className="user-menu"
+          <CommandPopup id="user-actions" label={account.login} alignEnd
             name={`${copy.userMenu}: ${account.login}`} busy={account.busy}>
             {(run) => <>
               <div className="account-summary"><strong>{account.login}</strong><span>{copy.localAccount}</span></div>

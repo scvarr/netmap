@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { WorkspaceDialog } from './workspace-surfaces';
+import { ColorField } from './color-field';
 import { SearchCombobox } from './search-combobox';
 import { workspaceMessages } from './workspace-i18n';
 import { libraryMessages } from './library-i18n';
@@ -464,8 +465,10 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
             setEditor({ ...editor, values: { ...editor.values, medium: event.target.value as PortInput['medium'] } })}>
             <option value="COPPER">{copy.copper}</option><option value="FIBER">{copy.fiber}</option>
           </select></label>
-          <label>{copy.color}<input required pattern="#[0-9a-fA-F]{6}" value={editor.values.color}
-            onChange={(event) => setEditor({ ...editor, values: { ...editor.values, color: event.target.value } })} /></label>
+          <ColorField value={editor.values.color}
+            onChange={(color) => setEditor({ ...editor, values: { ...editor.values, color } })}
+            copy={{ label: copy.color, palette: copy.colorPalette, custom: copy.customColor,
+              hex: copy.hexColor, invalid: copy.colorFormat }} />
           <label>{copy.members}<textarea required rows={4} value={editor.members} aria-describedby="port-members-hint"
             onChange={(event) => setEditor({ ...editor, members: event.target.value })} /></label>
           <small id="port-members-hint">{copy.memberHint}</small>
