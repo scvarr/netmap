@@ -9,6 +9,8 @@ const ru = {
   access: 'Доступ к библиотеке', assign: 'Изменить назначение', grant: 'Назначить права', group: 'Группа', role: 'Набор прав',
   auditor: 'Аудитор', operator: 'Оператор', administrator: 'Администратор', none: 'Без назначения',
   name: 'Название', description: 'Описание', color: 'Цвет', medium: 'Среда', members: 'Обозначения каналов',
+  properties: 'Свойства типа окончания', rowActions: 'Действия', closeProperties: 'Закрыть свойства',
+  copyUuid: 'Копировать UUID', uuidCopied: 'UUID скопирован.', copyFailed: 'Скопируйте UUID из поля.',
   colorPalette: 'Палитра', customColor: 'Произвольный цвет', hexColor: 'Цвет HEX', colorFormat: 'Формат #RRGGBB.',
   cardinality: 'Количество каналов', state: 'Состояние', active: 'Активные', archived: 'Архивные', all: 'Все',
   activeStatus: 'Активен', archivedStatus: 'В архиве',
@@ -33,7 +35,7 @@ const ru = {
   noUsage: 'В этом выпуске типы окончаний ещё не используются конструкциями.',
   working: 'Ожидание исхода…',
 };
-type LibraryCopy = Record<keyof typeof ru, string>;
+export type LibraryCopy = Record<keyof typeof ru, string>;
 const en: LibraryCopy = {
   menu: 'Catalogs', title: 'Termination types', close: 'Close termination types',
   create: 'Create', edit: 'Edit', archive: 'Archive', restore: 'Restore', delete: 'Delete',
@@ -43,6 +45,8 @@ const en: LibraryCopy = {
   access: 'Library access', assign: 'Change assignment', grant: 'Grant access', group: 'Group', role: 'Permission set',
   auditor: 'Auditor', operator: 'Operator', administrator: 'Administrator', none: 'Unassigned',
   name: 'Name', description: 'Description', color: 'Color', medium: 'Medium', members: 'Channel labels',
+  properties: 'Termination type properties', rowActions: 'Actions', closeProperties: 'Close properties',
+  copyUuid: 'Copy UUID', uuidCopied: 'UUID copied.', copyFailed: 'Copy the UUID from the field.',
   colorPalette: 'Palette', customColor: 'Custom color', hexColor: 'HEX color', colorFormat: 'Use #RRGGBB format.',
   cardinality: 'Channel count', state: 'State', active: 'Active', archived: 'Archived', all: 'All',
   activeStatus: 'Active', archivedStatus: 'Archived',

@@ -4,6 +4,8 @@ import { ColorField } from './color-field';
 import { SearchCombobox } from './search-combobox';
 import { workspaceMessages } from './workspace-i18n';
 import { libraryMessages } from './library-i18n';
+import { PortTypeProperties } from './port-type-properties';
+import { PortTypeTable } from './port-type-table';
 import {
   LibraryError, libraryIntentKey, libraryRequest, libraryRoute, librarySessionDenied,
   type Action, type Change, type Group, type LibraryDeniedScope, type LibraryRole, type Outcome, type Page,
@@ -20,7 +22,7 @@ type Notice = keyof (typeof libraryMessages)['en'];
 
 const selectedFromUrl = () => {
   const id = new URLSearchParams(location.search).get('id');
-  return id && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : null;
+  return id && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : null;
 };
 function readTableContext(login: string): { q: string; state: string; sort: string; cursors: string[] } {
   const saved = history.state?.portTypes;
@@ -42,6 +44,8 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   const [selected, setSelected] = useState(selectedFromUrl);
   const [initialTable] = useState(() => readTableContext(login));
   const [detail, setDetail] = useState<PortType | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailRetry, setDetailRetry] = useState(0);
   const [q, setQ] = useState(initialTable.q);
   const [groupQ, setGroupQ] = useState('');
   const [state, setState] = useState(initialTable.state);
@@ -56,6 +60,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   const [listError, setListError] = useState(false);
   const [version, setVersion] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const showProperties = visible && !groups && !editor;
   const [confirmation, setConfirmation] = useState<Change | null>(null);
   const [operation, setOperation] = useState(() => readTrackedIntent(key));
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -68,10 +73,13 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   const firstGroupField = useRef<HTMLSelectElement>(null);
   const firstPortField = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const table = useRef<HTMLDivElement>(null);
+  const pendingRowFocus = useRef<string | null>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const invalidUuid = useRef<string | null>(null);
   const wasConfirming = useRef(false);
   const assignmentReads = useRef<AbortController | null>(null);
+  const conflictRead = useRef<AbortController | null>(null);
 
   function closeAssignments() {
     assignmentReads.current?.abort();
@@ -90,6 +98,10 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
         closeAssignments();
         setEditor(null);
       }
+      if (denied === 'write') {
+        conflictRead.current?.abort();
+        setEditor(null);
+      }
       onDenied(denied);
       setConfirmation(null);
       if (denied === 'catalog') {
@@ -103,6 +115,8 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   }
 
   function choose(id: string | null, replace = false) {
+    setDetail(null);
+    setDetailError(null);
     setSelected(id);
     if (location.pathname !== libraryRoute) return;
     const url = id ? libraryRoute + '?id=' + id : libraryRoute;
@@ -121,19 +135,23 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
     const pop = () => {
       if (location.pathname !== libraryRoute) return;
       const saved = readTableContext(login);
-      setSelected(selectedFromUrl()); setQ(saved.q); setState(saved.state); setSort(saved.sort); setCursors(saved.cursors);
+      const id = selectedFromUrl();
+      if (id) closeAssignments();
+      if (!busy.current) closeEditor();
+      setSelected(id); setQ(saved.q); setState(saved.state); setSort(saved.sort); setCursors(saved.cursors);
     };
     window.addEventListener('popstate', pop);
     if (operation && canWrite) void checkOutcome(operation);
     return () => {
       live.current = false;
       assignmentReads.current?.abort();
+      conflictRead.current?.abort();
       window.removeEventListener('popstate', pop);
     };
   }, [context]);
 
   useEffect(() => {
-    if (!visible) { setConfirmation(null); setEditor(null); }
+    if (!visible) { conflictRead.current?.abort(); setConfirmation(null); setEditor(null); }
     else if (selected && !location.search && selected !== invalidUuid.current) choose(selected, true);
   }, [visible]);
 
@@ -141,6 +159,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
     if (!canAdminister) closeAssignments();
     if (!canWrite || (!canAdminister && (editor?.kind === 'group' ||
         (editor?.kind === 'lifecycle' && editor.action === 'delete')))) {
+      conflictRead.current?.abort();
       setEditor(null);
       setConfirmation(null);
     }
@@ -180,20 +199,38 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   }, [context, visible, groups, q, groupQ, state, sort, cursors, groupCursors, version]);
 
   useEffect(() => {
-    if (!visible || !selected || groups) { setDetail(null); return; }
+    setDetail(null);
+    setDetailError(null);
+    if (!showProperties || !selected) return;
     const controller = new AbortController();
     void libraryRequest<PortType>(context, '/port-types/' + selected, controller.signal).then((value) => {
-      if (!controller.signal.aborted) setDetail(value);
+      if (!controller.signal.aborted && value.id === selected) setDetail(value);
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (error instanceof LibraryError && error.code === 'port_type_missing') {
         invalidUuid.current = selected;
         choose(null, true);
-      }
+      } else setDetailError(selected);
       handleError(error, 'catalog');
     });
     return () => controller.abort();
-  }, [context, selected, groups, visible, version]);
+  }, [context, selected, showProperties, version, detailRetry]);
+
+  function portNameButton(id: string) {
+    return table.current?.querySelector<HTMLButtonElement>(`[data-port-id="${id}"] .port-name`);
+  }
+
+  function focusPort(id: string) {
+    const trigger = portNameButton(id);
+    pendingRowFocus.current = !trigger && table.current?.getAttribute('aria-busy') === 'true' ? id : null;
+    (trigger ?? search.current)?.focus();
+  }
+
+  useEffect(() => {
+    if (loading || !pendingRowFocus.current) return;
+    if (document.activeElement === search.current) portNameButton(pendingRowFocus.current)?.focus();
+    pendingRowFocus.current = null;
+  }, [loading]);
 
   function finish(id: string, value: Outcome) {
     if (!live.current) return;
@@ -210,8 +247,12 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
     setVersion((previous) => previous + 1);
     if (value.status === 'applied') {
       setEditor(null);
-      if (value.action === 'create' || value.action === 'edit') choose(value.id);
-      if (value.action === 'delete' && value.id === selected) choose(null, true);
+      if (value.action === 'delete') {
+        focus.current = search.current;
+        if (value.id === selected) choose(null, true);
+      } else if (value.action === 'archive' || value.action === 'restore') {
+        focus.current = state === 'all' && value.id ? portNameButton(value.id) ?? search.current : search.current;
+      }
       if (value.action === 'assign') onDenied();
     }
     if (value.status === 'revision_conflict') {
@@ -255,7 +296,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
       }
       setConfirmation(null);
       if (editor?.kind === 'lifecycle') setEditor(null);
-      handleError(error);
+      handleError(error, confirmation.action === 'assign' || confirmation.action === 'delete' ? 'assignments' : 'write');
       if (!definitive && !librarySessionDenied(error)) setNotice('unknown');
     } finally {
       busy.current = false;
@@ -282,6 +323,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
 
   function closeEditor() {
     if (busy.current) return;
+    conflictRead.current?.abort();
     setEditor(null);
     setConfirmation(null);
   }
@@ -317,11 +359,14 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   }, [context]);
 
   async function inspectPort(row: PortType) {
+    conflictRead.current?.abort();
+    const controller = new AbortController();
+    conflictRead.current = controller;
     try {
-      const current = await libraryRequest<PortType>(context, '/port-types/' + row.id);
-      if (live.current) setEditor((draft) => draft?.kind === 'port' && draft.row?.id === row.id
+      const current = await libraryRequest<PortType>(context, '/port-types/' + row.id, controller.signal);
+      if (!controller.signal.aborted && current.id === row.id) setEditor((draft) => draft?.kind === 'port' && draft.row?.id === row.id
         ? { ...draft, current } : draft);
-    } catch (error) { handleError(error, 'catalog'); }
+    } catch (error) { if (!controller.signal.aborted) handleError(error, 'catalog'); }
   }
 
   useEffect(() => {
@@ -378,7 +423,9 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
         }}>{copy.forget}</button>
       </>}
     </div>
-    <div className="administration-table" aria-busy={loading}>
+    <div ref={table} className="administration-table" aria-busy={loading}
+      role={groups ? undefined : 'region'} aria-label={groups ? undefined : copy.title}
+      tabIndex={groups ? undefined : 0}>
       {groups ? <table>
         <thead><tr><th scope="col">{copy.group}</th><th scope="col">{copy.role}</th><th scope="col"><span className="sr-only">{copy.assign}</span></th></tr></thead>
         <tbody>{groupPage?.items.map((group) => <tr key={group.group_id}>
@@ -386,18 +433,11 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
           <td><button type="button" disabled={editBlocked || group.protected} onClick={(event) =>
             open(event, { kind: 'group', group, selection: group.role })}>{copy.assign}</button></td>
         </tr>)}</tbody>
-      </table> : <table>
-        <thead><tr>{(['name', 'medium', 'members', 'cardinality', 'state'] as const).map((field) =>
-          <th key={field} scope="col">{copy[field]}</th>)}</tr></thead>
-        <tbody>{page?.items.map((row) => <tr key={row.id} data-selected={selected === row.id}>
-          <th scope="row"><button type="button" aria-pressed={selected === row.id}
-            aria-disabled={loading || undefined} onClick={() => { if (!loading) choose(row.id); }}>
-            {row.name}</button><small>{row.id}</small></th>
-          <td>{copy[row.medium === 'COPPER' ? 'copper' : 'fiber']}</td>
-          <td className="port-members">{row.members.join(', ')}</td><td>{row.cardinality}</td>
-          <td>{copy[row.active ? 'activeStatus' : 'archivedStatus']}</td>
-        </tr>)}</tbody>
-      </table>}
+      </table> : <PortTypeTable rows={page?.items ?? []} selected={selected} copy={copy}
+        canWrite={canWrite} canAdminister={canAdminister} loading={loading} editBlocked={editBlocked}
+        boundaryNames={[cursors.at(-1), page?.next_cursor].flatMap((cursor) => cursor ? [cursor.slice(37)] : [])}
+        openProperties={choose} edit={openPort}
+        lifecycle={(event, row, action) => open(event, { kind: 'lifecycle', row, action })} />}
       {!loading && !listError && currentPage?.items.length === 0 && <p>{copy.empty}</p>}
     </div>
     <div className="workspace-actions">
@@ -407,24 +447,11 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
         if (currentPage?.next_cursor) setHistoryCursors([...historyCursors, currentPage.next_cursor]);
       }}>{copy.next}</button>
     </div>
-    {!groups && currentPort && <div className="workspace-current-metadata">
-      <strong>{currentPort.name}</strong><small>{currentPort.id}</small>
-      <dl>
-        <dt>{copy.description}</dt><dd>{currentPort.description || '—'}</dd>
-        <dt>{copy.medium}</dt><dd>{copy[currentPort.medium === 'COPPER' ? 'copper' : 'fiber']}</dd>
-        <dt>{copy.members}</dt><dd>{currentPort.members.join(', ')}</dd>
-        <dt>{copy.color}</dt><dd>{currentPort.color}</dd>
-        <dt>{copy.state}</dt><dd>{copy[currentPort.active ? 'activeStatus' : 'archivedStatus']}</dd>
-      </dl>
-      <p>{copy.noUsage}</p>
-      {canWrite && <div className="workspace-actions">
-        <button type="button" disabled={editBlocked} onClick={(event) => openPort(event, currentPort)}>{copy.edit}</button>
-        {([currentPort.active ? 'archive' : 'restore', ...(canAdminister ? ['delete'] : [])] as Action[]).map((action) =>
-          <button key={action} type="button" disabled={editBlocked} onClick={(event) =>
-            open(event, { kind: 'lifecycle', row: currentPort, action })}>{copy[action]}</button>)}
-      </div>}
-    </div>}
-    {editor && visible && (editor.kind !== 'group' || groups) &&
+    {showProperties && selected &&
+      <PortTypeProperties key={selected} row={currentPort} error={detailError === selected} copy={copy}
+        close={() => choose(null)} retry={() => setDetailRetry((previous) => previous + 1)}
+        restoreFocus={() => focusPort(selected)} />}
+    {editor && canWrite && visible && (editor.kind !== 'group' || groups) &&
       (editor.kind !== 'lifecycle' || editor.action !== 'delete' || canAdminister) &&
       <WorkspaceDialog title={title} descriptionId={confirmation
         ? editor.kind === 'lifecycle' ? 'library-confirm-target library-confirm-impact' : 'library-confirm-target'

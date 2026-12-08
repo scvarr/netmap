@@ -142,7 +142,10 @@ for (const locale of ['ru', 'en'] as const) {
     await hex.fill('#12ab34');
     await dialog.getByRole('button', { name: ru ? 'Продолжить' : 'Continue', exact: true }).click();
     await dialog.getByRole('button', { name: ru ? 'Подтвердить' : 'Confirm', exact: true }).click();
-    await expect(page.locator('.workspace-current-metadata')).toContainText('#12AB34');
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('searchbox').fill(name);
+    await button(page, (ru ? 'Свойства типа окончания' : 'Termination type properties') + ' · ' + name).click();
+    await expect(dialog).toContainText('#12AB34');
     expect(posts).toBe(1);
   });
 }

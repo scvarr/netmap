@@ -49,7 +49,7 @@ export async function libraryRequest<T>(context: string, suffix: string, signal?
 
 type Authority = { status: 'loading' | 'unavailable' | 'denied' } |
   { status: 'ready'; role: LibraryRole };
-export type LibraryDeniedScope = 'catalog' | 'assignments';
+export type LibraryDeniedScope = 'catalog' | 'assignments' | 'write';
 
 export function useLibraryAuthority(context: string | undefined, onSessionChanged: () => void) {
   const [snapshot, setSnapshot] = useState<{ context: string; authority: Authority }>();
@@ -103,7 +103,7 @@ export function useLibraryAuthority(context: string | undefined, onSessionChange
         setSnapshot((previous) => {
           if (denied === 'catalog') return { context, authority: { status: 'denied' } };
           if (previous?.context === context && previous.authority.status === 'ready' &&
-              previous.authority.role === 'administrator') {
+              (denied === 'write' || previous.authority.role === 'administrator')) {
             return { context, authority: { status: 'ready', role: 'auditor' } };
           }
           return previous;

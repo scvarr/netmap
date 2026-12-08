@@ -404,9 +404,78 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .library-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-inline-start: auto; }
 .library-filters input { width: auto; flex: 1 1 auto; }
 .library-feedback { min-block-size: 1lh; }
-.library-catalog tr[data-selected="true"] { background: var(--over); }
-.library-catalog :is(small, .port-members) { overflow-wrap: anywhere; }
-.library-catalog .port-members { min-inline-size: calc(4 * var(--control)); }
+.library-catalog small { overflow-wrap: anywhere; }
+.port-type-table { table-layout: fixed; min-inline-size: calc(27 * var(--control)); }
+.port-type-table .port-name-column { width: 36%; }
+.port-type-table .port-medium { width: calc(4 * var(--control)); }
+.port-type-table .port-count, .port-type-table .port-state { width: calc(4.5 * var(--control)); }
+.port-type-table .port-commands { width: calc(2 * var(--control) + 2 * var(--space)); }
+.port-type-table .port-commands[data-admin="true"] { width: calc(3 * var(--control) + 2 * var(--space)); }
+.port-type-table tbody :is(td, th) { padding-block: 0; height: var(--control); }
+.port-type-table tr[data-selected="true"] { background: var(--over); }
+.port-title, .catalog-row-actions, .port-property-color { display: flex; align-items: center; }
+.port-title, .port-property-color { gap: var(--gap); }
+.port-swatch {
+  display: inline-block;
+  flex: none;
+  inline-size: var(--command-icon);
+  block-size: var(--command-icon);
+  border: 1px solid var(--control-border);
+  border-radius: var(--desktop-radius);
+}
+.port-name, .catalog-icon-button {
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  outline-offset: -2px;
+}
+.port-name {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-align: start;
+  font-weight: 400;
+}
+.port-name, .port-members { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.port-name:hover:not(:disabled) { background: transparent; text-decoration: underline; }
+.port-members { display: block; }
+.port-identifier { flex: none; font-variant-numeric: tabular-nums; }
+.catalog-icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--control);
+  block-size: var(--control);
+}
+.catalog-icon-button svg { width: var(--command-icon); height: var(--command-icon); }
+.port-type-table button[aria-disabled="true"] { cursor: default; opacity: .72; }
+.port-description {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: var(--space);
+  border: 1px solid var(--border);
+  border-radius: var(--desktop-radius);
+  color: var(--text);
+  background: var(--surface);
+  text-align: start;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  max-inline-size: min(25rem, calc(100vw - 2 * var(--space)));
+  max-block-size: min(50vh, calc(100vh - 2 * var(--space)));
+}
+.port-description:not([data-positioned]) { visibility: hidden; }
+.port-properties dl { display: grid; gap: var(--gap) var(--space); grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.port-properties :is(dt, dd) { margin: 0; overflow-wrap: anywhere; }
+.port-properties dd { min-width: 0; white-space: pre-wrap; }
+.port-properties ol { margin: 0; padding-inline-start: calc(3 * var(--space)); max-block-size: 8lh; overflow: auto; }
+.port-properties :focus-visible, .port-description:focus-visible, .library-catalog .administration-table:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.port-property-uuid { grid-column: 1 / -1; }
+.port-properties input { width: 100%; margin-block-end: var(--gap); }
 .color-field { padding: var(--gap) var(--space) var(--space); }
 .color-field-inputs, .color-palette { display: flex; flex-wrap: wrap; gap: var(--space); }
 .color-field input[type="color"] {
