@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import {
   WorkspaceError, workspaceDescriptionLimit, workspaceNameLimit, workspaceRequest,
   type Metadata, type Workspace, type WorkspaceListResult, type WorkspaceOperation, type WorkspacePermissions,
-  type WorkspaceStateFilter,
+  type WorkspaceChange, type WorkspaceStateFilter,
 } from './workspace-api';
 import type { WorkspaceCopy } from './workspace-i18n';
 
@@ -109,19 +109,54 @@ function WorkspaceConflict({ copy, id, readMetadata, useRevision }: {
   </div>;
 }
 
+export function WorkspaceStatus({ copy, active }: { copy: WorkspaceCopy; active: boolean }) {
+  const state = active ? 'active' : 'archived';
+  return <span className="workspace-status" data-state={state}>{copy[state]}</span>;
+}
+
 function WorkspaceLifecycle({ copy, workspace, operation, disabled }: {
   copy: WorkspaceCopy; workspace: Workspace; operation: WorkspaceOperation; disabled: boolean;
 }) {
+  const [confirmation, setConfirmation] = useState<{
+    name: string; change: Extract<WorkspaceChange, { expected_lifecycle_revision: string }>;
+  } | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const status = useRef<HTMLSpanElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const descriptionId = useId();
   const action = workspace.active ? 'archive' : 'restore';
+  const conflict = confirmation && (workspace.id !== confirmation.change.workspace_id ||
+    workspace.lifecycle_revision !== confirmation.change.expected_lifecycle_revision);
+  const denied = !workspace.can_manage_access;
+  const close = () => setConfirmation(null);
+  const confirmingArchive = confirmation?.change.action === 'archive';
+  const title = copy[confirmingArchive ? 'archiveTitle' : 'restoreTitle'];
   return <div className="workspace-lifecycle">
-    <span>{copy.state} · {copy[workspace.active ? 'active' : 'archived']}</span>
-    {workspace.can_manage_access && <button type="button" aria-disabled={disabled} onClick={() => {
-      if (!disabled && window.confirm(copy[workspace.active ? 'archivePrompt' : 'restorePrompt'](workspace.name))) {
-        void operation.submit({
-          action, workspace_id: workspace.id, expected_lifecycle_revision: workspace.lifecycle_revision,
-        });
-      }
+    <span ref={status} tabIndex={-1}>{copy.state} · <WorkspaceStatus copy={copy} active={workspace.active} /></span>
+    {!denied && <button ref={trigger} type="button" aria-disabled={disabled} aria-haspopup="dialog" onClick={() => {
+      if (!disabled) setConfirmation({ name: workspace.name, change: {
+        action, workspace_id: workspace.id, expected_lifecycle_revision: workspace.lifecycle_revision,
+      } });
     }}>{copy[action]}</button>}
+    {confirmation && <WorkspaceDialog title={title} descriptionId={descriptionId} initialFocus={cancel}
+      close={close} restoreFocus={() => (trigger.current ?? status.current)?.focus()}>
+      <div className="workspace-lifecycle-confirmation">
+        <h2>{title}</h2>
+        <div id={descriptionId}>
+          <strong>{confirmation.name}</strong>
+          <p>{copy[confirmingArchive ? 'archiveConsequences' : 'restoreConsequences']}</p>
+        </div>
+        {(denied || conflict) && <p role="status">{copy[denied ? 'workspace_lifecycle_denied' : 'lifecycleConflict']}</p>}
+        <div className="workspace-actions">
+          <button ref={cancel} type="button" onClick={close}>{copy.cancel}</button>
+          <button type="button" className="primary" aria-disabled={disabled || denied || !!conflict} onClick={() => {
+            if (disabled || denied || conflict) return;
+            close();
+            void operation.submit(confirmation.change);
+          }}>{copy[confirmation.change.action]}</button>
+        </div>
+      </div>
+    </WorkspaceDialog>}
   </div>;
 }
 
@@ -373,7 +408,7 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
           {identifiers.has(workspace.id) && <> <span className="workspace-identifier">[{identifiers.get(workspace.id)}]</span></>}
         </button></th>
         <td className="network-description">{workspace.description}</td>
-        <td>{copy[workspace.active ? 'active' : 'archived']}</td>
+        <td><WorkspaceStatus copy={copy} active={workspace.active} /></td>
         <td><div className="workspace-actions">
           <button type="button" disabled={busy} onClick={() => open(workspace.id)}>{copy.open}</button>
           {workspace.can_edit_metadata && <button type="button" disabled={blocked}
@@ -426,18 +461,23 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
   </div>;
 }
 
-export function WorkspaceDialog({ title, restoreFocus, close, children }: {
-  title: string; restoreFocus: () => void; close: () => void; children: ReactNode;
+export function WorkspaceDialog({ title, descriptionId, initialFocus, restoreFocus, close, children }: {
+  title: string; descriptionId?: string; initialFocus?: RefObject<HTMLElement | null>;
+  restoreFocus: () => void; close: () => void; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
-    element.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+    (initialFocus?.current ?? element.querySelector<HTMLInputElement>('input[name="name"]'))?.focus();
     return () => { element.close(); restoreFocus(); };
   }, []);
   return <dialog ref={dialog} className="administration-dialog workspace-editor" aria-label={title}
-    onCancel={(event) => { event.preventDefault(); close(); }}>{children}</dialog>;
+    aria-describedby={descriptionId} onCancel={(event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }}>{children}</dialog>;
 }
 
 export function isWorkspaceUnavailable(error: unknown) {

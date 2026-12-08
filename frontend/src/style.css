@@ -17,6 +17,8 @@
   --success: #226248;
   --success-bg: #edf7f0;
   --success-border: #82b099;
+  --workspace-active: #3f6453;
+  --workspace-archived: #785618;
   --radius: 5px;
   --control: 36px;
   color-scheme: light;
@@ -41,6 +43,8 @@
     --success: #9cdbbc;
     --success-bg: #21362e;
     --success-border: #4a8f70;
+    --workspace-active: #a2c6af;
+    --workspace-archived: #d6b77d;
   }
 }
 
@@ -60,6 +64,8 @@
   --success: #9cdbbc;
   --success-bg: #21362e;
   --success-border: #4a8f70;
+  --workspace-active: #a2c6af;
+  --workspace-archived: #d6b77d;
 }
 
 * { box-sizing: border-box; }
@@ -307,6 +313,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   border-bottom: 1px solid var(--border);
 }
 .workspace-role { margin-inline-start: auto; align-self: center; color: var(--muted); }
+.workspace-status { display: inline-flex; align-items: baseline; gap: var(--gap); }
+.workspace-status[data-state="active"] { color: var(--workspace-active); }
+.workspace-status[data-state="archived"] { color: var(--workspace-archived); }
+.workspace-status::before {
+  content: "";
+  flex: none;
+  inline-size: calc(1.5 * var(--gap));
+  block-size: calc(1.5 * var(--gap));
+  border-radius: 50%;
+  background: currentColor;
+  align-self: center;
+}
 .workspace-access .administration-toolbar input { margin-inline-start: auto; }
 .workspace-access .administration-row-actions button { white-space: normal; }
 .workspace-access th, .workspace-access td { overflow-wrap: anywhere; }
@@ -335,6 +353,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .workspace-properties { width: min(100%, 28rem); padding: var(--space); }
 .workspace-lifecycle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-block-end: var(--space); }
 .workspace-lifecycle button[aria-disabled="true"] { opacity: .6; cursor: default; }
+.workspace-lifecycle-confirmation { display: grid; gap: var(--space); }
 .workspace-properties fieldset, .workspace-editor fieldset { gap: var(--space); }
 .workspace-properties label { display: grid; gap: var(--gap); }
 .workspace-properties textarea, .workspace-editor textarea {

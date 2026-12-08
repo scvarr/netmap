@@ -16,7 +16,7 @@ import {
 import { workspaceMessages } from './workspace-i18n';
 import { forgetAccessOutcome, forgetSessionAccessOutcomes, WorkspaceAccessSurface } from './workspace-access-surface';
 import {
-  isWorkspaceUnavailable, WorkspaceDirectory, WorkspaceOperationNotice, WorkspaceProperties, workspaceLocation,
+  isWorkspaceUnavailable, WorkspaceDirectory, WorkspaceOperationNotice, WorkspaceProperties, WorkspaceStatus, workspaceLocation,
   workspaceIdentifiers, workspacePath, type DirectoryPermissions, type WorkspaceDraft, type WorkspaceRoute,
   type WorkspaceSurface,
 } from './workspace-surfaces';
@@ -932,8 +932,8 @@ function App() {
           {activeWorkspace.data.workspace.can_manage_access && <button type="button" className="command"
             aria-disabled={navigationBusy || undefined}
             onClick={() => navigate(workspacePath(activeWorkspace.data.workspace.id, 'access'))}>{workspaceCopy.access}</button>}
-          <span className="workspace-role">{workspaceCopy.role} · {workspaceCopy[activeWorkspace.data.workspace.role]}
-            {!activeWorkspace.data.workspace.active && <> · {workspaceCopy.archived}</>}</span>
+          <span className="workspace-role"><span>{workspaceCopy.role} · {workspaceCopy[activeWorkspace.data.workspace.role]}</span>
+            {' · '}<WorkspaceStatus copy={workspaceCopy} active={activeWorkspace.data.workspace.active} /></span>
         </nav>}
         {authenticated && <WorkTabs tabs={tabs} name={copy.windows} busy={navigationBusy} />}
         {authenticated && !atSettings && <div className="settings-feedback"><SettingsFeedback settings={settings} copy={copy} /></div>}
