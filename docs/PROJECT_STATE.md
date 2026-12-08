@@ -24,6 +24,10 @@
 Её head Alembic — `g2_0009`. Проверки миграции проведены в изолированных
 Compose-проектах. [Проверки R01-07](acceptance/R01-07.md).
 
+**FN-063 · IMPLEMENTED, ожидает внешний обзор.** Ветка
+`feat/r01-fn-063-user-app-access` добавляет атомарную выдачу допуска
+персональной группе при создании пользователя. [Проверки FN-063](acceptance/FN-063.md).
+
 ## Исторический G1
 
 **HISTORICAL · G1 CLOSED/ACCEPTED** в пределах архивного implicit workspace.

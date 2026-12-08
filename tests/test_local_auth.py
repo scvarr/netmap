@@ -18,9 +18,10 @@ from starlette.requests import Request
 from app import auth_routes, auth_service, local_administration, user_settings, workspace_assignments, workspaces
 from app.auth_models import (
     ADMIN_GROUP_ID, ADMIN_ID, ADMIN_ROLE_ID, APP_ACCESS_ROLE_ID, AUTH_POLICY_ROLE_ID, LOCAL_ADMIN_ROLES,
-    MANAGE_ASSIGNMENTS, MANAGE_MEMBERSHIP, WORKSPACE_CREATE_ROLE_ID,
+    MANAGE_ASSIGNMENTS, MANAGE_MEMBERSHIP, MANAGE_USERS, WORKSPACE_CREATE_ROLE_ID,
 )
 from app.auth_policy import CATALOG, ConfigurationError, PolicyId, WebConfig
+from app.auth_policy_store import lock_policy
 from app.database import make_auth_engine
 from app.main import app
 
@@ -1234,7 +1235,8 @@ def test_local_administration_receipts_and_audit_atomicity(engine):
         assert login(fresh, LOCAL_PASSWORD).status_code == 200
         bind_administration(fresh)
         operation = uuid4()
-        payload = {"operation_id": operation, "login": "r0104-receipt", "initial_password": INITIAL_LOCAL_PASSWORD}
+        payload = {"operation_id": operation, "login": "r0104-receipt", "initial_password": INITIAL_LOCAL_PASSWORD,
+                   "grant_app_access": True}
         with ThreadPoolExecutor(max_workers=2) as pool:
             reports = list(pool.map(lambda client: applied(client, "create_user", **payload), (owner, fresh)))
         assert reports[0] == reports[1]
@@ -1246,25 +1248,127 @@ def test_local_administration_receipts_and_audit_atomicity(engine):
         assert fresh.get(f"{ADMINISTRATION}/operations/{uuid4()}").json()["status"] == "unknown"
         assert administration_change(owner, "create_user", **(payload | {"login": "different"})).json()["status"] == "intent_conflict"
         assert administration_change(owner, "create_group", name="unconfirmed", confirmed=1).status_code == 422
+        assert administration_change(owner, "create_user", **(payload | {"grant_app_access": False})).json()[
+            "status"] == "intent_conflict"
+        assert administration_change(owner, "create_user", **(payload | {"grant_app_access": "true"})).status_code == 422
+        assert scalar(engine, "SELECT role_id FROM app_role_assignments WHERE group_id = :group",
+                      group=UUID(reports[0]["group_id"])) == APP_ACCESS_ROLE_ID
         audit = scalar(engine, "SELECT administration_change FROM security_audit WHERE operation_id = :id", id=operation)
-        assert audit["intent"] == {"action": "create_user", "login": "r0104-receipt", "confirmed": True}
+        assert audit["intent"] == {"action": "create_user", "login": "r0104-receipt", "confirmed": True,
+                                   "grant_app_access": True}
+        assert audit["after"]["app_access"] is True
+        assert audit["outcome"] == reports[0]
         assert INITIAL_LOCAL_PASSWORD not in repr(audit)
         assert "$argon2" not in repr(audit)
 
-        applied(owner, "set_app_access", group_id=reports[0]["group_id"], granted=True)
-        assert login(anonymous, INITIAL_LOCAL_PASSWORD, "r0104-receipt").status_code == 200
+        assert login(anonymous, INITIAL_LOCAL_PASSWORD, "r0104-receipt").json()["state"] == "password_change_required"
+        assert anonymous.get("/auth/protected").json()["code"] == "password_change_required"
         assert change(anonymous, LOCAL_PASSWORD, INITIAL_LOCAL_PASSWORD).status_code == 200
+        user_id = UUID(reports[0]["user_id"])
+        stored_hash = scalar(engine, "SELECT password_hash FROM local_users WHERE id = :id", id=user_id)
+        assert applied(owner, "create_user", **(payload | {"initial_password": "different-secret"})) == reports[0]
+        assert scalar(engine, "SELECT password_hash FROM local_users WHERE id = :id", id=user_id) == stored_hash
+        assert scalar(engine, "SELECT count(*) FROM security_audit WHERE operation_id = :id", id=operation) == 1
+
+        before = {
+            table: scalar(engine, f"SELECT count(*) FROM {table}")
+            for table in ("local_users", "app_groups", "app_role_assignments")
+        }
         operation = uuid4()
         with failing_audit(engine, "local_administration"):
             assert administration_change(owner, "create_user", operation_id=operation, login="r0104-rollback",
-                                         initial_password=INITIAL_LOCAL_PASSWORD).status_code == 503
+                                         initial_password=INITIAL_LOCAL_PASSWORD, grant_app_access=True).status_code == 503
             assert administration_change(owner, "set_user_enabled", user_id=reports[0]["user_id"],
                                          enabled=False).status_code == 503
             assert administration_change(owner, "set_app_access", group_id=reports[0]["group_id"],
                                          granted=False).status_code == 503
         assert fresh.get(f"{ADMINISTRATION}/operations/{operation}").json()["status"] == "unknown"
-        assert scalar(engine, "SELECT count(*) FROM local_users WHERE login = 'r0104-rollback'") == 0
+        for table, count in before.items():
+            assert scalar(engine, f"SELECT count(*) FROM {table}") == count
         assert anonymous.get("/auth/protected").status_code == 200
+
+
+def test_create_user_access_permissions_and_legacy_receipt(engine, monkeypatch):
+    with browser() as owner, browser("127.0.0.2") as operator, browser("127.0.0.3") as new_user:
+        assert login(owner).status_code == 200
+        assert change(owner, LOCAL_PASSWORD).status_code == 200
+        bind_administration(owner)
+        actor = local_workspace_user(owner, operator, "fn063-operator")
+        group_id = UUID(actor["group_id"])
+        roles = {permission: uuid4() for permission in (MANAGE_USERS, MANAGE_ASSIGNMENTS)}
+        for permission, role_id in roles.items():
+            execute(engine, "INSERT INTO app_roles VALUES (:id, :key, :permission)",
+                    id=role_id, key="fn063-fixture-" + permission, permission=permission)
+        bind_administration(operator)
+
+        def grant(permission):
+            execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)",
+                    group=group_id, role=roles[permission])
+
+        def revoke(permission, conn):
+            conn.execute(text("DELETE FROM app_role_assignments WHERE group_id = :group AND role_id = :role"),
+                         {"group": group_id, "role": roles[permission]})
+
+        def create_payload(name, access):
+            return {"operation_id": uuid4(), "login": name, "initial_password": INITIAL_LOCAL_PASSWORD,
+                    "grant_app_access": access}
+
+        denied = create_payload("fn063-denied", True)
+        assert administration_change(operator, "create_user", **denied).status_code == 403
+        grant(MANAGE_ASSIGNMENTS)
+        assert administration_change(operator, "create_user", **denied).status_code == 403
+        assert administration_change(operator, "create_user", **(denied | {"grant_app_access": False})).status_code == 403
+        grant(MANAGE_USERS)
+        recorded = create_payload("fn063-admitted", True)
+        applied(operator, "create_user", **recorded)
+
+        # A confirmed grant waits on the same exclusive barrier as the revocation.
+        started = Event()
+        context_actor = local_administration.context_actor
+
+        def waiting_actor(*args, **kwargs):
+            assert kwargs["lock_access"]
+            started.set()
+            return context_actor(*args, **kwargs)
+
+        with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=1) as pool:
+            patch.setattr(local_administration, "context_actor", waiting_actor)
+            with Session(engine) as db, db.begin():
+                lock_policy(db, write=True)
+                revoke(MANAGE_ASSIGNMENTS, db)
+                pending = pool.submit(administration_change, operator, "create_user", **denied)
+                assert started.wait(5)
+                assert not pending.done()
+            assert pending.result(timeout=5).json()["code"] == "administration_denied"
+
+        assert scalar(engine, "SELECT count(*) FROM local_users WHERE login = :login", login=denied["login"]) == 0
+        assert scalar(engine, "SELECT count(*) FROM security_audit WHERE operation_id = :id",
+                      id=denied["operation_id"]) == 0
+        assert administration_change(operator, "create_user", **recorded).status_code == 403
+        assert administration_change(operator, "create_user", **(recorded | {"grant_app_access": False})).status_code == 403
+        assert operator.get(f"{ADMINISTRATION}/operations/{recorded['operation_id']}").json()["status"] == "unknown"
+
+        blocked = create_payload("fn063-no-access", False)
+        outcome = applied(operator, "create_user", **blocked)
+        assert scalar(engine, "SELECT count(*) FROM app_role_assignments WHERE group_id = :group",
+                      group=UUID(outcome["group_id"])) == 0
+        rejected = login(new_user, INITIAL_LOCAL_PASSWORD, blocked["login"])
+        assert rejected.status_code == 401
+        assert rejected.json() == {"code": "invalid_credentials"}
+        legacy_id = uuid4()
+        execute(engine, """
+            INSERT INTO security_audit (id, at, kind, actor_id, subject_id, operation_id, administration_change)
+            SELECT :id, at, kind, actor_id, subject_id, :id, administration_change
+                #- '{intent,grant_app_access}' #- '{after,app_access}'
+            FROM security_audit WHERE operation_id = :current
+        """, id=legacy_id, current=blocked["operation_id"])
+        old_request = {"operation_id": legacy_id, "login": blocked["login"], "initial_password": INITIAL_LOCAL_PASSWORD}
+        assert applied(operator, "create_user", **old_request) == outcome
+        assert applied(operator, "create_user", **old_request, grant_app_access=False) == outcome
+        assert operator.get(f"{ADMINISTRATION}/operations/{legacy_id}").json() == outcome
+        grant(MANAGE_ASSIGNMENTS)
+        assert administration_change(operator, "create_user", **old_request, grant_app_access=True).json()[
+            "status"] == "intent_conflict"
 
 
 def assignment_command(client, workspace, group, role, revision=None, operation=None):

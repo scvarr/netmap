@@ -1041,8 +1041,10 @@ test('administration tabs, confirmed access changes and receipt recovery', async
   const owner = await signInAsAdministrator(page);
   const suffix = randomUUID().slice(0, 8);
   const localLogin = 'r0104-' + suffix;
+  const blockedLogin = 'fn063-blocked-' + suffix;
   const groupName = 'Группа ' + suffix;
   const localInitial = 'temporary-local-password-' + randomUUID();
+  await page.locator('[id="setting-ui.theme"]').selectOption('light');
   await expectGlobalMenu(page, ['Сети', 'Администрирование', 'Окна', 'Настройки'], `Меню пользователя: ${owner}`);
   await page.getByRole('button', { name: 'Администрирование', exact: true }).click();
   await page.getByRole('button', { name: 'Пользователи', exact: true }).click();
@@ -1051,12 +1053,18 @@ test('administration tabs, confirmed access changes and receipt recovery', async
   const create = page.getByRole('button', { name: 'Создать пользователя' });
   await create.click();
   const dialog = page.getByRole('dialog');
+  const access = dialog.getByRole('checkbox', { name: 'Разрешить вход в NetMap' });
   await expect(dialog.getByLabel('Логин', { exact: true })).toBeFocused();
+  await expect(access).toBeChecked();
+  await expect(dialog.getByText(/персональную группу/)).toContainText('При первом входе пользователь должен сменить пароль');
+  await page.screenshot({ path: info.outputPath('create-user-ru-light.png') });
   await page.keyboard.press('Escape');
   await expect(create).toBeFocused();
   await create.click();
   await dialog.getByLabel('Логин', { exact: true }).fill(localLogin);
   await dialog.getByLabel('Начальный пароль').fill(localInitial);
+  await page.keyboard.press('Tab');
+  await expect(access).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Отмена' })).toBeFocused();
 
@@ -1069,6 +1077,7 @@ test('administration tabs, confirmed access changes and receipt recovery', async
       return route.abort();
     }
     posts++;
+    expect(route.request().postDataJSON().grant_app_access).toBe(true);
     const committed = await route.fetch();
     expect((await committed.json()).status).toBe('applied');
     failRefresh = true;
@@ -1089,11 +1098,34 @@ test('administration tabs, confirmed access changes and receipt recovery', async
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(2);
   await page.screenshot({ path: info.outputPath('users.png') });
 
+  await create.click();
+  await dialog.getByLabel('Логин', { exact: true }).fill(blockedLogin);
+  await dialog.getByLabel('Начальный пароль').fill(localInitial);
+  await page.keyboard.press('Tab');
+  await expect(access).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(access).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Подтвердить' }).click();
+  await page.getByRole('searchbox', { name: 'Поиск по логину' }).fill(blockedLogin);
+  await expect(page.getByRole('row', { name: new RegExp(blockedLogin) })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Поиск по логину' }).fill(localLogin);
+
+  const other = await browser.newContext({ baseURL });
+  const member = await other.newPage();
+  await member.goto('/login');
+  await signIn(member, blockedLogin, localInitial);
+  await expect(member.getByRole('alert')).toHaveText('Неверное имя пользователя или пароль.');
+  await signIn(member, localLogin, localInitial);
+  await replacePassword(member, localInitial, 'changed-local-password-' + randomUUID());
+  await expect(member.getByRole('button', { name: 'Администрирование', exact: true })).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Администрирование', exact: true }).click();
   await page.getByRole('button', { name: 'Группы', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Группы' })).toHaveAttribute('aria-selected', 'true');
   const personal = page.getByRole('row').filter({ hasText: localLogin });
+  await expect(page.getByRole('columnheader', { name: 'Вход в NetMap' })).toBeVisible();
   await expect(personal).toContainText('Персональная');
+  await expect(personal.getByRole('cell', { name: 'Разрешён', exact: true })).toBeVisible();
   await expect(personal.getByRole('button', { name: 'Изменить членство' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Создать группу' }).click();
   await dialog.getByLabel('Название').fill(groupName);
@@ -1105,7 +1137,8 @@ test('administration tabs, confirmed access changes and receipt recovery', async
   expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('membership.png') });
   await dialog.getByRole('button', { name: 'Подтвердить' }).click();
-  await row.getByRole('button', { name: 'Предоставить доступ' }).click();
+  await row.getByRole('button', { name: 'Разрешить вход' }).click();
+  await expect(dialog.getByText(/Участники этой группы/)).toContainText('смогут войти в NetMap');
   await dialog.getByRole('button', { name: 'Подтвердить' }).click();
   await expect(row).toContainText('Разрешён');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -1119,18 +1152,23 @@ test('administration tabs, confirmed access changes and receipt recovery', async
   await page.reload();
   await expect(row).toContainText('Разрешён');
 
-  const other = await browser.newContext({ baseURL });
   try {
-    const member = await other.newPage();
-    await member.goto('/login');
-    await signIn(member, localLogin, localInitial);
-    await replacePassword(member, localInitial, 'changed-local-password-' + randomUUID());
-    await expect(member.getByRole('button', { name: 'Администрирование', exact: true })).toHaveCount(0);
     await member.goto('/administration/groups');
     await expect(member).toHaveURL(/\/start$/);
-    await row.getByRole('button', { name: 'Отозвать доступ' }).click();
+    await personal.getByRole('button', { name: 'Запретить вход' }).click();
     await dialog.getByRole('button', { name: 'Подтвердить' }).click();
-    await expect(row.getByRole('button', { name: 'Предоставить доступ' })).toBeVisible();
+    await expect(personal.getByRole('button', { name: 'Разрешить вход' })).toBeVisible();
+    await member.reload();
+    await expect(member).toHaveURL(/\/start$/);
+    const block = row.getByRole('button', { name: 'Запретить вход' });
+    await block.click();
+    await expect(dialog.getByRole('button', { name: 'Отмена' })).toBeFocused();
+    await expect(dialog.getByText(/Участники без допуска/)).toContainText('в действующих сеансах');
+    await page.keyboard.press('Escape');
+    await expect(block).toBeFocused();
+    await block.click();
+    await dialog.getByRole('button', { name: 'Подтвердить' }).click();
+    await expect(row.getByRole('button', { name: 'Разрешить вход' })).toBeVisible();
     await member.reload();
     await expect(member).toHaveURL(/\/login$/);
   } finally {
@@ -1138,15 +1176,40 @@ test('administration tabs, confirmed access changes and receipt recovery', async
   }
 
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await page.locator('[id="setting-ui.theme"]').selectOption('dark');
   await page.locator('[id="setting-ui.locale"]').selectOption('en');
   await expectGlobalMenu(page, ['Networks', 'Administration', 'Windows', 'Settings'], `User menu: ${owner}`);
   await page.getByRole('button', { name: 'Administration', exact: true }).click();
   await page.getByRole('button', { name: 'Groups', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Search by name' })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: groupName })).toContainText('Absent');
+  await expect(page.getByRole('columnheader', { name: 'NetMap sign-in' })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: groupName })).toContainText('Blocked');
   await page.screenshot({ path: info.outputPath('groups-en.png') });
+
+  // The API permission matrix is covered against PostgreSQL. Exercise how the
+  // dialog presents a users-only permission snapshot in the browser.
+  await page.route('**/api/auth/administration', async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    await route.fulfill({ response, json: { ...snapshot, permissions: ['app.users.manage'] } });
+  });
+  await page.getByRole('button', { name: 'Administration', exact: true }).click();
+  await page.getByRole('button', { name: 'Users', exact: true }).click();
+  const createEn = page.getByRole('button', { name: 'Create user' });
+  await createEn.click();
+  const limited = dialog.getByRole('checkbox', { name: 'Allow sign-in to NetMap' });
+  await expect(limited).toBeDisabled();
+  await expect(limited).not.toBeChecked();
+  await expect(limited).toHaveAccessibleDescription('You do not have permission to allow sign-in to NetMap.');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('create-user-en-dark.png') });
+  await page.keyboard.press('Escape');
+  await expect(createEn).toBeFocused();
+  await page.unroute('**/api/auth/administration');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('[id="setting-ui.locale"]').selectOption('ru');
+  await page.locator('[id="setting-ui.theme"]').selectOption('system');
   await expect(page.getByRole('button', { name: 'Администрирование', exact: true })).toBeVisible();
 });
 
@@ -1392,7 +1455,7 @@ test('network roots, private URLs, draft closing and receipt recovery', async ({
     await page.getByRole('dialog', { name: action }).getByRole('button', { name: 'Подтвердить' }).click();
   }
   await expect(groupRow.getByRole('button', { name: 'Разрешить создание сетей' })).toBeVisible();
-  await expect(groupRow.getByRole('button', { name: 'Отозвать доступ', exact: true })).toBeVisible();
+  await expect(groupRow.getByRole('button', { name: 'Запретить вход', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
   await page.locator('[id="setting-ui.theme"]').selectOption('dark');
   await page.locator('[id="setting-ui.locale"]').selectOption('en');

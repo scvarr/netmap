@@ -430,6 +430,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .administration-dialog form { gap: var(--space); }
 .administration-dialog h2 { font-size: inherit; margin: 0; }
 .administration-dialog label { display: grid; gap: var(--gap); }
+.administration-dialog .administration-checkbox {
+  display: flex;
+  align-items: center;
+}
+.administration-checkbox input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
 .administration-dialog select { min-width: 0; }
 .search-combobox { display: grid; gap: var(--gap); }
 .search-combobox-trigger { position: relative; }

@@ -30,6 +30,7 @@ class CreateUser(Confirmation):
     action: Literal["create_user"]
     login: str = Field(max_length=64)
     initial_password: SecretStr = Field(exclude=True)
+    grant_app_access: StrictBool = False
 
 
 class SetUserEnabled(Confirmation):
@@ -83,8 +84,16 @@ class Outcome(BaseModel):
     group_id: UUID | None = None
 
 
-def require_permission(db: Session, actor: SignedIn, permission: str) -> None:
-    if not has_permission(db, actor.user.id, permission):
+def intent_permissions(intent: dict) -> tuple[str, ...]:
+    action = intent["action"]
+    permission = CHANGE_PERMISSIONS[action]
+    if action == "create_user" and intent.get("grant_app_access", False):
+        return permission, MANAGE_ASSIGNMENTS
+    return (permission,)
+
+
+def require_intent_permissions(db: Session, actor: SignedIn, intent: dict) -> None:
+    if not all(has_permission(db, actor.user.id, permission) for permission in intent_permissions(intent)):
         raise Denied("administration_denied", 403, actor)
 
 
@@ -151,8 +160,11 @@ def create_user(db: Session, actor: SignedIn, change: CreateUser) -> tuple[Outco
     db.flush()
     group_id = uuid4()
     db.add(AppGroup(id=group_id, member_id=user.id))
+    if change.grant_app_access:
+        db.flush()
+        db.add(AppRoleAssignment(group_id=group_id, role_id=APP_ACCESS_ROLE_ID))
     return Outcome(status="applied", user_id=user.id, group_id=group_id), {
-        "after": {"enabled": True, "must_change_password": True},
+        "after": {"enabled": True, "must_change_password": True, "app_access": change.grant_app_access},
     }
 
 
@@ -252,14 +264,19 @@ def apply_access_change(db: Session, actor: SignedIn, change: SetUserEnabled | G
 def change_administration(request: Request, source: Source, change: Change) -> Outcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, lock_access=True)
-        require_permission(db, actor, CHANGE_PERMISSIONS[change.action])
         intent = change.model_dump(mode="json", exclude={"operation_id"})
+        require_intent_permissions(db, actor, intent)
         event = db.scalar(select(SecurityEvent).where(SecurityEvent.operation_id == change.operation_id))
         if event is not None:
-            if (event.kind == AUDIT_KIND and event.actor_id == actor.user.id
-                    and event.administration_change["intent"] == intent):
-                return Outcome.model_validate(event.administration_change["outcome"])
-            return Outcome(status="intent_conflict")
+            if event.kind != AUDIT_KIND or event.actor_id != actor.user.id:
+                return Outcome(status="intent_conflict")
+            recorded_intent = event.administration_change["intent"]
+            if recorded_intent["action"] == "create_user":
+                recorded_intent = {"grant_app_access": False, **recorded_intent}
+            if recorded_intent != intent:
+                require_intent_permissions(db, actor, recorded_intent)
+                return Outcome(status="intent_conflict")
+            return Outcome.model_validate(event.administration_change["outcome"])
 
         if isinstance(change, CreateUser):
             result, facts = create_user(db, actor, change)
@@ -289,7 +306,7 @@ def administration_outcome(request: Request, source: Source, operation_id: UUID)
         ))
         if event is None:
             return Outcome(status="unknown")
-        permission = CHANGE_PERMISSIONS[event.administration_change["intent"]["action"]]
-        if not has_permission(db, actor.user.id, permission):
+        if not all(has_permission(db, actor.user.id, permission)
+                   for permission in intent_permissions(event.administration_change["intent"])):
             return Outcome(status="unknown")
         return Outcome.model_validate(event.administration_change["outcome"])

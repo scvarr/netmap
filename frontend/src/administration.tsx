@@ -13,7 +13,7 @@ type Outcome = 'applied' | 'unknown' | 'intent_conflict' | 'protected_target' | 
   | 'invalid_login' | 'duplicate_login' | 'invalid_group_name' | 'duplicate_group_name' | 'password_policy'
   | 'invalid_request';
 type Change =
-  | { action: 'create_user'; login: string; initial_password: string }
+  | { action: 'create_user'; login: string; initial_password: string; grant_app_access: boolean }
   | { action: 'create_group'; name: string }
   | { action: 'set_user_enabled'; user_id: string; enabled: boolean }
   | { action: 'set_membership'; group_id: string; user_id: string; member: boolean }
@@ -246,7 +246,7 @@ export function Administration({ section, login, context, locale, filter, setFil
             <th scope="row">{group.name}</th>
             <td>{group.personal ? copy.personal : copy.ordinary}
               {group.administrative && <small>{copy.administrative}</small>}</td>
-            <td>{group.members.length}</td><td>{group.app_access ? copy.granted : copy.revoked}</td>
+            <td>{group.members.length}</td><td>{group.app_access ? copy.signInAllowed : copy.signInForbidden}</td>
             <td>{group.workspace_create ? copy.granted : copy.revoked}</td>
             <td><div className="administration-row-actions">
               {!group.protected && !group.administrative && <>
@@ -270,6 +270,7 @@ export function Administration({ section, login, context, locale, filter, setFil
       </table>}
     </div>}
     {editor && snapshot && <AdministrationDialog editor={editor} users={snapshot.users} copy={copy}
+      canGrantAccess={snapshot.permissions.includes('app.assignments.manage')}
       close={() => setEditor(null)} submit={(change) => void submit(change)}
       restoreFocus={() => {
         const previous = restoreFocus.current;
@@ -279,8 +280,8 @@ export function Administration({ section, login, context, locale, filter, setFil
   </div>;
 }
 
-function AdministrationDialog({ editor, users, copy, close, submit, restoreFocus }: {
-  editor: Editor; users: User[]; copy: AdministrationCopy; close: () => void;
+function AdministrationDialog({ editor, users, copy, canGrantAccess, close, submit, restoreFocus }: {
+  editor: Editor; users: User[]; copy: AdministrationCopy; canGrantAccess: boolean; close: () => void;
   submit: (change: Change) => void; restoreFocus: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -307,7 +308,10 @@ function AdministrationDialog({ editor, users, copy, close, submit, restoreFocus
     const data = new FormData(event.currentTarget);
     const value = (name: string) => String(data.get(name) ?? '');
     switch (editor.action) {
-      case 'create_user': submit({ action: editor.action, login: value('login'), initial_password: value('password') }); break;
+      case 'create_user':
+        submit({ action: editor.action, login: value('login'), initial_password: value('password'),
+          grant_app_access: data.has('grant_app_access') });
+        break;
       case 'create_group': submit({ action: editor.action, name: value('name') }); break;
       case 'set_user_enabled': submit({ action: editor.action, user_id: editor.user.id, enabled: !editor.user.enabled }); break;
       case 'set_membership':
@@ -331,6 +335,12 @@ function AdministrationDialog({ editor, users, copy, close, submit, restoreFocus
       {editor.action === 'create_user' && <>
         <label>{copy.login}<input name="login" autoFocus autoComplete="off" maxLength={64} required /></label>
         <label>{copy.initialPassword}<input name="password" type="password" autoComplete="new-password" required /></label>
+        <label className="administration-checkbox">
+          <input name="grant_app_access" type="checkbox" defaultChecked={canGrantAccess} disabled={!canGrantAccess}
+            aria-describedby={canGrantAccess ? undefined : 'administration-grant-unavailable'} />
+          {copy.allowSignIn}
+        </label>
+        {!canGrantAccess && <p id="administration-grant-unavailable">{copy.grantUnavailable}</p>}
       </>}
       {editor.action === 'create_group' && <label>{copy.name}
         <input name="name" autoFocus maxLength={64} required /></label>}
