@@ -5,7 +5,8 @@ import { workspaceMessages } from './workspace-i18n';
 import { libraryMessages } from './library-i18n';
 import {
   LibraryError, libraryIntentKey, libraryRequest, libraryRoute, librarySessionDenied,
-  type Action, type Change, type Group, type LibraryRole, type Outcome, type Page, type PortInput, type PortType,
+  type Action, type Change, type Group, type LibraryDeniedScope, type LibraryRole, type Outcome, type Page,
+  type PortInput, type PortType,
 } from './library-api';
 import { readTrackedIntent, removeTrackedIntent, storeTrackedIntent } from './operation-receipt';
 import type { Locale } from './i18n';
@@ -30,7 +31,7 @@ function readTableContext(login: string): { q: string; state: string; sort: stri
 
 export function LibrarySurface({ context, login, role, locale, visible, onSessionChanged, onDenied }: {
   context: string; login: string; role: LibraryRole; locale: Locale; visible: boolean;
-  onSessionChanged: () => void; onDenied: (readDenied?: boolean) => void;
+  onSessionChanged: () => void; onDenied: (denied?: LibraryDeniedScope) => void;
 }) {
   const copy = libraryMessages[locale];
   const workspaceCopy = workspaceMessages[locale];
@@ -69,14 +70,28 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   const confirmButton = useRef<HTMLButtonElement>(null);
   const invalidUuid = useRef<string | null>(null);
   const wasConfirming = useRef(false);
+  const assignmentReads = useRef<AbortController | null>(null);
 
-  function handleError(error: unknown, readDenied = false) {
+  function closeAssignments() {
+    assignmentReads.current?.abort();
+    assignmentReads.current = null;
+    setAccess(false);
+    setGroupPage(undefined);
+    setGroupQ('');
+    setGroupCursors([]);
+  }
+
+  function handleError(error: unknown, denied?: LibraryDeniedScope) {
     if (!live.current) return;
     if (librarySessionDenied(error)) { onSessionChanged(); return; }
     if (error instanceof LibraryError && error.code === 'library_access_denied') {
-      onDenied(readDenied);
+      if (denied === 'assignments') {
+        closeAssignments();
+        setEditor(null);
+      }
+      onDenied(denied);
       setConfirmation(null);
-      if (readDenied) {
+      if (denied === 'catalog') {
         setPage(undefined);
         setDetail(null);
         setEditor(null);
@@ -109,7 +124,11 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
     };
     window.addEventListener('popstate', pop);
     if (operation && canWrite) void checkOutcome(operation);
-    return () => { live.current = false; window.removeEventListener('popstate', pop); };
+    return () => {
+      live.current = false;
+      assignmentReads.current?.abort();
+      window.removeEventListener('popstate', pop);
+    };
   }, [context]);
 
   useEffect(() => {
@@ -118,7 +137,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   }, [visible]);
 
   useEffect(() => {
-    if (!canAdminister) { setAccess(false); setGroupPage(undefined); setGroupQ(''); setGroupCursors([]); }
+    if (!canAdminister) closeAssignments();
     if (!canWrite || (!canAdminister && (editor?.kind === 'group' ||
         (editor?.kind === 'lifecycle' && editor.action === 'delete')))) {
       setEditor(null);
@@ -128,7 +147,10 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
 
   useEffect(() => {
     if (!visible) return;
+    const assignmentScope = groups ? assignmentReads.current : null;
+    if (groups && !assignmentScope) return;
     const controller = new AbortController();
+    const signal = assignmentScope ? AbortSignal.any([controller.signal, assignmentScope.signal]) : controller.signal;
     const params = new URLSearchParams(groups ? { q: groupQ, state: 'assigned' } : { q, state, sort });
     const cursor = (groups ? groupCursors : cursors).at(-1);
     if (cursor) params.set('cursor', cursor);
@@ -137,8 +159,8 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
     const timer = window.setTimeout(async () => {
       try {
         if (groups) {
-          const value = await libraryRequest<Page<Group>>(context, '/groups?' + params, controller.signal);
-          if (!controller.signal.aborted) {
+          const value = await libraryRequest<Page<Group>>(context, '/groups?' + params, signal);
+          if (!signal.aborted) {
             if (cursor && !value.items.length) setGroupCursors((previous) => previous.slice(0, -1));
             else setGroupPage(value);
           }
@@ -150,8 +172,8 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
           }
         }
       } catch (error) {
-        if (!controller.signal.aborted) { setListError(true); handleError(error, !groups); }
-      } finally { if (!controller.signal.aborted) setLoading(false); }
+        if (!signal.aborted) { setListError(true); handleError(error, groups ? 'assignments' : 'catalog'); }
+      } finally { if (!signal.aborted) setLoading(false); }
     }, 140);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [context, visible, groups, q, groupQ, state, sort, cursors, groupCursors, version]);
@@ -167,7 +189,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
         invalidUuid.current = selected;
         choose(null, true);
       }
-      handleError(error, true);
+      handleError(error, 'catalog');
     });
     return () => controller.abort();
   }, [context, selected, groups, visible, version]);
@@ -277,9 +299,16 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   }
 
   const loadGroups = useCallback(async (query: string, cursor: string | null, signal: AbortSignal) => {
+    const scope = assignmentReads.current;
+    if (!scope) throw new DOMException('Assignment context closed', 'AbortError');
+    const scopedSignal = AbortSignal.any([signal, scope.signal]);
     const params = new URLSearchParams({ q: query, state: 'unassigned' });
     if (cursor) params.set('cursor', cursor);
-    const result = await libraryRequest<Page<Group>>(context, '/groups?' + params, signal);
+    const result = await libraryRequest<Page<Group>>(context, '/groups?' + params, scopedSignal).catch((error: unknown) => {
+      scopedSignal.throwIfAborted();
+      throw error;
+    });
+    scopedSignal.throwIfAborted();
     return {
       items: result.items.map((row) => ({ id: row.group_id, label: row.name + ' · ' + row.group_id })),
       nextCursor: result.next_cursor,
@@ -291,7 +320,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
       const current = await libraryRequest<PortType>(context, '/port-types/' + row.id);
       if (live.current) setEditor((draft) => draft?.kind === 'port' && draft.row?.id === row.id
         ? { ...draft, current } : draft);
-    } catch (error) { handleError(error, true); }
+    } catch (error) { handleError(error, 'catalog'); }
   }
 
   useEffect(() => {
@@ -311,12 +340,15 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
 
   return <div className="administration library-catalog">
     <div className="administration-toolbar library-toolbar">
-      {groups ? <button type="button" onClick={() => setAccess(false)}>{copy.back}</button> :
+      {groups ? <button type="button" onClick={closeAssignments}>{copy.back}</button> :
         canWrite && <button className="primary" type="button" disabled={editBlocked}
           onClick={(event) => openPort(event)}>{copy.create}</button>}
       {groups && <button className="primary" type="button" disabled={editBlocked}
         onClick={(event) => open(event, { kind: 'group', create: true, selection: 'auditor' })}>{copy.grant}</button>}
-      {!groups && canAdminister && <button type="button" onClick={() => setAccess(true)}>{copy.access}</button>}
+      {!groups && canAdminister && <button type="button" onClick={() => {
+        assignmentReads.current = new AbortController();
+        setAccess(true);
+      }}>{copy.access}</button>}
       <div className="library-filters">
         {!groups && <>
           <select aria-label={copy.state} value={state} onChange={(event) => { setCursors([]); setState(event.target.value); }}>
@@ -391,7 +423,11 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
             open(event, { kind: 'lifecycle', row: currentPort, action })}>{copy[action]}</button>)}
       </div>}
     </div>}
-    {editor && visible && <WorkspaceDialog title={title} descriptionId={confirmation ? 'library-confirm-target' : undefined}
+    {editor && visible && (editor.kind !== 'group' || groups) &&
+      (editor.kind !== 'lifecycle' || editor.action !== 'delete' || canAdminister) &&
+      <WorkspaceDialog title={title} descriptionId={confirmation
+        ? editor.kind === 'lifecycle' ? 'library-confirm-target library-confirm-impact' : 'library-confirm-target'
+        : undefined}
       initialFocus={editor.kind === 'group' && !editor.create ? firstGroupField
         : editor.kind === 'lifecycle' ? firstAction : undefined}
       close={closeEditor} restoreFocus={() => {
@@ -404,6 +440,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
           {editor.kind === 'lifecycle' && <small>{editor.row.id}</small>}
           {editor.kind === 'group' && <small>{editor.group?.group_id}</small>}
         </p>
+        {editor.kind === 'lifecycle' && <p id="library-confirm-impact">{copy[`${editor.action}Impact`]}</p>}
         {editor.kind === 'group' && <p>{copy[editor.group?.role ?? 'none']} → {copy[editor.selection ?? 'none']}</p>}
         <div className="workspace-actions">
           <button ref={firstAction} type="button" disabled={running} onClick={() => {
@@ -447,7 +484,11 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
           </div>}
         </>}
         {editor.kind === 'group' && <>
-          {editor.create && <SearchCombobox maxLength={64} loadPage={loadGroups} onError={handleError}
+          {editor.create && <SearchCombobox maxLength={64} loadPage={loadGroups} onError={(error) => {
+            if (assignmentReads.current && !(error instanceof DOMException && error.name === 'AbortError')) {
+              handleError(error, 'assignments');
+            }
+          }}
             onSelect={(option) => setEditor({ ...editor, group: option ? {
               group_id: option.id, name: option.label, role: null, revision: null, protected: false,
             } : undefined })}

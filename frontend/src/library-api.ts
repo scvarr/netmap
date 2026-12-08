@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readTrackedIntent } from './operation-receipt';
 
 export type LibraryRole = 'auditor' | 'operator' | 'administrator';
@@ -47,39 +47,69 @@ export async function libraryRequest<T>(context: string, suffix: string, signal?
   return await response.json() as T;
 }
 
+type Authority = { status: 'loading' | 'unavailable' | 'denied' } |
+  { status: 'ready'; role: LibraryRole };
+export type LibraryDeniedScope = 'catalog' | 'assignments';
+
 export function useLibraryAuthority(context: string | undefined, onSessionChanged: () => void) {
-  const [authority, setAuthority] = useState<{ context: string; role: LibraryRole | null }>();
-  const [check, setCheck] = useState(0);
+  const [snapshot, setSnapshot] = useState<{ context: string; authority: Authority }>();
+  const refresh = useRef<(replace?: boolean) => void>(() => {});
   useEffect(() => {
-    if (!context) { setAuthority(undefined); return; }
-    const controller = new AbortController();
-    let running = false;
-    async function read() {
-      if (!context || running || document.hidden) return;
-      running = true;
+    if (!context) { setSnapshot(undefined); return; }
+    let active: AbortController | null = null;
+    async function read(replace = false) {
+      if (!context || (active && !replace) || (document.hidden && !replace)) return;
+      active?.abort();
+      const request = new AbortController();
+      active = request;
       try {
-        const role = await libraryRequest<LibraryRole | null>(context, '/authority', controller.signal);
-        if (!controller.signal.aborted) setAuthority({ context, role });
+        const role = await libraryRequest<LibraryRole | null>(context, '/authority', request.signal);
+        if (!request.signal.aborted) {
+          setSnapshot({ context, authority: role ? { status: 'ready', role } : { status: 'denied' } });
+        }
       } catch (error) {
-        if (!controller.signal.aborted && librarySessionDenied(error)) onSessionChanged();
-      } finally { running = false; }
+        if (request.signal.aborted) return;
+        if (librarySessionDenied(error)) onSessionChanged();
+        else setSnapshot((previous) => previous?.context === context && previous.authority.status !== 'loading'
+          ? previous : { context, authority: { status: 'unavailable' } });
+      } finally { if (active === request) active = null; }
     }
-    void read();
-    const timer = window.setInterval(read, 15_000);
-    window.addEventListener('focus', read);
-    document.addEventListener('visibilitychange', read);
+    const poll = () => void read();
+    refresh.current = (replace) => void read(replace);
+    poll();
+    const timer = window.setInterval(poll, 15_000);
+    window.addEventListener('focus', poll);
+    document.addEventListener('visibilitychange', poll);
     return () => {
-      controller.abort();
+      active?.abort();
+      refresh.current = () => {};
       window.clearInterval(timer);
-      window.removeEventListener('focus', read);
-      document.removeEventListener('visibilitychange', read);
+      window.removeEventListener('focus', poll);
+      document.removeEventListener('visibilitychange', poll);
     };
-  }, [context, check]);
+  }, [context]);
+  const authority: Authority = snapshot && snapshot.context === context ? snapshot.authority : { status: 'loading' };
   return {
-    role: authority && authority.context === context ? authority.role : undefined,
-    recheck: (readDenied = false) => {
-      if (readDenied && context) setAuthority({ context, role: null });
-      setCheck((value) => value + 1);
+    authority,
+    role: authority.status === 'ready' ? authority.role : undefined,
+    retry: () => {
+      if (context && authority.status === 'unavailable') {
+        setSnapshot({ context, authority: { status: 'loading' } });
+      }
+      refresh.current(true);
+    },
+    recheck: (denied?: LibraryDeniedScope) => {
+      if (denied && context) {
+        setSnapshot((previous) => {
+          if (denied === 'catalog') return { context, authority: { status: 'denied' } };
+          if (previous?.context === context && previous.authority.status === 'ready' &&
+              previous.authority.role === 'administrator') {
+            return { context, authority: { status: 'ready', role: 'auditor' } };
+          }
+          return previous;
+        });
+      }
+      refresh.current(true);
     },
   };
 }

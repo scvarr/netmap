@@ -701,11 +701,16 @@ function App() {
   }
 
   useEffect(() => {
-    if (library.role !== null || !authenticated || busy.current) return;
-    setLibraryOpen(false);
-    if (applicationRoute.current === libraryRoute) applicationRoute.current = '/start';
-    if (route === libraryRoute) navigate('/start', true);
-  }, [library.role, route, authenticated, revalidating, pending]);
+    if (!authenticated) return;
+    if (library.authority.status === 'denied') {
+      setLibraryOpen(false);
+      if (applicationRoute.current === libraryRoute) applicationRoute.current = '/start';
+      if (window.location.pathname === libraryRoute) history.replaceState(null, '', libraryRoute);
+    } else if (library.authority.status === 'ready' && route === libraryRoute) {
+      setLibraryOpen(true);
+      applicationRoute.current = libraryRoute;
+    }
+  }, [library.authority.status, route, authenticated]);
 
   function closeSettings() {
     if (busy.current || !allowDiscardPolicyDraft()) return;
@@ -1123,7 +1128,12 @@ function App() {
             <LibrarySurface context={identity.settings_context} login={identity.login} role={library.role}
               locale={locale} visible={atLibrary} onSessionChanged={invalidateSession} onDenied={library.recheck} />
           </div>}
-          {atLibrary && library.role === undefined && <p role="status">{libraryCopy.loading}</p>}
+          {atLibrary && library.authority.status === 'loading' && <p role="status">{libraryCopy.authorityLoading}</p>}
+          {atLibrary && library.authority.status === 'denied' && <p role="status">{libraryCopy.authorityDenied}</p>}
+          {atLibrary && library.authority.status === 'unavailable' && <div className="workspace-notice notice error">
+            <p role="alert">{libraryCopy.authorityUnavailable}</p>
+            <button type="button" onClick={library.retry}>{libraryCopy.authorityRetry}</button>
+          </div>}
           {start && failure && <p className="notice error" role="alert">{copy[failure]}</p>}
           {view === 'unavailable' && (
             <div className="flow">
