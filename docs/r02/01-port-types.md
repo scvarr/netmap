@@ -1,6 +1,6 @@
 # R02-01 — общая библиотека и типы физических окончаний
 
-**Corrective 02 принят внешним ревью; ручная приёмка продолжается.** Corrective 01 принят внешним ревью. База main `3e6e478c47af0f2ce245cd8f023c02c49dfdf119`, ветка `feat/r02-01-port-types`. [Индекс R02](README.md). Нормы: main AGENTS.md, 03-catalogs, 03-editors, 02-workspace-access §3/4, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, TECHNICAL_OPEN-01/08, COMMANDS-01 (C-26–29), SCENARIOS-01, G1_REGRESSIONS. T-02/05/06/11/36/39/40 в применимой части; не закрывать целиком.
+**2026-12-09 · CLOSED/ACCEPTED.** Итог `b405df5d74e03b8f0cc5dd57ead09db34a975827` объединён в main; штатный g2_0011 подтверждён. [Итог Corrective 04 и закрытие](01-port-types-query.md#результат-corrective-04-и-итоговая-приёмка). Нижеследующие условия и отчёты отдельных corrective — история среза. База main `3e6e478c47af0f2ce245cd8f023c02c49dfdf119`, ветка `feat/r02-01-port-types`. [Индекс R02](README.md). Нормы: main AGENTS.md, 03-catalogs, 03-editors, 02-workspace-access §3/4, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, TECHNICAL_OPEN-01/08, COMMANDS-01 (C-26–29), SCENARIOS-01, G1_REGRESSIONS. T-02/05/06/11/36/39/40 в применимой части; не закрывать целиком.
 
 ## Границы и решения
 
