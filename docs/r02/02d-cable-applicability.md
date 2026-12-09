@@ -1,6 +1,6 @@
 # R02-02D — применимость типов кабелей
 
-**09.12.2026 · согласовано пользователем; архитектурная остановка разрешена уточнением координатора, реализация не завершена.** База main: `781d4b06e1778b2f9ce05224c2eabc9e131bae94`, штатная БД `g2_0014 (head)`. Ветка `feat/r02-02d-cable-applicability` (создаёт пользователь). [Индекс R02](README.md). Предыдущий вариант попарной совместимости PortType заменён, не реализовывать. Нормативные источники: AGENTS.md, 03-catalogs §1/3/6, 05-connectivity, 07-diagnostics, 10-import/10-portability, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, применимые сценарии приёмки и T-05/11/12/36/39/40. Проверить точные разделы по актуальному main.
+**10.12.2026 · IMPLEMENTED по отчёту агента; внешнее ревью и пользовательская приёмка OPEN.** [Передача на ревью](02d-review-handoff.md). База main: `781d4b06e1778b2f9ce05224c2eabc9e131bae94`, штатная БД `g2_0014 (head)`. Ветка `feat/r02-02d-cable-applicability` опубликована, итог `4b5acb141f504e941fb34a3c5874ca26ddb3bc0c`. [Индекс R02](README.md). Предыдущий вариант попарной совместимости PortType заменён, не реализовывать. Нормативные источники: AGENTS.md, 03-catalogs §1/3/6, 05-connectivity, 07-diagnostics, 10-import/10-portability, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, применимые сценарии приёмки и T-05/11/12/36/39/40. Проверить точные разделы по актуальному main.
 
 ## 1. Предметная модель
 
