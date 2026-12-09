@@ -517,6 +517,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 .port-property-uuid { grid-column: 1 / -1; }
 .port-properties input { width: 100%; margin-block-end: var(--gap); }
+.port-properties-delete {
+  margin-block-start: var(--space);
+  padding-block-start: var(--space);
+  border-block-start: 1px solid var(--border);
+}
+.port-properties-delete button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap);
+  color: var(--error);
+  border-color: var(--error);
+}
+.port-properties-delete button:hover:not(:disabled) { background: var(--error-bg); }
+.port-properties-delete svg { inline-size: var(--command-icon); block-size: var(--command-icon); flex: none; }
 .color-field { padding: var(--gap) var(--space) var(--space); }
 .color-field-inputs, .color-palette { display: flex; flex-wrap: wrap; gap: var(--space); }
 .color-field input[type="color"] {

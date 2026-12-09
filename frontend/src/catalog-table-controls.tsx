@@ -15,7 +15,7 @@ const iconPaths = {
   delete: 'M2 4h12M6 4V2h4v2M4 4l1 10h6l1-10M7 7v4m2-4v4',
 };
 
-function CatalogIcon({ name }: { name: keyof typeof iconPaths }) {
+export function CatalogIcon({ name }: { name: keyof typeof iconPaths }) {
   return <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[name]} /></svg>;
 }

@@ -27,7 +27,7 @@ type Editor =
   | { kind: 'metadata'; row?: CatalogRow; values: NamedInput; color?: string; form?: FormFields;
       port?: { medium: PortInput['medium']; members: string }; cable?: CableCharacteristics; current?: CatalogRow }
   | { kind: 'group'; group?: Group; selection: LibraryRole | null; create?: boolean }
-  | { kind: 'lifecycle'; row: CatalogRow; action: Action };
+  | { kind: 'lifecycle'; row: CatalogRow; action: Action; keepPropertiesOpen?: boolean };
 type Notice = keyof (typeof catalogMessages)['en']['port-types'];
 
 const selectedFromUrl = () => {
@@ -65,7 +65,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
   const [listError, setListError] = useState(false);
   const [version, setVersion] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
-  const showProperties = visible && !groups && !editor;
+  const showProperties = visible && !groups && (!editor || (editor.kind === 'lifecycle' && editor.keepPropertiesOpen));
   const [confirmation, setConfirmation] = useState<Change | null>(null);
   const [operation, setOperation] = useState(() => readTrackedIntent(key));
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -531,7 +531,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
         close={() => choose(null)} retry={() => setDetailRetry((previous) => previous + 1)}
         restoreFocus={() => focusPort(selected)}
         commands={!portCatalog && canWrite ? { canDelete: canAdminister, blocked: !!operation || running,
-          edit: openMetadata, lifecycle: openLifecycle } : undefined} />}
+          edit: openMetadata, lifecycle: (event, row, action) =>
+            open(event, { kind: 'lifecycle', row, action, keepPropertiesOpen: action === 'delete' }) } : undefined} />}
     {editor && canWrite && visible && (editor.kind !== 'group' || groups) &&
       (editor.kind !== 'lifecycle' || editor.action !== 'delete' || canAdminister) &&
       <WorkspaceDialog title={title} descriptionId={confirmation

@@ -4,6 +4,7 @@ import type { LibraryCopy } from './library-i18n';
 import type { Locale } from './i18n';
 import { familyLabel, isFormFactor, showDimension } from './form-factor-fields';
 import { cableModeLabel } from './cable-type-fields';
+import { CatalogIcon } from './catalog-table-controls';
 import { WorkspaceDialog } from './workspace-surfaces';
 
 export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands, locale }: {
@@ -69,10 +70,14 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
             onClick={(event) => commands.lifecycle(event, row, row.active ? 'archive' : 'restore')}>
             {copy[row.active ? 'archive' : 'restore']}
           </button>
-          {commands.canDelete && <button type="button" disabled={commands.blocked}
-            onClick={(event) => commands.lifecycle(event, row, 'delete')}>{copy.delete}</button>}
         </>}
       </div>
+      {row && commands?.canDelete && <div className="port-properties-delete">
+        <button type="button" disabled={commands.blocked}
+          onClick={(event) => commands.lifecycle(event, row, 'delete')}>
+          <CatalogIcon name="delete" />{copy.delete}
+        </button>
+      </div>}
     </div>
   </WorkspaceDialog>;
 }
