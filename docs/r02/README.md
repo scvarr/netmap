@@ -26,8 +26,10 @@
 
 - [Итог R01](../r01/README.md): 14 milestones приняты и объединены; штатный PostgreSQL `g2_0009 (head)` подтверждён пользователем. Доступ, lifecycle, подтверждённые операции и каркас Workbench готовы; предметный runtime ещё не реализован.
 - Нормативный источник — актуальный main: [CURRENT](https://github.com/scvarr/netmap/blob/3e6e478c47af0f2ce245cd8f023c02c49dfdf119/docs/PROJECT_STATE.md), [BACKLOG](https://github.com/scvarr/netmap/blob/3e6e478c47af0f2ce245cd8f023c02c49dfdf119/docs/BACKLOG.md), [индекс контрактов](https://github.com/scvarr/netmap/blob/3e6e478c47af0f2ce245cd8f023c02c49dfdf119/docs/README.md). Читать AGENTS.md и применимые разделы 03-catalogs, 03-editors, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, технические OPEN и приёмку.
-- [DEC-03](../g2-decomposition/03-domain-core.md), [DEC-06](../g2-decomposition/06-linear-roadmap.md), [TECH-01](../tech-01/README.md) — ориентиры, не замена main. [FIELD_NOTES](../FIELD_NOTES.md) — 50 незавершённых замечаний, следующий FN-065; читать релевантные диапазоны.
+- [DEC-03](../g2-decomposition/03-domain-core.md), [DEC-06](../g2-decomposition/06-linear-roadmap.md), [TECH-01](../tech-01/README.md) — ориентиры, не замена main. [FIELD_NOTES](../FIELD_NOTES.md) — 51 незавершённое замечание, следующий FN-066; читать релевантные диапазоны.
 - Проверены HEAD и дерево main, ключевые части auth, local administration, Workspace access, lifecycle и маршрутов; основание пригодно, отдельной подготовительной серии не нужно. Библиотечная область требует расширения защиты делегирования и косвенного повышения прав. Аудит и намерения переиспользовать у потребителя. Локальные тесты, Docker, индекс GitNexus и замеры координатор не запускал. Условные формулировки закрытия R01 в CURRENT/BACKLOG актуализировать при следующей сверке: merge R01-DOCS-03 уже подтверждён.
+
+При ближайшей документационной сверке обязательно перенести [FN-065](../FIELD_NOTES-065.md) в AGENTS.md: адресная очистка временных Docker-ресурсов, не только остановка. До переноса действует уточнение [контракта координатора](../chatgpt-workflow.md#дисциплина-docker-compose-окружений).
 
 ## Инварианты и ограничения
 

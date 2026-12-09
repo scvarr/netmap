@@ -6,7 +6,7 @@
 [BACKLOG](https://github.com/scvarr/netmap/blob/main/docs/BACKLOG.md), правила ведения — [контракт координатора](chatgpt.md#замечания-из-практической-эксплуатации).
 
 Идентификаторы `FN-NNN` уникальны и никогда не выдаются повторно.
-Последний выданный номер: **FN-064**. Следующий новый номер — **FN-065**.
+Последний выданный номер: **FN-065**. Следующий новый номер — **FN-066**.
 
 ## Статусы
 
@@ -30,3 +30,4 @@
 | [FN-052–055](FIELD_NOTES-052-055.md) | 4 | FN-052 OPEN, FN-053 OPEN, FN-054 OPEN, FN-055 DEFERRED |
 | [FN-056–062](FIELD_NOTES-056-062.md) | 5 | FN-056 DEFERRED, FN-059 DEFERRED, FN-060 DEFERRED, FN-061 OPEN, FN-062 OPEN |
 | [FN-064](FIELD_NOTES-064.md) | 1 | FN-064 PLANNED |
+| [FN-065](FIELD_NOTES-065.md) | 1 | FN-065 PLANNED |
