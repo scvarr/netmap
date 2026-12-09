@@ -40,15 +40,23 @@ export type FormFactor = FormInput & NamedCatalogRow & { mount_family: FamilyRef
 export type CatalogRow = PortType | MountType | MountFamily | FormFactor | LocationType | CableType;
 export type Group = { group_id: string; name: string; role: LibraryRole | null; revision: string | null; protected: boolean };
 export type Page<T> = { items: T[]; next_cursor: string | null };
+export type ApplicabilityReference = FamilyReference & {
+  revision: string; medium: CableCharacteristics['medium'];
+};
+export type ApplicabilityQuery = { view: 'assigned'; source_id: string; q?: string; cursor?: string | null } |
+  { view: 'available'; medium: CableCharacteristics['medium']; q?: string; cursor?: string | null } |
+  { view: 'references'; ids: string[] };
+export type ApplicabilityPage = Page<ApplicabilityReference> & { source_revision: string | null };
+export type ApplicabilityTarget = Pick<ApplicabilityReference, 'id' | 'revision'>;
 export type Action = 'archive' | 'restore' | 'delete';
 type CatalogInput = PortInput | MountInput | NamedInput | FormInput | CableInput;
-export type Change = { action: 'create'; data: CatalogInput } |
-  { action: 'edit'; id: string; expected_revision: string; data: CatalogInput } |
+export type Change = { action: 'create'; data: CatalogInput; applicability?: ApplicabilityTarget[] } |
+  { action: 'edit'; id: string; expected_revision: string; data: CatalogInput; applicability?: ApplicabilityTarget[] } |
   { action: Action; id: string; expected_revision: string } |
   { action: 'assign'; group_id: string; expected_revision: string | null; role: LibraryRole | null };
 export type Outcome = {
   status: 'applied' | 'unknown' | 'revision_conflict' | 'missing_target' | 'invalid_state' | 'protected_target' |
-    'family_in_use' | 'family_unavailable';
+    'family_in_use' | 'family_unavailable' | 'applicability_review_required' | 'applicability_unavailable';
   id: string | null; action: Change['action'] | null;
 };
 
@@ -62,7 +70,7 @@ export function librarySessionDenied(error: unknown) {
 }
 
 export async function libraryRequest<T>(context: string, suffix: string, signal?: AbortSignal,
-  body?: Change & { operation_id: string; confirmed: true } | PortQuery | PortOptionsQuery) {
+  body?: Change & { operation_id: string; confirmed: true } | PortQuery | PortOptionsQuery | ApplicabilityQuery) {
   const timeout = AbortSignal.timeout(6000);
   const response = await fetch('/api/auth/library' + suffix, {
     method: body ? 'POST' : 'GET', cache: 'no-store',

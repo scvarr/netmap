@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEve
 import { WorkspaceDialog } from './workspace-surfaces';
 import { ColorField } from './color-field';
 import { cableModeLabel } from './cable-type-fields';
+import { CableApplicability, readAssignedApplicability, type ApplicabilityDraft,
+  type LoadApplicability } from './cable-applicability';
 import { SearchCombobox, type SearchOption } from './search-combobox';
 import { familyLabel, isFormFactor, parseDimension, showDimension } from './form-factor-fields';
 import { workspaceMessages } from './workspace-i18n';
@@ -15,12 +17,14 @@ import { initialPortQuery, readCatalogQuery, saveCatalogQuery, type PortColumn, 
 import {
   LibraryError, catalogRoutes, libraryIntentKey, libraryRequest, librarySessionDenied,
   type Action, type Catalog, type Change, type Group, type LibraryDeniedScope, type LibraryRole, type Outcome, type Page,
-  type CableCharacteristics, type CatalogRow, type FamilyReference, type NamedInput, type PortInput, type PortType,
+  type ApplicabilityPage, type ApplicabilityReference, type CableCharacteristics, type CableType, type CatalogRow,
+  type FamilyReference, type NamedInput, type PortInput, type PortType,
 } from './library-api';
 import { readTrackedIntent, removeTrackedIntent, storeTrackedIntent } from './operation-receipt';
 import type { Locale } from './i18n';
 
 const isPort = (row: CatalogRow): row is PortType => 'members' in row;
+const isCable = (row: CatalogRow): row is CableType => 'fiber_type' in row;
 
 type FormFields = { family: SearchOption | null; width_mm: string; height_mm: string; picking?: boolean };
 type Editor =
@@ -44,6 +48,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
   const portCatalog = catalog === 'port-types';
   const formCatalog = catalog === 'form-factors';
   const cableCatalog = catalog === 'cable-types';
+  const managesApplicability = portCatalog || cableCatalog;
   const coloredCatalog = !formCatalog && catalog !== 'mount-families';
   const workspaceCopy = workspaceMessages[locale];
   const canWrite = role !== 'auditor';
@@ -65,6 +70,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
   const [listError, setListError] = useState(false);
   const [version, setVersion] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [applicabilityDraft, setApplicabilityDraft] = useState<ApplicabilityDraft>();
+  const [applicabilityError, setApplicabilityError] = useState(false);
   const showProperties = visible && !groups && (!editor || (editor.kind === 'lifecycle' && editor.keepPropertiesOpen));
   const [confirmation, setConfirmation] = useState<Change | null>(null);
   const [operation, setOperation] = useState(() => readTrackedIntent(key));
@@ -86,6 +93,14 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
   const wasConfirming = useRef(false);
   const assignmentReads = useRef<AbortController | null>(null);
   const conflictRead = useRef<AbortController | null>(null);
+  const applicabilityRead = useRef<AbortController | null>(null);
+  const loadApplicability = useCallback<LoadApplicability>((query, signal) =>
+    libraryRequest<ApplicabilityPage>(context, endpoint + '/applicability/query',
+      AbortSignal.any([signal, catalogScope.signal]), query), [context, endpoint, catalogScope]);
+  const draftMedium = editor?.kind === 'metadata' ? (editor.port ?? editor.cable)?.medium : undefined;
+  const validSelection = applicabilityDraft?.selected.filter(({ medium }) => medium === draftMedium);
+  const originalIds = new Set(applicabilityDraft?.base.map(({ id }) => id));
+  const unavailableSelection = validSelection?.some(({ active, id }) => !active && !originalIds.has(id));
 
   function closeAssignments() {
     assignmentReads.current?.abort();
@@ -106,6 +121,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       }
       if (denied === 'write') {
         conflictRead.current?.abort();
+        applicabilityRead.current?.abort();
+        setApplicabilityDraft(undefined);
         setEditor(null);
       }
       onDenied(denied);
@@ -114,6 +131,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
         catalogScope.abort();
         setPage(undefined);
         setDetail(null);
+        applicabilityRead.current?.abort();
+        setApplicabilityDraft(undefined);
         setEditor(null);
       }
     }
@@ -158,12 +177,19 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       live.current = false;
       assignmentReads.current?.abort();
       conflictRead.current?.abort();
+      applicabilityRead.current?.abort();
       window.removeEventListener('popstate', pop);
     };
   }, [context]);
 
   useEffect(() => {
-    if (!visible) { conflictRead.current?.abort(); setConfirmation(null); setEditor(null); }
+    if (!visible) {
+      conflictRead.current?.abort();
+      applicabilityRead.current?.abort();
+      setApplicabilityDraft(undefined);
+      setConfirmation(null);
+      setEditor(null);
+    }
     else if (selected && !location.search && selected !== invalidUuid.current) choose(selected, true);
   }, [visible]);
 
@@ -172,6 +198,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
     if (!canWrite || (!canAdminister && (editor?.kind === 'group' ||
         (editor?.kind === 'lifecycle' && editor.action === 'delete')))) {
       conflictRead.current?.abort();
+      applicabilityRead.current?.abort();
+      setApplicabilityDraft(undefined);
       setEditor(null);
       setConfirmation(null);
     }
@@ -359,6 +387,50 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       fiber_type: row && 'fiber_type' in row ? row.fiber_type : null,
     } : undefined;
     open(event, { kind: 'metadata', row, values, color, port, cable, form });
+    if (managesApplicability) {
+      setApplicabilityDraft(undefined);
+      void refreshApplicability(row);
+    }
+  }
+
+  async function refreshApplicability(row?: CatalogRow, previous?: ApplicabilityDraft) {
+    applicabilityRead.current?.abort();
+    const controller = new AbortController();
+    applicabilityRead.current = controller;
+    setApplicabilityError(false);
+    try {
+      const base = row ? await readAssignedApplicability(loadApplicability, row, controller.signal) : [];
+      const selectedBefore = new Set(previous?.selected.map(({ id }) => id));
+      const oldBase = new Set(previous?.base.map(({ id }) => id));
+      const nextBase = new Set(base.map(({ id }) => id));
+      const additions = previous?.selected.filter(({ id }) => !oldBase.has(id) && !nextBase.has(id)) ?? [];
+      const restored: ApplicabilityReference[] = [];
+      for (let offset = 0; offset < additions.length; offset += 100) {
+        const ids = additions.slice(offset, offset + 100).map(({ id }) => id);
+        const { items } = await loadApplicability({ view: 'references', ids }, controller.signal);
+        restored.push(...items);
+      }
+      if (controller.signal.aborted) return false;
+      setApplicabilityDraft({
+        base, selected: [...base.filter(({ id }) => !oldBase.has(id) || selectedBefore.has(id)), ...restored],
+      });
+      setNotice(restored.length === additions.length ? null : 'applicabilityDraftMissing');
+      return true;
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        if (error instanceof LibraryError && error.code === 'revision_conflict') setConflicted(true);
+        else setApplicabilityError(true);
+        handleError(error, 'catalog');
+      }
+      return false;
+    }
+  }
+
+  async function keepMetadataDraft(current?: CatalogRow) {
+    if (managesApplicability && !await refreshApplicability(current, applicabilityDraft)) return;
+    setEditor((draft) => draft?.kind === 'metadata' ? { ...draft, row: current, current: undefined } : draft);
+    setConflicted(false);
+    if (!managesApplicability) setNotice(null);
   }
 
   function openLifecycle(event: MouseEvent<HTMLButtonElement>, row: CatalogRow, action: Action) {
@@ -368,6 +440,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
   function closeEditor() {
     if (busy.current) return;
     conflictRead.current?.abort();
+    applicabilityRead.current?.abort();
+    setApplicabilityDraft(undefined);
     setEditor(null);
     setConfirmation(null);
   }
@@ -391,9 +465,19 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
         ...cable,
         ...(form && width && height && { mount_family_id: form.family?.id ?? null, width_mm: width, height_mm: height }),
       };
+      const row = editor.row;
+      const structural = (row && isPort(row) && port &&
+        (row.medium !== port.medium || row.members.join('\n') !== port.members)) ||
+        (row && 'fiber_type' in row && cable &&
+          (row.medium !== cable.medium || row.fiber_type !== cable.fiber_type));
+      const changed = validSelection && (validSelection.length !== originalIds.size ||
+        validSelection.some(({ id }) => !originalIds.has(id)));
+      const applicability = validSelection && (!row || structural || changed)
+        ? validSelection.map(({ id, revision }) => ({ id, revision })).sort((a, b) => a.id.localeCompare(b.id))
+        : undefined;
       setConfirmation(editor.row
-        ? { action: 'edit', id: editor.row.id, expected_revision: editor.row.revision, data }
-        : { action: 'create', data });
+        ? { action: 'edit', id: editor.row.id, expected_revision: editor.row.revision, data, applicability }
+        : { action: 'create', data, applicability });
     }
   }
 
@@ -444,6 +528,10 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
 
   const editBlocked = !!operation || running || loading || listError;
   const currentPort = detail?.id === selected ? detail : null;
+  const propertiesMedium = currentPort && (isPort(currentPort) || isCable(currentPort))
+    ? currentPort.medium : undefined;
+  const confirmedApplicability = confirmation && 'applicability' in confirmation ? confirmation.applicability : undefined;
+  const confirmedIds = new Set(confirmedApplicability?.map(({ id }) => id));
   const title = editor?.kind === 'metadata' ? copy[editor.row ? 'edit' : 'create']
     : editor?.kind === 'group' ? copy[editor.create ? 'grant' : 'assign'] : editor ? copy[editor.action] : '';
   const target = editor?.kind === 'metadata' ? editor.values.name : editor?.kind === 'group' ? editor.group?.name : editor?.row.name;
@@ -530,7 +618,10 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       <LibraryTypeProperties key={selected} row={currentPort} error={detailError === selected} copy={copy} locale={locale}
         close={() => choose(null)} retry={() => setDetailRetry((previous) => previous + 1)}
         restoreFocus={() => focusPort(selected)}
-        commands={!portCatalog && canWrite ? { canDelete: canAdminister, blocked: !!operation || running,
+        applicability={currentPort && propertiesMedium && <CableApplicability
+          source={currentPort.id} medium={propertiesMedium} copy={copy} load={loadApplicability}
+          onError={(error) => handleError(error, 'catalog')} />}
+        commands={canWrite ? { canDelete: canAdminister, blocked: !!operation || running,
           edit: openMetadata, lifecycle: (event, row, action) =>
             open(event, { kind: 'lifecycle', row, action, keepPropertiesOpen: action === 'delete' }) } : undefined} />}
     {editor && canWrite && visible && (editor.kind !== 'group' || groups) &&
@@ -550,7 +641,12 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
           {editor.kind === 'lifecycle' && <small>{editor.row.id}</small>}
           {editor.kind === 'group' && <small>{editor.group?.group_id}</small>}
         </p>
-        {editor.kind === 'lifecycle' && <p id="library-confirm-impact">{copy[`${editor.action}Impact`]}</p>}
+        {editor.kind === 'lifecycle' && <p id="library-confirm-impact">{copy[`${editor.action}Impact`]}
+          {managesApplicability && editor.action === 'delete' && ' ' + copy.applicabilityDelete}
+        </p>}
+        {confirmedApplicability && <p>{copy.applicabilityChange
+          .replace('{added}', String(confirmedApplicability.filter(({ id }) => !originalIds.has(id)).length))
+          .replace('{removed}', String([...originalIds].filter((id) => !confirmedIds.has(id)).length))}</p>}
         {editor.kind === 'group' && <p>{copy[editor.group?.role ?? 'none']} → {copy[editor.selection ?? 'none']}</p>}
         {editor.kind === 'metadata' && editor.cable && <p>
           {copy[editor.cable.medium === 'COPPER' ? 'copper' : 'fiber']} · {cableModeLabel(editor.cable, copy)}
@@ -633,6 +729,21 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
               onChange={(event) => setEditor({ ...editor, port: { ...editor.port!, members: event.target.value } })} /></label>
             <small id="port-members-hint">{copy.memberHint}</small>
           </>}
+          {draftMedium && (applicabilityDraft
+            ? <CableApplicability key={draftMedium} medium={draftMedium} copy={copy} load={loadApplicability}
+              draft={applicabilityDraft}
+              mediumChanged={!!editor.row && (isPort(editor.row) || isCable(editor.row)) &&
+                draftMedium !== editor.row.medium}
+              allowAdd={editor.row?.active ?? true}
+              onError={(error) => handleError(error, 'catalog')}
+              onSelection={(selected) => setApplicabilityDraft({ ...applicabilityDraft, selected })} />
+            : !conflicted && <p role="status">{copy[applicabilityError ? 'unavailable' : 'loading']}
+              {applicabilityError && <button type="button" onClick={() => void refreshApplicability(editor.row)}>
+                {copy.retry}
+              </button>}
+            </p>)}
+          {conflicted && managesApplicability && !editor.row && <button type="button"
+            onClick={() => void keepMetadataDraft()}>{copy.keepDraft}</button>}
           {conflicted && editor.row && <div className="workspace-conflict">
             <button type="button" onClick={() => void inspectRecord(editor.row!)}>{copy.inspect}</button>
             {editor.current && <>
@@ -649,10 +760,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
                   {copy[editor.current.medium === 'COPPER' ? 'copper' : 'fiber']} · {cableModeLabel(editor.current, copy)}
                 </p>}
               </div>
-              <button type="button" onClick={() => {
-                setEditor({ ...editor, row: editor.current, current: undefined });
-                setConflicted(false); setNotice(null);
-              }}>{copy.keepDraft}</button>
+              <button type="button" onClick={() => void keepMetadataDraft(editor.current)}>{copy.keepDraft}</button>
             </>}
           </div>}
         </>}
@@ -682,7 +790,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
           {operation && <button type="button" disabled={running} onClick={() => void checkOutcome(operation)}>
             {copy.check}</button>}
           <button className="primary" type="submit"
-            disabled={running || !!operation || conflicted || (editor.kind === 'group' && !editor.group)}>{copy.review}</button>
+            disabled={running || !!operation || conflicted || (editor.kind === 'group' && !editor.group) ||
+              (!!draftMedium && (!applicabilityDraft || unavailableSelection))}>{copy.review}</button>
         </div>
       </form>}
     </WorkspaceDialog>}

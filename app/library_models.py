@@ -182,5 +182,19 @@ class CableType(Base):
     revision: Mapped[UUID] = mapped_column(default=uuid4)
 
 
+class PortTypeCableType(Base):
+    __tablename__ = "port_type_cable_types"
+    __table_args__ = (
+        Index("ix_port_type_cable_types_cable_port", "cable_type_id", "port_type_id"),
+    )
+
+    port_type_id: Mapped[UUID] = mapped_column(
+        ForeignKey("port_types.id", ondelete="CASCADE"), primary_key=True,
+    )
+    cable_type_id: Mapped[UUID] = mapped_column(
+        ForeignKey("cable_types.id", ondelete="CASCADE"), primary_key=True,
+    )
+
+
 LocationType.display_identifier = column_property(duplicate_name_identifier(LocationType.__table__))
 CableType.display_identifier = column_property(duplicate_name_identifier(CableType.__table__))

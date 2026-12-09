@@ -9,6 +9,11 @@ from sqlalchemy.orm import Session
 from app.auth_models import ADMIN_GROUP_ID, AppGroup, LocalUser, SecurityEvent
 from app.auth_routes import Confirmation, Denied, Source, context_actor
 from app.auth_service import SignedIn, now
+from app.cable_applicability import (
+    ApplicabilityCatalog, ApplicabilityPage, ApplicabilityQuery, ApplicabilityTarget,
+    applicability_page, assigned_ids, insert_assignments, lock_definitions, relation_facts,
+    remove_assignments, revise_related,
+)
 from app.cable_type_query import CableOptionsQuery, CableRowsQuery, cable_options, cable_rows
 from app.form_factor_query import (
     Dimension, FamilyOptionsPage, FamilyReference, FormOptionsQuery, FormRowsQuery, form_options, form_rows,
@@ -191,7 +196,18 @@ class GroupPage(BaseModel):
     next_cursor: str | None
 
 
-class Create(Confirmation):
+class ApplicabilityConfirmation(Confirmation):
+    applicability: list[ApplicabilityTarget] | None = None
+
+    @field_validator("applicability")
+    @classmethod
+    def unique_targets(cls, values: list[ApplicabilityTarget] | None):
+        if values is not None and len({value.id for value in values}) != len(values):
+            raise ValueError("Applicability targets must be unique")
+        return values
+
+
+class Create(ApplicabilityConfirmation):
     action: Literal["create"]
     data: PortTypeInput
 
@@ -201,7 +217,7 @@ class Target(Confirmation):
     expected_revision: UUID
 
 
-class Edit(Target):
+class Edit(Target, ApplicabilityConfirmation):
     action: Literal["edit"]
     data: PortTypeInput
 
@@ -253,12 +269,12 @@ class FormEdit(Target):
     data: FormFactorEditInput
 
 
-class CableCreate(Confirmation):
+class CableCreate(ApplicabilityConfirmation):
     action: Literal["create"]
     data: CableTypeInput
 
 
-class CableEdit(Target):
+class CableEdit(Target, ApplicabilityConfirmation):
     action: Literal["edit"]
     data: CableTypeInput
 
@@ -277,7 +293,7 @@ MOUNT_MODELS: dict[MountCatalog, type[ModulePortType] | type[ModuleBayType]] = {
 class Outcome(BaseModel):
     status: Literal[
         "applied", "unknown", "revision_conflict", "missing_target", "invalid_state", "protected_target",
-        "family_in_use", "family_unavailable",
+        "family_in_use", "family_unavailable", "applicability_review_required", "applicability_unavailable",
     ]
     id: UUID | None = None
     action: Literal["create", "edit", "archive", "restore", "delete", "assign"] | None = None
@@ -336,6 +352,23 @@ def read_port_type(request: Request, source: Source, port_type_id: UUID) -> Port
         if row is None:
             raise Denied("port_type_missing", 404, actor)
         return PortTypeDocument.model_validate(row)
+
+
+@router.post("/{catalog}/applicability/query")
+def read_applicability(request: Request, source: Source, catalog: ApplicabilityCatalog,
+                       query: ApplicabilityQuery) -> ApplicabilityPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        model = PortType if catalog == "port-types" else CableType
+        revision = None
+        if query.view == "assigned":
+            revision = db.scalar(select(model.revision).where(model.id == query.source_id))
+            if revision is None:
+                raise Denied("port_type_missing" if model is PortType else "cable_type_missing", 404, actor)
+        page = applicability_page(db, model, query, page_cursor(query.cursor, actor))
+        page.source_revision = revision
+        return page
 
 
 @router.get("/groups")
@@ -416,32 +449,69 @@ def port_facts(row: PortType) -> dict:
     return PortTypeDocument.model_validate(row).model_dump(mode="json")
 
 
-def apply_port_change(db: Session, change: Create | Edit | Lifecycle) -> tuple[Outcome, dict | None, dict | None]:
-    if isinstance(change, Create):
-        row = PortType(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
-        db.add(row)
-        return Outcome(status="applied", id=row.id, action=change.action), None, port_facts(row)
-    row = db.get(PortType, change.id)
-    if row is None:
-        return Outcome(status="missing_target"), None, None
-    before = port_facts(row)
-    if row.revision != change.expected_revision:
-        return Outcome(status="revision_conflict"), before, before
-    if (change.action == "archive" and not row.active) or (change.action == "restore" and row.active):
-        return Outcome(status="invalid_state"), before, before
-    # R02-01 has no PortType consumers. The first consumer must coordinate its protected references
-    # with structural edits and deletion in the same transaction.
-    outcome = Outcome(status="applied", id=row.id, action=change.action)
+def apply_applicable_type_change(
+    db: Session, model: type[PortType] | type[CableType], change: Create | Edit | CableCreate | CableEdit | Lifecycle,
+):
+    creating = isinstance(change, (Create, CableCreate))
+    data = change.data.model_dump() if isinstance(change, ApplicabilityConfirmation) else None
+    selection = change.applicability if isinstance(change, ApplicabilityConfirmation) else None
+    proposed = {target.id: target.revision for target in selection} if selection is not None else {}
+    identity = uuid4() if creating else change.id
+    current = assigned_ids(db, model, identity) if not creating and change.action in ("edit", "delete") else set()
+    touched = current | proposed.keys() if selection is not None or change.action == "delete" else set()
+    existing, targets = lock_definitions(db, model, None if creating else identity, touched)
+    if not creating and existing is None:
+        return Outcome(status="missing_target"), None, None, None
+    facts = port_facts if model is PortType else location_or_cable_facts
+    before = facts(existing) if existing else None
+    if existing is not None:
+        if conflict := physical_change_conflict(existing, change):
+            return conflict, before, before, None
+        if change.action in ("edit", "delete") and assigned_ids(db, model, identity) != current:
+            return Outcome(status="revision_conflict"), before, before, None
+    structural = existing is not None and data is not None and any(
+        getattr(existing, key) != data[key] for key in ("medium", "members", "fiber_type") if key in data
+    )
+    if structural and current and selection is None:
+        return Outcome(status="applicability_review_required"), before, before, None
+    desired = set(proposed) if selection is not None or change.action == "delete" else current
+    added, removed = desired - current, current - desired
+    for peer_id in proposed:
+        peer = targets.get(peer_id)
+        if peer is None or peer.revision != proposed[peer_id]:
+            return Outcome(status="revision_conflict"), before, before, None
+        if peer.medium != data["medium"] or (peer_id in added and (not peer.active or (existing and not existing.active))):
+            return Outcome(status="applicability_unavailable"), before, before, None
+
+    # Remove old-medium edges before flushing the new structure. The database checks
+    # the new edges against both endpoints after the definition has been flushed.
+    remove_assignments(db, model, identity, removed)
+    revisions = revise_related(targets, added | removed)
+    row = existing if existing is not None else model(id=identity, active=True)
     if change.action == "delete":
         db.delete(row)
-        return outcome, before, None
-    if isinstance(change, Edit):
-        for field, value in change.data.model_dump().items():
-            setattr(row, field, value)
+        after = None
     else:
-        row.active = change.action == "restore"
-    row.revision = uuid4()
-    return outcome, before, port_facts(row)
+        if data is not None:
+            for field, value in data.items():
+                setattr(row, field, value)
+        else:
+            row.active = change.action == "restore"
+        row.revision = uuid4()
+        if creating:
+            db.add(row)
+        if added:
+            db.flush()
+            insert_assignments(db, model, identity, added)
+        after = facts(row)
+    audit = None
+    if added or removed:
+        audit = {
+            "added": relation_facts(model, identity, added),
+            "removed": relation_facts(model, identity, removed),
+            "opposite_revisions": revisions,
+        }
+    return Outcome(status="applied", id=identity, action=change.action), before, after, audit
 
 
 @router.post("/operations", response_model=Outcome)
@@ -459,6 +529,8 @@ def record_library_change(
         actor = context_actor(db, request, lock_access=True)
         require_role(db, actor, required_role(change.action))
         intent = change.model_dump(mode="json", exclude={"operation_id"})
+        if isinstance(change, ApplicabilityConfirmation) and change.applicability is None:
+            intent.pop("applicability")
         if catalog is not None:
             intent["catalog"] = catalog
         event = own_library_event(db, actor, change.operation_id)
@@ -468,6 +540,7 @@ def record_library_change(
                 raise Denied("intent_conflict", 409, actor)
             return Outcome.model_validate(event.library_change["outcome"])
 
+        applicability = None
         if isinstance(change, Assign):
             outcome, before, after = apply_assignment(db, change)
         elif catalog == "mount-families":
@@ -475,19 +548,20 @@ def record_library_change(
         elif catalog == "form-factors":
             outcome, before, after = apply_form_change(db, change)
         elif catalog == "location-types":
-            outcome, before, after = apply_location_or_cable_change(db, LocationType, change)
+            outcome, before, after = apply_location_type_change(db, change)
         elif catalog == "cable-types":
-            outcome, before, after = apply_location_or_cable_change(db, CableType, change)
+            outcome, before, after, applicability = apply_applicable_type_change(db, CableType, change)
         elif catalog is not None:
             outcome, before, after = apply_mount_change(db, MOUNT_MODELS[catalog], change)
         else:
-            outcome, before, after = apply_port_change(db, change)
+            outcome, before, after, applicability = apply_applicable_type_change(db, PortType, change)
         target = change.group_id if isinstance(change, Assign) else getattr(change, "id", outcome.id)
         db.add(SecurityEvent(
             at=now(), kind=AUDIT_KIND, actor_id=actor.user.id, subject_id=target,
             library_operation_id=change.operation_id,
             library_change={"scope": "library", "intent": intent, "before": before, "after": after,
-                            "outcome": outcome.model_dump(mode="json")},
+                            "outcome": outcome.model_dump(mode="json"),
+                            **({"applicability": applicability} if applicability else {})},
         ))
         if isinstance(change, Assign) and outcome.status == "applied":
             remaining_role = effective_library_role(db, actor.user.id)
@@ -542,8 +616,8 @@ def family_facts(row: MountFamily) -> dict:
 
 
 def physical_change_conflict(
-    row: MountFamily | FormFactor | LocationType | CableType,
-    change: FamilyEdit | FormEdit | MountEdit | CableEdit | Lifecycle,
+    row: MountFamily | FormFactor | LocationType | PortType | CableType,
+    change: FamilyEdit | FormEdit | MountEdit | Edit | CableEdit | Lifecycle,
 ) -> Outcome | None:
     if row.revision != change.expected_revision:
         return Outcome(status="revision_conflict")
@@ -560,13 +634,12 @@ def location_or_cable_facts(row: LocationType | CableType) -> dict:
     }
 
 
-def apply_location_or_cable_change(db: Session, model: type[LocationType] | type[CableType],
-                                   change: MountChange | CableChange):
-    if isinstance(change, (MountCreate, CableCreate)):
-        row = model(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
+def apply_location_type_change(db: Session, change: MountChange):
+    if isinstance(change, MountCreate):
+        row = LocationType(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
         db.add(row)
         return Outcome(status="applied", id=row.id, action=change.action), None, location_or_cable_facts(row)
-    row = db.get(model, change.id, with_for_update=True)
+    row = db.get(LocationType, change.id, with_for_update=True)
     if row is None:
         return Outcome(status="missing_target"), None, None
     before = location_or_cable_facts(row)
@@ -576,7 +649,7 @@ def apply_location_or_cable_change(db: Session, model: type[LocationType] | type
     if change.action == "delete":
         db.delete(row)
         return outcome, before, None
-    if isinstance(change, (MountEdit, CableEdit)):
+    if isinstance(change, MountEdit):
         for field, value in change.data.model_dump().items():
             setattr(row, field, value)
     else:

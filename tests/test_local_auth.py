@@ -22,6 +22,7 @@ from app.auth_models import (
 )
 from app.auth_policy import CATALOG, ConfigurationError, PolicyId, WebConfig
 from app.auth_policy_store import lock_policy
+from app.cable_applicability import cable_type_applies, common_cable_types
 from app.database import make_auth_engine
 from app.main import app
 
@@ -109,9 +110,9 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0014"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0015"
         assert scalar(engine, "SELECT count(*) FROM port_types") == 77
-        assert event_count(engine, "library_seeded") == 1
+        assert event_count(engine, "library_seeded") == 2
         with engine.connect() as conn:
             row = conn.execute(text("""
                 SELECT password_hash, must_change_password, current_password_failures, current_password_until
@@ -142,7 +143,7 @@ def deployed():
             assert command("app.auth_admin", "bootstrap").returncode != 0
         for table in ("local_users", "app_groups", "app_roles", "app_role_assignments"):
             assert scalar(engine, f"SELECT count(*) FROM {table}") == 0
-        assert scalar(engine, "SELECT kind FROM security_audit") == "library_seeded"
+        assert scalar(engine, "SELECT count(*) FROM security_audit WHERE kind <> 'library_seeded'") == 0
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             assert list(pool.map(lambda _: admin("bootstrap"), range(4))) == ["ready"] * 4
@@ -813,7 +814,7 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         """, admin=ADMIN_ID, receipt=administration_id)
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
-        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0014"
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0015"
         assert admin("bootstrap", changes=env) == "ready"
         assert scalar(historic, "SELECT password_hash FROM local_users") == "existing-hash"
         assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
@@ -1910,6 +1911,297 @@ def library_administrator(client):
     assert client.get(LIBRARY + "/authority").json() == "administrator"
 
 
+def applicability_target(row):
+    return {field: row[field] for field in ("id", "revision")}
+
+
+def applicability_read(client, catalog, **query):
+    return client.post(f"{LIBRARY}/{catalog}/applicability/query", json=query)
+
+
+def new_applicability_types(client, suffix=""):
+    data = PORT_DATA | {"name": "Applicability termination " + suffix}
+    cable = CABLE_DATA | {"name": "Applicability cable " + suffix}
+    port_id = library_change(client, "create", data=data).json()["id"]
+    port = client.get(f"{PORT_LIST}/{port_id}").json()
+    return data, port, cable, physical_create(client, CABLES, cable)
+
+
+def test_r0202d_intersection_and_media_invariants(engine):
+    with browser() as client:
+        library_administrator(client)
+        data, a, _, x = new_applicability_types(client, "A")
+        _, b, _, y = new_applicability_types(client, "B")
+        _, c, cable_data, _ = new_applicability_types(client, "C")
+        unknown = physical_create(client, CABLES, cable_data | {"fiber_type": None})
+        fresh = lambda row: client.get(f"{LIBRARY}/{CABLES}/{row['id']}").json()
+        for port, peers in ((a, [x]), (b, [x, y]), (c, [y])):
+            selected = [applicability_target(fresh(peer)) for peer in peers]
+            result = library_change(client, "edit", data=data, applicability=selected, **physical_target(port))
+            assert result.json()["status"] == "applied", result.text
+        identities = [UUID(row["id"]) for row in (a, b, c, x, y, unknown)]
+        first, middle, last, cable_x, cable_y, other = identities
+        with Session(engine) as db:
+            assert common_cable_types(db, first, middle) == common_cable_types(db, middle, first) == [cable_x]
+            assert common_cable_types(db, middle, last) == [cable_y]
+            assert common_cable_types(db, first, last) == []
+            assert set(common_cable_types(db, middle, middle)) == {cable_x, cable_y}
+            assert cable_type_applies(db, first, middle, cable_x)
+            assert not cable_type_applies(db, first, middle, other)
+        current_c = client.get(f"{PORT_LIST}/{c['id']}").json()
+        assert library_change(client, "edit", data=data, **physical_target(current_c),
+                              applicability=list(map(applicability_target, [fresh(y), unknown]))).json()["status"] == "applied"
+        with Session(engine) as db:
+            assert cable_type_applies(db, last, last, other)
+            assert not cable_type_applies(db, middle, last, other)
+        assert mount_change(client, CABLES, "archive", **physical_target(fresh(x))).json()["status"] == "applied"
+        with Session(engine) as db:
+            assert not cable_type_applies(db, first, middle, cable_x)
+        assert mount_change(client, CABLES, "edit", data=cable_data | {"fiber_type": None},
+                            **physical_target(fresh(y))).json()["status"] == "applicability_review_required"
+        copper = physical_create(client, CABLES, cable_data | {"medium": "COPPER", "fiber_type": None})
+        before = client.get(f"{PORT_LIST}/{a['id']}").json()
+        assert library_change(client, "edit", data=data, applicability=[applicability_target(copper)],
+                              **physical_target(before)).json()["status"] == "applicability_unavailable"
+        assert client.get(f"{PORT_LIST}/{a['id']}").json() == before
+        for statement, params, constraint in (
+            ("INSERT INTO port_type_cable_types VALUES (:port, :cable)",
+             {"port": first, "cable": copper["id"]}, "ck_applicability_medium"),
+            ("INSERT INTO port_type_cable_types VALUES (:port, :cable)",
+             {"port": first, "cable": cable_x}, "port_type_cable_types_pkey"),
+            ("UPDATE port_types SET medium = 'COPPER' WHERE id = :port",
+             {"port": first}, "ck_applicability_medium"),
+        ):
+            with pytest.raises(IntegrityError) as failure:
+                execute(engine, statement, **params)
+            assert failure.value.orig.diag.constraint_name == constraint
+        assert library_change(client, "edit", data=data | {"medium": "COPPER"},
+                              applicability=[applicability_target(copper)], **physical_target(before)).json()["status"] == "applied"
+        assert [row["id"] for row in applicability_read(
+            client, "port-types", view="assigned", source_id=a["id"],
+        ).json()["items"]] == [copper["id"]]
+
+
+@pytest.mark.parametrize("opposite_action", ["edit", "structure", "archive", "delete"])
+@pytest.mark.parametrize("port_first", [False, True])
+def test_r0202d_opposite_write_orders(engine, monkeypatch, opposite_action, port_first):
+    with browser() as client:
+        library_administrator(client)
+        data, port, cable_data, cable = new_applicability_types(client)
+        started, queued, release = Event(), Event(), Event()
+        apply = library.apply_applicable_type_change
+        current_actor = library.context_actor
+
+        def watch_actor(*args, **kwargs):
+            if started.is_set():
+                queued.set()
+            return current_actor(*args, **kwargs)
+
+        def watch_apply(db, model, operation):
+            result = apply(db, model, operation)
+            if not started.is_set():
+                started.set()
+                assert release.wait(5)
+            return result
+
+        monkeypatch.setattr(library, "context_actor", watch_actor)
+        monkeypatch.setattr(library, "apply_applicable_type_change", watch_apply)
+
+        def from_port():
+            return library_change(client, "edit", data=data, applicability=[applicability_target(cable)],
+                                  **physical_target(port)).json()
+
+        def from_cable():
+            fields = {}
+            if opposite_action == "edit":
+                fields = {"data": cable_data, "applicability": [applicability_target(port)]}
+            elif opposite_action == "structure":
+                fields = {"data": cable_data | {"medium": "COPPER", "fiber_type": None}, "applicability": []}
+            action = "edit" if opposite_action == "structure" else opposite_action
+            return mount_change(client, CABLES, action, **physical_target(cable), **fields).json()
+
+        first, second = (from_port, from_cable) if port_first else (from_cable, from_port)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            lead = pool.submit(first)
+            try:
+                assert started.wait(5)
+                follow = pool.submit(second)
+                assert queued.wait(5) and not follow.done()
+            finally:
+                release.set()
+            assert lead.result(timeout=5)["status"] == "applied"
+            assert follow.result(timeout=5)["status"] == "revision_conflict"
+        linked = port_first or opposite_action == "edit"
+        assert scalar(engine, """
+            SELECT EXISTS (SELECT 1 FROM port_type_cable_types WHERE port_type_id = :port AND cable_type_id = :cable)
+        """, port=port["id"], cable=cable["id"]) is linked
+        assert (client.get(f"{PORT_LIST}/{port['id']}").json()["revision"] != port["revision"]) is linked
+
+
+def test_r0202d_create_receipts_archive_and_paged_references(engine):
+    with browser() as client:
+        library_administrator(client)
+        _, port, cable_data, cable = new_applicability_types(client)
+        intent = uuid4()
+        create = {"data": cable_data | {"name": "R0202D receipt"},
+                  "applicability": [applicability_target(port)]}
+        with failing_audit(engine, "library_change"):
+            assert mount_change(client, CABLES, "create", operation=intent, **create).status_code == 503
+        assert client.get(f"{LIBRARY}/operations/{intent}").json()["status"] == "unknown"
+        assert client.get(f"{PORT_LIST}/{port['id']}").json()["revision"] == port["revision"]
+        response = mount_change(client, CABLES, "create", operation=intent, **create)
+        receipt = response.json()
+        assert receipt["status"] == "applied", response.text
+        assert client.get(f"{LIBRARY}/operations/{intent}").json() == receipt
+        assert mount_change(client, CABLES, "create", operation=intent, **create).json() == receipt
+        assert mount_change(client, CABLES, "create", operation=intent,
+                            **(create | {"applicability": []})).status_code == 409
+        audit = scalar(engine, "SELECT library_change->'applicability' FROM security_audit WHERE library_operation_id = :id",
+                       id=intent)
+        assert audit["added"] == [{"port_type_id": port["id"], "cable_type_id": receipt["id"]}]
+        assert audit["opposite_revisions"][0]["before"] == port["revision"]
+        current = client.get(f"{LIBRARY}/{CABLES}/{receipt['id']}").json()
+        assert mount_change(client, CABLES, "archive", **physical_target(current)).json()["status"] == "applied"
+        assigned = applicability_read(client, "port-types", view="assigned", source_id=port["id"]).json()
+        assert [row["id"] for row in assigned["items"]] == [receipt["id"]]
+        assert not assigned["items"][0]["active"]
+        available = applicability_read(client, "port-types", view="available", medium="FIBER", q="R0202D receipt")
+        assert available.json()["items"] == []
+        assert applicability_read(client, "port-types", view="references", ids=[receipt["id"], receipt["id"]]
+                                  ).json()["items"] == assigned["items"]
+        assert mount_change(client, CABLES, "create", data=cable_data,
+                            applicability=[applicability_target(port)] * 2).status_code == 422
+        execute(engine, """
+            INSERT INTO port_types (id, name, description, color, medium, members, active, revision)
+            SELECT gen_random_uuid(), 'R0202D page ' || lpad(n::text, 2, '0'), NULL, '#112233', 'FIBER',
+                   ARRAY['1'], true, gen_random_uuid()
+            FROM generate_series(1, 53) AS n
+        """)
+        cursor = None
+        targets = []
+        for count in (25, 25, 3):
+            page = applicability_read(client, CABLES, view="available", medium="FIBER", cursor=cursor,
+                                      q="R0202D page").json()
+            assert len(page["items"]) == count
+            cursor = page["next_cursor"]
+            targets += list(map(applicability_target, page["items"]))
+        assert cursor is None and len({row["id"] for row in targets}) == 53
+        assert mount_change(client, CABLES, "edit", data=cable_data, applicability=targets,
+                            **physical_target(cable)).json()["status"] == "applied"
+        cursor = None
+        linked = []
+        for count in (25, 25, 3):
+            page = applicability_read(client, CABLES, view="assigned", source_id=cable["id"], cursor=cursor).json()
+            assert len(page["items"]) == count
+            linked += [row["id"] for row in page["items"]]
+            cursor = page["next_cursor"]
+        assert set(linked) == {row["id"] for row in targets}
+        current = client.get(f"{LIBRARY}/{CABLES}/{cable['id']}").json()
+        assert mount_change(client, CABLES, "delete", **physical_target(current)).json()["status"] == "applied"
+        assert scalar(engine, "SELECT count(*) FROM port_type_cable_types WHERE cable_type_id = :id", id=cable["id"]) == 0
+        assert scalar(engine, "SELECT count(*) FROM port_types WHERE name LIKE 'R0202D page %'") == 53
+
+
+def test_r0202d_applicability_authority_and_idle(engine):
+    with browser() as owner, browser("127.0.0.2") as reader:
+        library_administrator(owner)
+        username = "r0202d-reader"
+        group = create_local_user(owner, username)["group_id"]
+        applied(owner, "set_app_access", group_id=group, granted=True)
+        assert assign_library(owner, group, "auditor").json()["status"] == "applied"
+        assert login(reader, username=username, password=INITIAL_LOCAL_PASSWORD).status_code == 200
+        assert change(reader, LOCAL_PASSWORD, current=INITIAL_LOCAL_PASSWORD).status_code == 200
+        bind_administration(reader)
+        _, port, cable_data, cable = new_applicability_types(owner)
+        before = scalar(engine, """
+            SELECT s.last_seen_at FROM local_sessions s JOIN local_users u ON u.id = s.user_id WHERE u.login = :login
+        """, login=username)
+        for catalog, source in (("port-types", port), (CABLES, cable)):
+            assert applicability_read(reader, catalog, view="assigned", source_id=source["id"]).status_code == 200
+            assert applicability_read(reader, catalog, view="available", medium="FIBER").status_code == 200
+        assert scalar(engine, """
+            SELECT s.last_seen_at FROM local_sessions s JOIN local_users u ON u.id = s.user_id WHERE u.login = :login
+        """, login=username) == before
+        assert mount_change(reader, CABLES, "create", data=cable_data,
+                            applicability=[applicability_target(port)]).status_code == 403
+        rev = scalar(engine, "SELECT revision FROM library_assignments WHERE group_id = :group", group=group)
+        assert assign_library(owner, group, None, str(rev)).json()["status"] == "applied"
+        assert applicability_read(reader, CABLES, view="references", ids=[port["id"]]).status_code == 403
+
+
+def test_r0202d_upgrade_preserves_changed_deleted_and_archived_presets(deployed):
+    database = "netmap_r0202d_upgrade"
+    with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("CREATE DATABASE netmap_r0202d_upgrade"))
+    historic = create_engine(deployed.url.set(database=database), hide_parameters=True)
+    env = {"POSTGRES_DB": database}
+    try:
+        report = command("alembic", "upgrade", "g2_0014", changes=env)
+        assert report.returncode == 0, report.stderr
+        execute(historic, """
+            DELETE FROM port_types WHERE name = 'N 50 Ω';
+            DELETE FROM cable_types WHERE name = 'Оптический кабель ITU-T G.652';
+            UPDATE port_types SET members = ARRAY['A', 'B'] WHERE name = 'RJ45';
+            UPDATE cable_types SET fiber_type = 'MM' WHERE name = 'Оптический кабель ITU-T G.657';
+            UPDATE port_types SET name = 'Changed name', active = false WHERE name = 'BNC 75 Ω';
+            UPDATE cable_types SET description = 'Changed description', color = '#ABCDEF', active = false
+                WHERE name = 'Коаксиальный кабель 75 Ω';
+        """)
+        user_port = uuid4()
+        user_cable = uuid4()
+        execute(historic, """
+            INSERT INTO port_types (id, name, medium, members, color, active, revision)
+            VALUES (:port, 'BNC 75 Ω', 'COPPER', ARRAY['1'], '#112233', true, gen_random_uuid())
+        """, port=user_port)
+        execute(historic, """
+            INSERT INTO cable_types (id, name, medium, color, active, revision)
+            VALUES (:cable, 'Коаксиальный кабель 75 Ω', 'COPPER', '#332211', true, gen_random_uuid())
+        """, cable=user_cable)
+
+        def snapshot(table):
+            with historic.connect() as conn:
+                return dict(conn.execute(text(f"SELECT id, to_jsonb(t) FROM {table} AS t")).all())
+
+        before_ports = snapshot("port_types")
+        before_cables = snapshot("cable_types")
+        with failing_audit(historic, "library_seeded"):
+            assert command("alembic", "upgrade", "head", changes=env).returncode != 0
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0014"
+        assert scalar(historic, "SELECT to_regclass('port_type_cable_types')") is None
+        assert snapshot("port_types") == before_ports and snapshot("cable_types") == before_cables
+        report = command("alembic", "upgrade", "head", changes=env)
+        assert report.returncode == 0, report.stderr
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0015"
+        audit = scalar(historic, """
+            SELECT library_change FROM security_audit WHERE library_change->>'migration' = 'g2_0015'
+        """)
+        assert len(audit["added"]) == 57
+        for table, rows, key, revision_key in (
+            ("port_types", before_ports, "port_type_id", "port_revisions"),
+            ("cable_types", before_cables, "cable_type_id", "cable_revisions"),
+        ):
+            after = snapshot(table)
+            assert after.keys() == rows.keys()
+            changed = {str(identity) for identity, original in rows.items()
+                       if after[identity]["revision"] != original["revision"]}
+            assert changed == {pair[key] for pair in audit["added"]} == {item["id"] for item in audit[revision_key]}
+            assert all(after[identity] | {"revision": original["revision"]} == original
+                       for identity, original in rows.items())
+        assert scalar(historic, """
+            SELECT count(*) FROM port_type_cable_types edges
+            JOIN port_types p ON p.id = edges.port_type_id JOIN cable_types c ON c.id = edges.cable_type_id
+            WHERE NOT p.active AND NOT c.active
+        """) == 1
+        assert command("alembic", "check", changes=env).returncode == 0
+        assert command("alembic", "upgrade", "head", changes=env).returncode == 0
+        assert admin("bootstrap", changes=env) == "ready"
+        assert scalar(historic, "SELECT count(*) FROM port_type_cable_types") == len(audit["added"])
+    finally:
+        historic.dispose()
+        with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.execute(text("DROP DATABASE netmap_r0202d_upgrade"))
+
+
 def test_library_presets_migrate_once_and_preserve_existing_port_types(deployed):
     database = "netmap_r0201_presets_upgrade"
     with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
@@ -1940,6 +2232,7 @@ def test_library_presets_migrate_once_and_preserve_existing_port_types(deployed)
         assert scalar(historic, """
             SELECT library_change FROM security_audit
             WHERE kind = 'library_seeded' AND actor_id IS NULL AND library_operation_id IS NULL
+                AND library_change->>'migration' = 'g2_0011'
         """) == {"scope": "library", "migration": "g2_0011", "count": 77}
         assert command("alembic", "check", changes=env).returncode == 0
     finally:
@@ -1955,7 +2248,7 @@ def test_library_presets_support_normal_lifecycle_and_do_not_reappear(engine):
         rows = {row["name"]: row for row in rows}
         assert rows["MPO 8 (4+4)"]["members"] == ["1", "2", "3", "4", "9", "10", "11", "12"]
         assert rows["MPO 72"]["cardinality"] == 72
-        row = rows["RJ45"]
+        row = client.get(f"{PORT_LIST}/f99f45aa-6ebe-47cd-9721-0179348ecc35").json()
         assert row["id"] == "f99f45aa-6ebe-47cd-9721-0179348ecc35"
         assert row["members"] == ["1"] and row["medium"] == "COPPER"
         path = f"{PORT_LIST}/{row['id']}"
@@ -1976,7 +2269,7 @@ def test_library_presets_support_normal_lifecycle_and_do_not_reappear(engine):
         assert admin("bootstrap") == "ready"
         assert admin("bootstrap") == "ready"
         assert client.get(path).status_code == 404
-        assert event_count(engine, "library_seeded") == 1
+        assert event_count(engine, "library_seeded") == 2
 
 
 def test_library_port_types_identity_structure_lifecycle_and_receipts(engine):
@@ -2428,9 +2721,9 @@ def test_mount_migration_clean_and_upgrade_seed_once(deployed):
                 """, id=identity, revision=revision)
             report = command("alembic", "upgrade", "head", changes=changes)
             assert report.returncode == 0, report.stderr
-            assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0014"
+            assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0015"
             assert command("alembic", "check", changes=changes).returncode == 0
-            assert event_count(isolated, "library_seeded") == 1
+            assert event_count(isolated, "library_seeded") == 2
             assert event_count(isolated, "library_change") == 0
             if upgrade:
                 with isolated.connect() as conn:
@@ -2560,9 +2853,8 @@ def test_r0202c_migration_clean_upgrade_and_seed_once(deployed):
                         conn.execute(text(f"UPDATE {table} SET active = false, revision = gen_random_uuid()"))
                     for table in preexisting:
                         existing[table] = conn.execute(text(f"SELECT * FROM {table} ORDER BY 1")).all()
-            upgrade("head")
+            upgrade("g2_0014")
             assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0014"
-            assert command("alembic", "check", changes=changes).returncode == 0
             assert event_count(isolated, "library_change") == 0
             revision = uuid4()
             seeded = {}
@@ -2583,6 +2875,7 @@ def test_r0202c_migration_clean_upgrade_and_seed_once(deployed):
                     conn.execute(text(f"DELETE FROM {table} WHERE id = :id"), {"id": removed.id})
             snapshots.append([records for records, _, _ in seeded.values()])
             upgrade("head")
+            assert command("alembic", "check", changes=changes).returncode == 0
             assert admin("bootstrap", changes=changes) == admin("bootstrap", changes=changes) == "ready"
             for table, (_, kept, removed) in seeded.items():
                 assert scalar(isolated, f"SELECT count(*) FROM {table} WHERE id = :id", id=removed) == 0
@@ -2912,10 +3205,9 @@ def test_physical_catalog_migration_clean_upgrade_and_seed_once(deployed):
                     for table in tables:
                         conn.execute(text(f"UPDATE {table} SET active = false, revision = gen_random_uuid()"))
                         existing[table] = conn.execute(text(f"SELECT * FROM {table} ORDER BY id")).all()
-            report = command("alembic", "upgrade", "head", changes=changes)
+            report = command("alembic", "upgrade", "g2_0014", changes=changes)
             assert report.returncode == 0, report.stderr
             assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0014"
-            assert command("alembic", "check", changes=changes).returncode == 0
             assert event_count(isolated, "library_change") == 0
             with isolated.begin() as conn:
                 for table, rows in existing.items():
@@ -2934,6 +3226,7 @@ def test_physical_catalog_migration_clean_upgrade_and_seed_once(deployed):
                 conn.execute(text("DELETE FROM form_factors WHERE mount_family_id = :id"), {"id": removed.id})
                 conn.execute(text("DELETE FROM mount_families WHERE id = :id"), {"id": removed.id})
             assert command("alembic", "upgrade", "head", changes=changes).returncode == 0
+            assert command("alembic", "check", changes=changes).returncode == 0
             assert admin("bootstrap", changes=changes) == admin("bootstrap", changes=changes) == "ready"
             assert scalar(isolated, "SELECT count(*) FROM mount_families WHERE id = :id", id=removed.id) == 0
             assert scalar(isolated, "SELECT revision FROM mount_families WHERE id = :id", id=kept.id) == revision

@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Action, CatalogRow } from './library-api';
 import type { LibraryCopy } from './library-i18n';
 import type { Locale } from './i18n';
@@ -7,8 +7,9 @@ import { cableModeLabel } from './cable-type-fields';
 import { CatalogIcon } from './catalog-table-controls';
 import { WorkspaceDialog } from './workspace-surfaces';
 
-export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands, locale }: {
+export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands, locale, applicability }: {
   row: CatalogRow | null; error: boolean; copy: LibraryCopy; locale: Locale;
+  applicability?: ReactNode;
   close: () => void; retry: () => void; restoreFocus: () => void;
   commands?: { canDelete: boolean; blocked: boolean;
     edit: (event: MouseEvent<HTMLButtonElement>, row: CatalogRow) => void;
@@ -61,6 +62,7 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
         </dd>
       </dl> : <p role="status">{copy[error ? 'unavailable' : 'loading']}</p>}
       {row && 'members' in row && <p>{copy.noUsage}</p>}
+      {applicability}
       <div className="workspace-actions">
         <button ref={closeButton} type="button" onClick={close}>{copy.closeProperties}</button>
         {error && <button type="button" onClick={retry}>{copy.retry}</button>}
