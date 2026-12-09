@@ -161,40 +161,4 @@ class LocationType(Base):
     revision: Mapped[UUID] = mapped_column(default=uuid4)
 
 
-class CableType(Base):
-    __tablename__ = "cable_types"
-    __table_args__ = (
-        CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_cable_type_color"),
-        CheckConstraint("medium IN ('COPPER', 'FIBER')", name="ck_cable_type_medium"),
-        CheckConstraint("fiber_type IS NULL OR (medium = 'FIBER' AND fiber_type IN ('SM', 'MM'))",
-                        name="ck_cable_type_fiber_type"),
-        Index("ix_cable_type_name", "name", "id"),
-        Index("ix_cable_type_state_name", "active", "name", "id"),
-    )
-
-    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    name: Mapped[str] = mapped_column(String(255))
-    description: Mapped[str | None] = mapped_column(Text)
-    color: Mapped[str] = mapped_column(String(7))
-    medium: Mapped[str] = mapped_column(String(6))
-    fiber_type: Mapped[str | None] = mapped_column(String(2))
-    active: Mapped[bool] = mapped_column(default=True)
-    revision: Mapped[UUID] = mapped_column(default=uuid4)
-
-
-class PortTypeCableType(Base):
-    __tablename__ = "port_type_cable_types"
-    __table_args__ = (
-        Index("ix_port_type_cable_types_cable_port", "cable_type_id", "port_type_id"),
-    )
-
-    port_type_id: Mapped[UUID] = mapped_column(
-        ForeignKey("port_types.id", ondelete="CASCADE"), primary_key=True,
-    )
-    cable_type_id: Mapped[UUID] = mapped_column(
-        ForeignKey("cable_types.id", ondelete="CASCADE"), primary_key=True,
-    )
-
-
 LocationType.display_identifier = column_property(duplicate_name_identifier(LocationType.__table__))
-CableType.display_identifier = column_property(duplicate_name_identifier(CableType.__table__))

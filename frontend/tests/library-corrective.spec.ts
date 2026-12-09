@@ -366,9 +366,6 @@ test('REV-10 submits exact row revisions, preserves edit drafts and recovers the
   await page.route(api + '/authority', (route) => route.fulfill({ json: 'operator' }));
   await page.route(rowsPath, (route) => route.fulfill({ json: portPage([port, latest]) }));
   await page.route(api + '/port-types/' + sameName.id, (route) => route.fulfill({ json: latest }));
-  await page.route(api + '/port-types/applicability/query', (route) => route.fulfill({
-    json: { items: [], next_cursor: null, source_revision: latest.revision },
-  }));
   const posts: Record<string, unknown>[] = [];
   await page.route(api + '/operations', async (route) => {
     const change = route.request().postDataJSON();

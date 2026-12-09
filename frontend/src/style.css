@@ -531,33 +531,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 .port-properties-delete button:hover:not(:disabled) { background: var(--error-bg); }
 .port-properties-delete svg { inline-size: var(--command-icon); block-size: var(--command-icon); flex: none; }
-.cable-applicability {
-  display: grid;
-  gap: var(--gap);
-  border-block-start: 1px solid var(--border);
-  margin-block: var(--space);
-  padding-block-start: var(--space);
-}
-.cable-applicability :is(h3, p) { margin: 0; }
-.cable-applicability input[type="search"] { inline-size: 100%; }
-.cable-applicability-items {
-  padding: 0;
-  margin: 0;
-  max-block-size: 10lh;
-  overflow: auto;
-  list-style: none;
-}
-.cable-applicability-items li { padding: var(--gap); overflow-wrap: anywhere; }
-.cable-applicability-items li > :is(label, span) { min-inline-size: 0; }
-.cable-applicability-items li > label {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--gap);
-  margin: 0;
-}
-.cable-applicability-items small { margin-inline-start: var(--gap); }
-.cable-applicability-items input[type="checkbox"] { inline-size: auto; margin: 0; }
 .color-field { padding: var(--gap) var(--space) var(--space); }
 .color-field-inputs, .color-palette { display: flex; flex-wrap: wrap; gap: var(--space); }
 .color-field input[type="color"] {

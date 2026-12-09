@@ -11,7 +11,6 @@ export const catalogRoutes = {
   'mount-families': '/catalogs/mount-families',
   'form-factors': '/catalogs/form-factors',
   'location-types': '/catalogs/location-types',
-  'cable-types': '/catalogs/cable-types',
 } as const;
 export type Catalog = keyof typeof catalogRoutes;
 export type CatalogRoute = typeof catalogRoutes[Catalog];
@@ -26,9 +25,6 @@ export type NamedCatalogRow = NamedInput & { id: string; revision: string; activ
 export type MountInput = NamedInput & { color: string };
 export type MountType = MountInput & { id: string; revision: string; active: boolean };
 export type LocationType = MountType & { display_identifier: string | null };
-export type CableCharacteristics = { medium: 'COPPER' | 'FIBER'; fiber_type: 'SM' | 'MM' | null };
-export type CableInput = MountInput & CableCharacteristics;
-export type CableType = LocationType & CableCharacteristics;
 export type PortInput = MountInput & {
   medium: 'COPPER' | 'FIBER'; members: string[];
 };
@@ -37,26 +33,18 @@ export type MountFamily = NamedCatalogRow;
 export type FamilyReference = Pick<MountFamily, 'id' | 'name' | 'active'> & { display_identifier: string | null };
 export type FormInput = NamedInput & { mount_family_id: string | null; width_mm: string; height_mm: string };
 export type FormFactor = FormInput & NamedCatalogRow & { mount_family: FamilyReference | null };
-export type CatalogRow = PortType | MountType | MountFamily | FormFactor | LocationType | CableType;
+export type CatalogRow = PortType | MountType | MountFamily | FormFactor | LocationType;
 export type Group = { group_id: string; name: string; role: LibraryRole | null; revision: string | null; protected: boolean };
 export type Page<T> = { items: T[]; next_cursor: string | null };
-export type ApplicabilityReference = FamilyReference & {
-  revision: string; medium: CableCharacteristics['medium'];
-};
-export type ApplicabilityQuery = { view: 'assigned'; source_id: string; q?: string; cursor?: string | null } |
-  { view: 'available'; medium: CableCharacteristics['medium']; q?: string; cursor?: string | null } |
-  { view: 'references'; ids: string[] };
-export type ApplicabilityPage = Page<ApplicabilityReference> & { source_revision: string | null };
-export type ApplicabilityTarget = Pick<ApplicabilityReference, 'id' | 'revision'>;
 export type Action = 'archive' | 'restore' | 'delete';
-type CatalogInput = PortInput | MountInput | NamedInput | FormInput | CableInput;
-export type Change = { action: 'create'; data: CatalogInput; applicability?: ApplicabilityTarget[] } |
-  { action: 'edit'; id: string; expected_revision: string; data: CatalogInput; applicability?: ApplicabilityTarget[] } |
+type CatalogInput = PortInput | MountInput | NamedInput | FormInput;
+export type Change = { action: 'create'; data: CatalogInput } |
+  { action: 'edit'; id: string; expected_revision: string; data: CatalogInput } |
   { action: Action; id: string; expected_revision: string } |
   { action: 'assign'; group_id: string; expected_revision: string | null; role: LibraryRole | null };
 export type Outcome = {
   status: 'applied' | 'unknown' | 'revision_conflict' | 'missing_target' | 'invalid_state' | 'protected_target' |
-    'family_in_use' | 'family_unavailable' | 'applicability_review_required' | 'applicability_unavailable';
+    'family_in_use' | 'family_unavailable';
   id: string | null; action: Change['action'] | null;
 };
 
@@ -70,7 +58,7 @@ export function librarySessionDenied(error: unknown) {
 }
 
 export async function libraryRequest<T>(context: string, suffix: string, signal?: AbortSignal,
-  body?: Change & { operation_id: string; confirmed: true } | PortQuery | PortOptionsQuery | ApplicabilityQuery) {
+  body?: Change & { operation_id: string; confirmed: true } | PortQuery | PortOptionsQuery) {
   const timeout = AbortSignal.timeout(6000);
   const response = await fetch('/api/auth/library' + suffix, {
     method: body ? 'POST' : 'GET', cache: 'no-store',

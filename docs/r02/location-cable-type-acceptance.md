@@ -1,5 +1,7 @@
 # R02-02C · Проверки реализации
 
+> Исторический документ. Corrective 01 заменяет решение о CableType и применимости. Прежние результаты проверки LocationType сохраняют силу.
+
 База `f3ed8e5a8f4459ad18e2b8ef58b6ed7a32801ce6`.
 [Согласованный контракт](https://github.com/scvarr/netmap/blob/2ad94824fb46f691584095605a6412e3586fcda2/docs/r02/02c-location-cable-types.md) · [Начальные определения и источники](location-cable-type-presets.md).
 
