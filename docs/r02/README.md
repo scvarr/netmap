@@ -1,17 +1,17 @@
 # R02 — предметные справочники и конструкторы
 
-**2026-12-09 · R01 и R02-01 CLOSED/ACCEPTED, R02 и G2 OPEN.** Main на границе: `b405df5d74e03b8f0cc5dd57ead09db34a975827`. HEAD обеих веток проверять при восстановлении.
+**2026-12-09 · R01, R02-01 и FN-064 CLOSED/ACCEPTED, R02 и G2 OPEN.** Main на границе: `d0501d22ae1c3a73d23d5df57c190845036d600e`. HEAD обеих веток проверять при восстановлении.
 
 ## Активный срез
 
-**FN-064 · контракт согласован 2026-12-09; ожидается создание рабочей ветки пользователем.** [Контракт FN-064](fn-064-compact-tables.md). База `b405df5d74e03b8f0cc5dd57ead09db34a975827`, предполагаемая ветка `feat/fn-064-compact-tables`. Реализация не начата. R02-01 CLOSED/ACCEPTED. [Контракт](01-port-types.md), [компактный справочник](01-port-types-ui.md), [фильтры и пагинация, итог](01-port-types-query.md). База `3e6e478c47af0f2ce245cd8f023c02c49dfdf119`, итог `b405df5d74e03b8f0cc5dd57ead09db34a975827`; HEAD main и feat/r02-01-port-types совпали по GitHub, merge подтверждён. Пользователь подтвердил ручную приёмку и штатную ревизию `g2_0011 (head)`. Удаление ветки и пересборка GitNexus поручены пользователю, ещё не подтверждены. После приёмки и merge FN-064 — R02-02. FN-065 перенести в AGENTS.md при ближайшей документационной сверке.
+**Активной реализации нет. FN-064 CLOSED/ACCEPTED.** [Контракт и итог](fn-064-compact-tables.md). База `b405df5d74e03b8f0cc5dd57ead09db34a975827`, итог `d0501d22ae1c3a73d23d5df57c190845036d600e`; HEAD main и рабочей ветки совпадают, merge подтверждён пользователем. Следующий срез — согласование R02-02. R02-01 CLOSED/ACCEPTED: [контракт](01-port-types.md), [компактный справочник](01-port-types-ui.md), [фильтры и пагинация, итог](01-port-types-query.md). Штатная БД `g2_0011 (head)`, FN-064 не меняет миграции. FN-065 применён, нормативный перенос в AGENTS.md при ближайшей документационной сверке. Удаление ветки FN-064 и пересборка GitNexus на main ещё не подтверждены.
 
 ## Предварительная линейная последовательность
 
 | Milestone | Результат / граница |
 | --- | --- |
 | R02-01 · CLOSED/ACCEPTED | Общая библиотека и PortType: независимые библиотечные полномочия, первый защищённый справочник, UI. |
-| FN-064 · PLANNED | [Согласованный контракт](fn-064-compact-tables.md): общая компактная компоновка шести таблиц, отдельный UX-срез. |
+| FN-064 · CLOSED/ACCEPTED | [Контракт и итог](fn-064-compact-tables.md): общая компактная компоновка шести таблиц, отдельный UX-срез. |
 | R02-02 | Механические и физические справочники: ModulePortType, ModuleBayType, монтажные семейства, форм-факторы, Location/Cable types; T-11/12. |
 | R02-03 | Конструктивные ревизии и трансиверы: первый неграфический конструктор, draft/review/publish, immutable ревизии, зависимости; T-10/11/14/24. |
 | R02-04 | Локальные определения, независимые копии и публикация в общую библиотеку; Workspace lifecycle, права, provenance; T-01/09/10/36. |
@@ -26,9 +26,9 @@
 ## Источники и основание
 
 - [Итог R01](../r01/README.md): 14 milestones приняты и объединены; штатный PostgreSQL `g2_0009 (head)` подтверждён пользователем. Доступ, lifecycle, подтверждённые операции и каркас Workbench готовы; на границе R01 предметный runtime ещё не был реализован.
-- Нормативный источник — актуальный main: [CURRENT](https://github.com/scvarr/netmap/blob/b405df5d74e03b8f0cc5dd57ead09db34a975827/docs/PROJECT_STATE.md), [BACKLOG](https://github.com/scvarr/netmap/blob/b405df5d74e03b8f0cc5dd57ead09db34a975827/docs/BACKLOG.md), [индекс контрактов](https://github.com/scvarr/netmap/blob/b405df5d74e03b8f0cc5dd57ead09db34a975827/docs/README.md). Читать AGENTS.md и применимые разделы 03-catalogs, 03-editors, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, технические OPEN и приёмку.
-- [DEC-03](../g2-decomposition/03-domain-core.md), [DEC-06](../g2-decomposition/06-linear-roadmap.md), [TECH-01](../tech-01/README.md) — ориентиры, не замена main. [FIELD_NOTES](../FIELD_NOTES.md) — 51 незавершённое замечание, следующий FN-066; читать релевантные диапазоны.
-- Проверены HEAD и дерево main, ключевые части auth, local administration, Workspace access, lifecycle и маршрутов; основание пригодно, отдельной подготовительной серии не нужно. Библиотечная область требует расширения защиты делегирования и косвенного повышения прав. Аудит и намерения переиспользовать у потребителя. Локальные тесты, Docker, индекс GitNexus и замеры координатор не запускал. CURRENT/BACKLOG актуализировать при следующей документационной сверке: R01 и R02-01 уже объединены, штатный g2_0011 подтверждён.
+- Нормативный источник — актуальный main: [CURRENT](https://github.com/scvarr/netmap/blob/d0501d22ae1c3a73d23d5df57c190845036d600e/docs/PROJECT_STATE.md), [BACKLOG](https://github.com/scvarr/netmap/blob/d0501d22ae1c3a73d23d5df57c190845036d600e/docs/BACKLOG.md), [индекс контрактов](https://github.com/scvarr/netmap/blob/d0501d22ae1c3a73d23d5df57c190845036d600e/docs/README.md). Читать AGENTS.md и применимые разделы 03-catalogs, 03-editors, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, технические OPEN и приёмку.
+- [DEC-03](../g2-decomposition/03-domain-core.md), [DEC-06](../g2-decomposition/06-linear-roadmap.md), [TECH-01](../tech-01/README.md) — ориентиры, не замена main. [FIELD_NOTES](../FIELD_NOTES.md) — 50 незавершённых замечаний, следующий FN-066; читать релевантные диапазоны.
+- Проверены HEAD и дерево main, ключевые части auth, local administration, Workspace access, lifecycle и маршрутов; основание пригодно, отдельной подготовительной серии не нужно. Библиотечная область требует расширения защиты делегирования и косвенного повышения прав. Аудит и намерения переиспользовать у потребителя. Локальные тесты, Docker, индекс GitNexus и замеры координатор не запускал. CURRENT/BACKLOG актуализировать при следующей документационной сверке: R01, R02-01 и FN-064 уже объединены, штатный g2_0011 подтверждён.
 
 При ближайшей документационной сверке обязательно перенести [FN-065](../FIELD_NOTES-065.md) в AGENTS.md: адресная очистка временных Docker-ресурсов, не только остановка. До переноса действует уточнение [контракта координатора](../chatgpt-workflow.md#дисциплина-docker-compose-окружений).
 
