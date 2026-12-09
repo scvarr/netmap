@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { WorkspaceDialog } from './workspace-surfaces';
 import { ColorField } from './color-field';
+import { cableModeLabel } from './cable-type-fields';
 import { SearchCombobox, type SearchOption } from './search-combobox';
 import { familyLabel, isFormFactor, parseDimension, showDimension } from './form-factor-fields';
 import { workspaceMessages } from './workspace-i18n';
@@ -14,7 +15,7 @@ import { initialPortQuery, readCatalogQuery, saveCatalogQuery, type PortColumn, 
 import {
   LibraryError, catalogRoutes, libraryIntentKey, libraryRequest, librarySessionDenied,
   type Action, type Catalog, type Change, type Group, type LibraryDeniedScope, type LibraryRole, type Outcome, type Page,
-  type CatalogRow, type FamilyReference, type NamedInput, type PortInput, type PortType,
+  type CableCharacteristics, type CatalogRow, type FamilyReference, type NamedInput, type PortInput, type PortType,
 } from './library-api';
 import { readTrackedIntent, removeTrackedIntent, storeTrackedIntent } from './operation-receipt';
 import type { Locale } from './i18n';
@@ -24,7 +25,7 @@ const isPort = (row: CatalogRow): row is PortType => 'members' in row;
 type FormFields = { family: SearchOption | null; width_mm: string; height_mm: string; picking?: boolean };
 type Editor =
   | { kind: 'metadata'; row?: CatalogRow; values: NamedInput; color?: string; form?: FormFields;
-      port?: { medium: PortInput['medium']; members: string }; current?: CatalogRow }
+      port?: { medium: PortInput['medium']; members: string }; cable?: CableCharacteristics; current?: CatalogRow }
   | { kind: 'group'; group?: Group; selection: LibraryRole | null; create?: boolean }
   | { kind: 'lifecycle'; row: CatalogRow; action: Action };
 type Notice = keyof (typeof catalogMessages)['en']['port-types'];
@@ -42,7 +43,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
   const endpoint = '/' + catalog;
   const portCatalog = catalog === 'port-types';
   const formCatalog = catalog === 'form-factors';
-  const coloredCatalog = catalog === 'port-types' || catalog === 'module-port-types' || catalog === 'module-bay-types';
+  const cableCatalog = catalog === 'cable-types';
+  const coloredCatalog = !formCatalog && catalog !== 'mount-families';
   const workspaceCopy = workspaceMessages[locale];
   const canWrite = role !== 'auditor';
   const canAdminister = role === 'administrator';
@@ -223,7 +225,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
     }).catch((error: unknown) => {
       if (signal.aborted) return;
       if (error instanceof LibraryError && ['port_type_missing', 'mount_type_missing', 'mount_family_missing',
-          'form_factor_missing'].includes(error.code)) {
+          'form_factor_missing', 'location_type_missing', 'cable_type_missing'].includes(error.code)) {
         invalidUuid.current = selected;
         choose(null, true);
       } else setDetailError(selected);
@@ -352,7 +354,11 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       medium: row && isPort(row) ? row.medium : 'COPPER' as const,
       members: row && isPort(row) ? row.members.join('\n') : '1',
     } : undefined;
-    open(event, { kind: 'metadata', row, values, color, port, form });
+    const cable: CableCharacteristics | undefined = cableCatalog ? {
+      medium: row && 'fiber_type' in row ? row.medium : 'COPPER',
+      fiber_type: row && 'fiber_type' in row ? row.fiber_type : null,
+    } : undefined;
+    open(event, { kind: 'metadata', row, values, color, port, cable, form });
   }
 
   function openLifecycle(event: MouseEvent<HTMLButtonElement>, row: CatalogRow, action: Action) {
@@ -372,7 +378,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       setConfirmation({ action: 'assign', group_id: editor.group.group_id,
         expected_revision: editor.group.revision, role: editor.selection });
     } else if (editor?.kind === 'metadata') {
-      const { form, color, port, values } = editor;
+      const { form, color, port, cable, values } = editor;
       const width = form && parseDimension(form.width_mm);
       const height = form && parseDimension(form.height_mm);
       if (form && (!width || !height)) {
@@ -382,6 +388,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       const data = {
         ...values, ...(color && { color }),
         ...(port && { medium: port.medium, members: port.members.split('\n') }),
+        ...cable,
         ...(form && width && height && { mount_family_id: form.family?.id ?? null, width_mm: width, height_mm: height }),
       };
       setConfirmation(editor.row
@@ -495,7 +502,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
         </tr>)}</tbody>
       </table> : portCatalog
         ? <PortTypeTable {...tableProps} rows={page?.items.filter(isPort) ?? []} />
-        : <MountTypeTable {...tableProps} rows={page?.items ?? []} formFactors={formCatalog} locale={locale} />}
+        : <MountTypeTable {...tableProps} rows={page?.items ?? []} formFactors={formCatalog}
+            cableTypes={cableCatalog} locale={locale} />}
     </div>}
     {!loading && !listError && (groups ? groupPage?.items.length === 0 : page?.total === 0) &&
       <p role="status">{groups ? copy.empty : copy[page?.has_any ? 'noMatches' : 'emptyCatalog']}</p>}
@@ -543,6 +551,9 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
         </p>
         {editor.kind === 'lifecycle' && <p id="library-confirm-impact">{copy[`${editor.action}Impact`]}</p>}
         {editor.kind === 'group' && <p>{copy[editor.group?.role ?? 'none']} → {copy[editor.selection ?? 'none']}</p>}
+        {editor.kind === 'metadata' && editor.cable && <p>
+          {copy[editor.cable.medium === 'COPPER' ? 'copper' : 'fiber']} · {cableModeLabel(editor.cable, copy)}
+        </p>}
         {editor.kind === 'metadata' && editor.form && (confirmation.action === 'create' || confirmation.action === 'edit')
           && 'width_mm' in confirmation.data && <p>
             {showDimension(confirmation.data.width_mm, locale)} × {showDimension(confirmation.data.height_mm, locale)}
@@ -570,6 +581,21 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
             setEditor({ ...editor, port: { ...editor.port!, medium: event.target.value as PortInput['medium'] } })}>
             <option value="COPPER">{copy.copper}</option><option value="FIBER">{copy.fiber}</option>
           </select></label>}
+          {editor.cable && <>
+            <label>{copy.medium}<select value={editor.cable.medium} onChange={(event) => {
+              const medium = event.target.value as CableCharacteristics['medium'];
+              setEditor({ ...editor, cable: { medium, fiber_type: null } });
+            }}>
+              <option value="COPPER">{copy.copper}</option><option value="FIBER">{copy.fiber}</option>
+            </select></label>
+            {editor.cable.medium === 'FIBER' && <label>{copy.fiber_type}
+              <select value={editor.cable.fiber_type ?? ''} onChange={(event) => setEditor({
+                ...editor, cable: { medium: 'FIBER', fiber_type: (event.target.value || null) as CableCharacteristics['fiber_type'] },
+              })}>
+                <option value="">{copy.opticalUnknown}</option><option value="SM">SM</option><option value="MM">MM</option>
+              </select>
+            </label>}
+          </>}
           {editor.color !== undefined && <ColorField value={editor.color}
             onChange={(color) => setEditor({ ...editor, color })}
             copy={{ label: copy.color, palette: copy.colorPalette, custom: copy.customColor,
@@ -617,6 +643,9 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
                 {isFormFactor(editor.current) && <p>
                   {showDimension(editor.current.width_mm, locale)} × {showDimension(editor.current.height_mm, locale)}
                   {' · '}{editor.current.mount_family ? familyLabel(editor.current.mount_family, copy) : copy.noFamily}
+                </p>}
+                {'fiber_type' in editor.current && <p>
+                  {copy[editor.current.medium === 'COPPER' ? 'copper' : 'fiber']} · {cableModeLabel(editor.current, copy)}
                 </p>}
               </div>
               <button type="button" onClick={() => {

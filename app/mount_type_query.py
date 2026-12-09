@@ -4,13 +4,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import case
 from sqlalchemy.orm import Session
 
-from app.library_models import ModuleBayType, ModulePortType, MountFamily
+from app.library_models import LocationType, ModuleBayType, ModulePortType, MountFamily
 from app.port_type_query import (
     PAGE_SIZES, Direction, OptionsPage, Selection, Value, catalog_options, column_value,
     named_catalog_page, natural_name,
 )
 
-MountModel = type[ModulePortType] | type[ModuleBayType] | type[MountFamily]
+MountModel = type[ModulePortType] | type[ModuleBayType] | type[MountFamily] | type[LocationType]
 MountColumn = Literal["name", "state"]
 
 

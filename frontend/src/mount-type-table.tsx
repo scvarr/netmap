@@ -4,11 +4,12 @@ import type { Action, CatalogRow } from './library-api';
 import type { LibraryCopy } from './library-i18n';
 import type { Locale } from './i18n';
 import { familyLabel, isFormFactor, showDimension } from './form-factor-fields';
+import { cableModeLabel } from './cable-type-fields';
 
 export function MountTypeTable({ rows, selected, copy, canWrite, canAdminister, loading, editBlocked, duplicateNames,
-  controls, openProperties, edit, lifecycle, formFactors, locale }: {
+  controls, openProperties, edit, lifecycle, formFactors, cableTypes, locale }: {
   rows: CatalogRow[]; selected: string | null; copy: LibraryCopy; canWrite: boolean; canAdminister: boolean;
-  formFactors: boolean; locale: Locale;
+  formFactors: boolean; cableTypes: boolean; locale: Locale;
   loading: boolean; editBlocked: boolean; duplicateNames: string[]; controls: QueryControls;
   openProperties: (id: string) => void;
   edit: (event: MouseEvent<HTMLButtonElement>, row: CatalogRow) => void;
@@ -21,6 +22,10 @@ export function MountTypeTable({ rows, selected, copy, canWrite, canAdminister, 
         <CatalogHeader field="mount_family_id" copy={copy} controls={controls} />
         <CatalogHeader field="width_mm" copy={copy} controls={controls} locale={locale} />
         <CatalogHeader field="height_mm" copy={copy} controls={controls} locale={locale} />
+      </>}
+      {cableTypes && <>
+        <CatalogHeader field="medium" copy={copy} controls={controls} />
+        <CatalogHeader field="fiber_type" copy={copy} controls={controls} />
       </>}
       <CatalogHeader field="state" copy={copy} controls={controls} />
       {canWrite && <th scope="col"><span className="sr-only">{copy.rowActions}</span></th>}
@@ -37,6 +42,10 @@ export function MountTypeTable({ rows, selected, copy, canWrite, canAdminister, 
           </div> : copy.noFamily}</td>
           <td>{showDimension(row.width_mm, locale)}</td>
           <td>{showDimension(row.height_mm, locale)}</td>
+        </>}
+        {'fiber_type' in row && <>
+          <td>{copy[row.medium === 'COPPER' ? 'copper' : 'fiber']}</td>
+          <td>{cableModeLabel(row, copy)}</td>
         </>}
         <td>{copy[row.active ? 'activeStatus' : 'archivedStatus']}</td>
         {canWrite && <CatalogActions row={row} identifier={identifier} canAdminister={canAdminister}

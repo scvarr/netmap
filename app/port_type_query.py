@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sqlalchemy import Integer, String, case, cast, func, literal_column, select, true
 from sqlalchemy.orm import Session
 
-from app.library_models import FormFactor, ModuleBayType, ModulePortType, MountFamily, PortType
+from app.library_models import CableType, FormFactor, LocationType, ModuleBayType, ModulePortType, MountFamily, PortType
 
 NAME_LIMIT = 255
 PAGE_SIZES = (25, 50, 100)
@@ -20,7 +20,10 @@ columns = {
     "state": PortType.active,
 }
 
-NamedCatalog = type[PortType] | type[ModulePortType] | type[ModuleBayType] | type[MountFamily] | type[FormFactor]
+NamedCatalog = (
+    type[PortType] | type[ModuleBayType] | type[ModulePortType] | type[MountFamily] | type[FormFactor]
+    | type[LocationType] | type[CableType]
+)
 
 
 def natural_name(model: NamedCatalog):

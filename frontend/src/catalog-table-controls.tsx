@@ -1,6 +1,7 @@
 import { useCallback, useId, useRef, type MouseEvent } from 'react';
 import { libraryRequest, type Action, type CatalogRow, type FamilyReference } from './library-api';
 import { familyLabel, showDimension } from './form-factor-fields';
+import { opticalModeLabel } from './cable-type-fields';
 import type { Locale } from './i18n';
 import type { LibraryCopy } from './library-i18n';
 import { ColumnFilter, type OptionsPage, type SortDirection, type ValueSelection } from './column-filter';
@@ -72,9 +73,10 @@ export function CatalogHeader({ field, copy, controls, locale = 'en' }: {
   const direction = query.sort === field ? query.direction : undefined;
   return <th scope="col" aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined}>
     <ColumnFilter title={copy[field]} copy={copy} direction={direction} selection={filters[field]}
-      searchable={field !== 'state' && field !== 'medium'} load={load} onError={onFilterError}
+      searchable={field !== 'state' && field !== 'medium' && field !== 'fiber_type'} load={load} onError={onFilterError}
       valueLabel={(value) => field === 'state' ? copy[value === 'active' ? 'activeStatus' : 'archivedStatus']
         : field === 'medium' ? copy[value === 'COPPER' ? 'copper' : 'fiber']
+        : field === 'fiber_type' ? opticalModeLabel(value, copy)
         : field === 'mount_family_id' ? copy[value === '-' ? 'noFamily' : 'mount_family_missing']
         : dimension ? showDimension(value, locale) : value}
       apply={(selection, sort) => applyFilter(field, selection, sort)} />
@@ -82,6 +84,7 @@ export function CatalogHeader({ field, copy, controls, locale = 'en' }: {
 }
 
 export function catalogIdentifier(row: CatalogRow, rows: readonly CatalogRow[], duplicateNames: string[]) {
+  if ('display_identifier' in row) return row.display_identifier;
   const others = rows.filter((other) => other.id !== row.id && other.name === row.name);
   if (!others.length && !duplicateNames.includes(row.name)) return null;
   const prefix = row.id.slice(0, 8);

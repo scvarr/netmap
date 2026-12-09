@@ -99,11 +99,10 @@ class MountFamily(Base):
     revision: Mapped[UUID] = mapped_column(default=uuid4)
 
 
-def mount_family_identifier():
-    family = MountFamily.__table__
-    peer = family.alias("family_name_peer")
-    peers = select(peer.c.id).where(peer.c.name == family.c.name, peer.c.id != family.c.id).correlate(family)
-    identity = cast(family.c.id, String)
+def duplicate_name_identifier(table):
+    peer = table.alias("catalog_name_peer")
+    peers = select(peer.c.id).where(peer.c.name == table.c.name, peer.c.id != table.c.id).correlate(table)
+    identity = cast(table.c.id, String)
     prefix = func.left(identity, 8, type_=String)
     # UUID ranges let both lookups use the existing (name, id) index.
     prefix_peer = peers.where(peer.c.id.between(
@@ -113,7 +112,7 @@ def mount_family_identifier():
     return case((prefix_peer.exists(), identity), (peers.exists(), prefix))
 
 
-MountFamily.display_identifier = column_property(mount_family_identifier())
+MountFamily.display_identifier = column_property(duplicate_name_identifier(MountFamily.__table__))
 
 
 class FormFactor(Base):
@@ -144,3 +143,44 @@ class FormFactor(Base):
     height_mm: Mapped[Decimal] = mapped_column(Numeric())
     active: Mapped[bool] = mapped_column(default=True)
     revision: Mapped[UUID] = mapped_column(default=uuid4)
+
+
+class LocationType(Base):
+    __tablename__ = "location_types"
+    __table_args__ = (
+        CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_location_type_color"),
+        Index("ix_location_type_name", "name", "id"),
+        Index("ix_location_type_state_name", "active", "name", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)
+    color: Mapped[str] = mapped_column(String(7))
+    active: Mapped[bool] = mapped_column(default=True)
+    revision: Mapped[UUID] = mapped_column(default=uuid4)
+
+
+class CableType(Base):
+    __tablename__ = "cable_types"
+    __table_args__ = (
+        CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_cable_type_color"),
+        CheckConstraint("medium IN ('COPPER', 'FIBER')", name="ck_cable_type_medium"),
+        CheckConstraint("fiber_type IS NULL OR (medium = 'FIBER' AND fiber_type IN ('SM', 'MM'))",
+                        name="ck_cable_type_fiber_type"),
+        Index("ix_cable_type_name", "name", "id"),
+        Index("ix_cable_type_state_name", "active", "name", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)
+    color: Mapped[str] = mapped_column(String(7))
+    medium: Mapped[str] = mapped_column(String(6))
+    fiber_type: Mapped[str | None] = mapped_column(String(2))
+    active: Mapped[bool] = mapped_column(default=True)
+    revision: Mapped[UUID] = mapped_column(default=uuid4)
+
+
+LocationType.display_identifier = column_property(duplicate_name_identifier(LocationType.__table__))
+CableType.display_identifier = column_property(duplicate_name_identifier(CableType.__table__))

@@ -10,6 +10,8 @@ export const catalogRoutes = {
   'module-bay-types': '/catalogs/module-bay-types',
   'mount-families': '/catalogs/mount-families',
   'form-factors': '/catalogs/form-factors',
+  'location-types': '/catalogs/location-types',
+  'cable-types': '/catalogs/cable-types',
 } as const;
 export type Catalog = keyof typeof catalogRoutes;
 export type CatalogRoute = typeof catalogRoutes[Catalog];
@@ -23,6 +25,10 @@ export type NamedInput = { name: string; description: string | null };
 export type NamedCatalogRow = NamedInput & { id: string; revision: string; active: boolean };
 export type MountInput = NamedInput & { color: string };
 export type MountType = MountInput & { id: string; revision: string; active: boolean };
+export type LocationType = MountType & { display_identifier: string | null };
+export type CableCharacteristics = { medium: 'COPPER' | 'FIBER'; fiber_type: 'SM' | 'MM' | null };
+export type CableInput = MountInput & CableCharacteristics;
+export type CableType = LocationType & CableCharacteristics;
 export type PortInput = MountInput & {
   medium: 'COPPER' | 'FIBER'; members: string[];
 };
@@ -31,11 +37,11 @@ export type MountFamily = NamedCatalogRow;
 export type FamilyReference = Pick<MountFamily, 'id' | 'name' | 'active'> & { display_identifier: string | null };
 export type FormInput = NamedInput & { mount_family_id: string | null; width_mm: string; height_mm: string };
 export type FormFactor = FormInput & NamedCatalogRow & { mount_family: FamilyReference | null };
-export type CatalogRow = PortType | MountType | MountFamily | FormFactor;
+export type CatalogRow = PortType | MountType | MountFamily | FormFactor | LocationType | CableType;
 export type Group = { group_id: string; name: string; role: LibraryRole | null; revision: string | null; protected: boolean };
 export type Page<T> = { items: T[]; next_cursor: string | null };
 export type Action = 'archive' | 'restore' | 'delete';
-type CatalogInput = PortInput | MountInput | NamedInput | FormInput;
+type CatalogInput = PortInput | MountInput | NamedInput | FormInput | CableInput;
 export type Change = { action: 'create'; data: CatalogInput } |
   { action: 'edit'; id: string; expected_revision: string; data: CatalogInput } |
   { action: Action; id: string; expected_revision: string } |

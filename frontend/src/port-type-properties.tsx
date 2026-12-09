@@ -3,6 +3,7 @@ import type { Action, CatalogRow } from './library-api';
 import type { LibraryCopy } from './library-i18n';
 import type { Locale } from './i18n';
 import { familyLabel, isFormFactor, showDimension } from './form-factor-fields';
+import { cableModeLabel } from './cable-type-fields';
 import { WorkspaceDialog } from './workspace-surfaces';
 
 export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands, locale }: {
@@ -42,6 +43,10 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
         {'color' in row && <><dt>{copy.color}</dt><dd className="port-property-color">
           <span className="port-swatch" style={{ backgroundColor: row.color }} aria-hidden="true" />{row.color}
         </dd></>}
+        {'fiber_type' in row && <>
+          <dt>{copy.medium}</dt><dd>{copy[row.medium === 'COPPER' ? 'copper' : 'fiber']}</dd>
+          <dt>{copy.fiber_type}</dt><dd>{cableModeLabel(row, copy)}</dd>
+        </>}
         {isFormFactor(row) && <>
           <dt>{copy.mount_family_id}</dt><dd>{row.mount_family ? familyLabel(row.mount_family, copy, true) : copy.noFamily}</dd>
           <dt>{copy.width_mm}</dt><dd>{showDimension(row.width_mm, locale)}</dd>

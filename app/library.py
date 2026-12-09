@@ -2,19 +2,21 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.auth_models import ADMIN_GROUP_ID, AppGroup, LocalUser, SecurityEvent
 from app.auth_routes import Confirmation, Denied, Source, context_actor
 from app.auth_service import SignedIn, now
+from app.cable_type_query import CableOptionsQuery, CableRowsQuery, cable_options, cable_rows
 from app.form_factor_query import (
     Dimension, FamilyOptionsPage, FamilyReference, FormOptionsQuery, FormRowsQuery, form_options, form_rows,
 )
 from app.library_access import effective_library_role
 from app.library_models import (
-    ROLE_LEVEL, FormFactor, LibraryAssignment, LibraryRole, ModuleBayType, ModulePortType, MountFamily, PortType,
+    ROLE_LEVEL, CableType, FormFactor, LibraryAssignment, LibraryRole, LocationType, ModuleBayType, ModulePortType,
+    MountFamily, PortType,
 )
 from app.mount_type_query import MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
 from app.port_type_query import NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, query_options, query_rows
@@ -140,6 +142,37 @@ class FormFactorPage(CatalogPageInfo):
     items: list[FormFactorDocument]
 
 
+class LocationTypeDocument(MountTypeDocument):
+    display_identifier: str | None
+
+
+class CableTypeInput(CatalogMetadata):
+    medium: Literal["COPPER", "FIBER"]
+    fiber_type: Literal["SM", "MM"] | None = None
+
+    @model_validator(mode="after")
+    def validate_optical_mode(self):
+        if self.medium == "COPPER" and self.fiber_type is not None:
+            raise ValueError("Copper cables cannot have an optical mode")
+        return self
+
+
+class CableTypeDocument(CableTypeInput):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    active: bool
+    revision: UUID
+    display_identifier: str | None
+
+
+class LocationTypePage(CatalogPageInfo):
+    items: list[LocationTypeDocument]
+
+
+class CableTypePage(CatalogPageInfo):
+    items: list[CableTypeDocument]
+
+
 class FamilySelectorPage(BaseModel):
     items: list[FamilyReference]
     next_cursor: str | None
@@ -220,10 +253,21 @@ class FormEdit(Target):
     data: FormFactorEditInput
 
 
+class CableCreate(Confirmation):
+    action: Literal["create"]
+    data: CableTypeInput
+
+
+class CableEdit(Target):
+    action: Literal["edit"]
+    data: CableTypeInput
+
+
 FamilyChange = Annotated[FamilyCreate | FamilyEdit | Lifecycle, Body(discriminator="action")]
 FormChange = Annotated[FormCreate | FormEdit | Lifecycle, Body(discriminator="action")]
+CableChange = Annotated[CableCreate | CableEdit | Lifecycle, Body(discriminator="action")]
 MountCatalog = Literal["module-port-types", "module-bay-types"]
-PhysicalCatalog = Literal["mount-families", "form-factors"]
+PhysicalCatalog = Literal["mount-families", "form-factors", "location-types", "cable-types"]
 MOUNT_MODELS: dict[MountCatalog, type[ModulePortType] | type[ModuleBayType]] = {
     "module-port-types": ModulePortType,
     "module-bay-types": ModuleBayType,
@@ -407,7 +451,7 @@ def change_library(request: Request, source: Source, change: Change) -> Outcome:
 
 def record_library_change(
     request: Request,
-    change: Change | MountChange | FamilyChange | FormChange,
+    change: Change | MountChange | FamilyChange | FormChange | CableChange,
     catalog: MountCatalog | PhysicalCatalog | None = None,
 ) -> Outcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
@@ -430,6 +474,10 @@ def record_library_change(
             outcome, before, after = apply_family_change(db, change)
         elif catalog == "form-factors":
             outcome, before, after = apply_form_change(db, change)
+        elif catalog == "location-types":
+            outcome, before, after = apply_location_or_cable_change(db, LocationType, change)
+        elif catalog == "cable-types":
+            outcome, before, after = apply_location_or_cable_change(db, CableType, change)
         elif catalog is not None:
             outcome, before, after = apply_mount_change(db, MOUNT_MODELS[catalog], change)
         else:
@@ -493,12 +541,48 @@ def family_facts(row: MountFamily) -> dict:
     return MountFamilyDocument.model_validate(row).model_dump(mode="json")
 
 
-def physical_change_conflict(row: MountFamily | FormFactor, change: FamilyEdit | FormEdit | Lifecycle) -> Outcome | None:
+def physical_change_conflict(
+    row: MountFamily | FormFactor | LocationType | CableType,
+    change: FamilyEdit | FormEdit | MountEdit | CableEdit | Lifecycle,
+) -> Outcome | None:
     if row.revision != change.expected_revision:
         return Outcome(status="revision_conflict")
     if (change.action == "archive" and not row.active) or (change.action == "restore" and row.active):
         return Outcome(status="invalid_state")
     return None
+
+
+def location_or_cable_facts(row: LocationType | CableType) -> dict:
+    fields = CableTypeInput if isinstance(row, CableType) else CatalogMetadata
+    return {
+        **fields.model_validate(row, from_attributes=True).model_dump(mode="json"),
+        "id": str(row.id), "active": row.active, "revision": str(row.revision),
+    }
+
+
+def apply_location_or_cable_change(db: Session, model: type[LocationType] | type[CableType],
+                                   change: MountChange | CableChange):
+    if isinstance(change, (MountCreate, CableCreate)):
+        row = model(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
+        db.add(row)
+        return Outcome(status="applied", id=row.id, action=change.action), None, location_or_cable_facts(row)
+    row = db.get(model, change.id, with_for_update=True)
+    if row is None:
+        return Outcome(status="missing_target"), None, None
+    before = location_or_cable_facts(row)
+    if conflict := physical_change_conflict(row, change):
+        return conflict, before, before
+    outcome = Outcome(status="applied", id=row.id, action=change.action)
+    if change.action == "delete":
+        db.delete(row)
+        return outcome, before, None
+    if isinstance(change, (MountEdit, CableEdit)):
+        for field, value in change.data.model_dump().items():
+            setattr(row, field, value)
+    else:
+        row.active = change.action == "restore"
+    row.revision = uuid4()
+    return outcome, before, location_or_cable_facts(row)
 
 
 def apply_family_change(db: Session, change: FamilyChange):
@@ -655,6 +739,74 @@ def read_form_factor(request: Request, source: Source, form_id: UUID) -> FormFac
 @router.post("/form-factors/operations")
 def change_form_factor(request: Request, source: Source, change: FormChange) -> Outcome:
     return record_library_change(request, change, "form-factors")
+
+
+@router.post("/location-types/query")
+def list_location_types(request: Request, source: Source, query: MountRowsQuery) -> LocationTypePage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        rows, total, page, has_any, duplicates = mount_rows(db, LocationType, query)
+        return LocationTypePage(items=[LocationTypeDocument.model_validate(row) for row in rows],
+                                total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicates)
+
+
+@router.post("/location-types/options")
+def list_location_options(request: Request, source: Source, query: MountOptionsQuery) -> OptionsPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        return mount_options(db, LocationType, query)
+
+
+@router.get("/location-types/{location_type_id}")
+def read_location_type(request: Request, source: Source, location_type_id: UUID) -> LocationTypeDocument:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        row = db.get(LocationType, location_type_id)
+        if row is None:
+            raise Denied("location_type_missing", 404, actor)
+        return LocationTypeDocument.model_validate(row)
+
+
+@router.post("/location-types/operations")
+def change_location_type(request: Request, source: Source, change: MountChange) -> Outcome:
+    return record_library_change(request, change, "location-types")
+
+
+@router.post("/cable-types/query")
+def list_cable_types(request: Request, source: Source, query: CableRowsQuery) -> CableTypePage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        rows, total, page, has_any, duplicates = cable_rows(db, query)
+        return CableTypePage(items=[CableTypeDocument.model_validate(row) for row in rows],
+                             total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicates)
+
+
+@router.post("/cable-types/options")
+def list_cable_options(request: Request, source: Source, query: CableOptionsQuery) -> OptionsPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        return cable_options(db, query)
+
+
+@router.get("/cable-types/{cable_type_id}")
+def read_cable_type(request: Request, source: Source, cable_type_id: UUID) -> CableTypeDocument:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        row = db.get(CableType, cable_type_id)
+        if row is None:
+            raise Denied("cable_type_missing", 404, actor)
+        return CableTypeDocument.model_validate(row)
+
+
+@router.post("/cable-types/operations")
+def change_cable_type(request: Request, source: Source, change: CableChange) -> Outcome:
+    return record_library_change(request, change, "cable-types")
 
 
 @router.post("/{catalog}/query")

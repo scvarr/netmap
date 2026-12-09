@@ -3,7 +3,8 @@ import type { SortDirection, ValueSelection } from './column-filter';
 
 export const portColumns = ['name', 'medium', 'cardinality', 'state'] as const;
 const formColumns = ['name', 'mount_family_id', 'width_mm', 'height_mm', 'state'] as const;
-export type PortColumn = (typeof portColumns)[number] | (typeof formColumns)[number];
+const cableColumns = ['name', 'medium', 'fiber_type', 'state'] as const;
+export type PortColumn = (typeof portColumns)[number] | (typeof formColumns)[number] | (typeof cableColumns)[number];
 type Filters = Partial<Record<PortColumn, ValueSelection>>;
 export type PortCriteria = { q: string; filters: Filters };
 export type PortQuery = PortCriteria & { sort: PortColumn; direction: SortDirection; page: number; size?: number };
@@ -44,7 +45,7 @@ export function readCatalogQuery(context: string, catalog: Catalog): PortQuery |
   catch { return undefined; }
   const query = saved?.query;
   const columns: readonly string[] = catalog === 'port-types' ? portColumns
-    : catalog === 'form-factors' ? formColumns : ['name', 'state'];
+    : catalog === 'form-factors' ? formColumns : catalog === 'cable-types' ? cableColumns : ['name', 'state'];
   if (saved?.context !== context || saved.catalog !== catalog || !query || typeof query.q !== 'string' ||
       !columns.includes(query.sort) || !['asc', 'desc'].includes(query.direction) ||
       !Number.isSafeInteger(query.page) || query.page < 1 ||
