@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import type { PortType } from '../src/library-api';
 
 const catalog = '/catalogs/port-types';
 const api = '**/api/auth/library';
-const port = {
+const rowsPath = api + '/port-types/query';
+const optionsPath = api + '/port-types/options';
+const port: PortType = {
   id: '39b3d2c3-b15b-4eaf-85cf-69e5e67e53d3', revision: randomUUID(),
   name: 'Corrective PortType', medium: 'FIBER', members: ['A', 'B'], cardinality: 2,
   color: '#426E99', description: null, active: true,
@@ -14,6 +17,10 @@ const lateGroup = { group_id: randomUUID(), name: 'Corrective late group', role:
 const denied = { status: 403, json: { code: 'library_access_denied' } };
 const unavailable = { status: 503, json: { code: 'unavailable' } };
 const properties = 'Свойства типа окончания · ' + port.name;
+
+function portPage(items: PortType[], total = items.length, page = 1, size = 25, duplicate_names: string[] = []) {
+  return { items, total, page, size, page_sizes: [25, 50, 100], has_any: true, duplicate_names };
+}
 
 function deferred() {
   let release!: () => void;
@@ -31,7 +38,7 @@ test.beforeEach(async ({ page, baseURL }, info) => {
   });
   expect(result.ok()).toBe(true);
   expect((await result.json()).state).toBe('authenticated');
-  await page.route(api + '/port-types?*', (route) => route.fulfill({ json: { items: [port], next_cursor: null } }));
+  await page.route(rowsPath, (route) => route.fulfill({ json: portPage([port]) }));
   await page.route(api + '/port-types/' + port.id, (route) => route.fulfill({ json: port }));
 });
 
@@ -154,8 +161,8 @@ test('REV-02 describes lifecycle effects and focuses Cancel for the exact target
         await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       }
       for (const entry of cases) {
-        await page.route(api + '/port-types?*', (route) => route.fulfill({
-          json: { items: [{ ...port, active: entry.active }], next_cursor: null },
+        await page.route(rowsPath, (route) => route.fulfill({
+          json: portPage([{ ...port, active: entry.active }]),
         }));
         await page.goto(catalog);
         const trigger = page.getByRole('button', { name: entry[locale] + ' · ' + port.name, exact: true });
@@ -182,7 +189,6 @@ test('REV-02 describes lifecycle effects and focuses Cancel for the exact target
 const longMembers = Array.from({ length: 72 }, (_, index) => 'MPO channel ' + (index + 1));
 const longPort = { ...port, members: longMembers, cardinality: longMembers.length, description: 'Indexed optical channels in mating order.' };
 const sameName = { ...port, id: '76fac310-cd2e-40dc-8cc6-d8cafc6a9c24', revision: randomUUID(), active: false };
-const cursor = port.id + ':' + port.name;
 
 for (const locale of ['ru', 'en'] as const) {
   const ru = locale === 'ru';
@@ -191,13 +197,14 @@ for (const locale of ['ru', 'en'] as const) {
     await page.route(api + '/authority', (route) => route.fulfill({ json: 'auditor' }));
     await page.route(api + '/port-types/' + port.id, (route) => route.fulfill({ json: longPort }));
     await page.route(api + '/port-types/' + sameName.id, (route) => route.fulfill({ json: sameName }));
-    await page.route(api + '/port-types?*', (route) => {
-      const query = new URL(route.request().url()).searchParams;
-      return route.fulfill({ json: {
-        items: query.has('cursor') ? [sameName] : [longPort, sameName],
-        next_cursor: query.has('cursor') ? null : cursor,
-      } });
+    await page.route(rowsPath, (route) => {
+      const { page, size } = route.request().postDataJSON();
+      return route.fulfill({ json: portPage(page === 2 ? [sameName] : [longPort, sameName],
+        60, page, size ?? 25, [port.name]) });
     });
+    await page.route(optionsPath, (route) => route.fulfill({
+      json: { values: [route.request().postDataJSON().column === 'state' ? 'active' : port.name], next_cursor: null },
+    }));
     const theme = ru ? 'light' : 'dark';
     const identity = await (await page.request.get('/api/auth/protected', { headers: { origin: baseURL! } })).json();
     const headers = { origin: baseURL!, 'X-NetMap-CSRF': '1', 'X-NetMap-Settings-Context': identity.settings_context };
@@ -272,11 +279,26 @@ for (const locale of ['ru', 'en'] as const) {
       await expect(dialog).toHaveCount(0);
 
       const search = page.getByRole('searchbox');
-      const sort = page.getByRole('combobox', { name: ru ? 'Сортировка по названию' : 'Sort by name', exact: true });
-      const state = page.getByRole('combobox', { name: ru ? 'Состояние' : 'State', exact: true });
+      const sort = page.getByRole('columnheader').filter({ has: page.getByRole('button',
+        { name: new RegExp(ru ? '^Название ·' : '^Name ·') }) });
+      const state = page.getByRole('button', { name: new RegExp(ru ? '^Состояние ·' : '^State ·') });
+      const size = page.getByRole('combobox', { name: ru ? 'Строк на странице' : 'Rows per page' });
+      const apply = page.getByRole('button', { name: ru ? 'Применить' : 'Apply', exact: true });
       await search.fill('Corrective');
-      await sort.selectOption('desc');
-      await state.selectOption('all');
+      await sort.getByRole('button').click();
+      await expect(page.getByRole('dialog', { name: ru ? 'Название' : 'Name', exact: true })
+        .getByRole('searchbox')).toBeFocused();
+      await expect(page.getByRole('dialog').getByRole('checkbox', { name: port.name, exact: true })).toBeVisible();
+      const bounds = (await page.getByRole('dialog').boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      await page.screenshot({ path: info.outputPath('column-filter-' + locale + '.png') });
+      await page.getByRole('button', { name: ru ? 'По убыванию' : 'Descending', exact: true }).click();
+      await apply.click();
+      await state.click();
+      await page.getByRole('button', { name: ru ? 'Очистить фильтр' : 'Clear filter', exact: true }).click();
+      await apply.click();
+      await size.selectOption('50');
       await page.getByRole('button', { name: ru ? 'Далее' : 'Next', exact: true }).click();
       await expect(firstName).toHaveCount(0);
       await secondName.press('Enter');
@@ -290,12 +312,22 @@ for (const locale of ['ru', 'en'] as const) {
       await expect(uuid).toHaveValue(sameName.id);
       await close.click();
       await expect(search).toHaveValue('Corrective');
-      await expect(sort).toHaveValue('desc');
-      await expect(state).toHaveValue('all');
+      await expect(sort).toHaveAttribute('aria-sort', 'descending');
+      await expect(state).toHaveAttribute('data-filtered', 'false');
+      await expect(size).toHaveValue('50');
+      await expect(page.getByRole('button', { name: ru ? 'Страница 2' : 'Page 2', exact: true })).toHaveAttribute('aria-current', 'page');
       await expect(firstName).toHaveCount(0);
       await expect(secondName).toBeFocused();
+      await page.getByRole('button', { name: ru ? 'Настройки' : 'Settings', exact: true }).click();
+      await expect(page).toHaveURL('/settings');
+      await page.getByRole('tab', { name: ru ? 'Типы окончаний' : 'Termination types', exact: true }).click();
+      await expect(search).toHaveValue('Corrective');
+      await expect(sort).toHaveAttribute('aria-sort', 'descending');
+      await expect(size).toHaveValue('50');
+      await expect(secondName).toBeVisible();
+      await expect(firstName).toHaveCount(0);
 
-      await page.route(api + '/port-types?*', (route) => route.fulfill({ json: { items: [sameName], next_cursor: null } }));
+      await page.route(rowsPath, (route) => route.fulfill({ json: portPage([sameName]) }));
       await page.goto(catalog + '?id=' + port.id);
       await expect(uuid).toHaveValue(port.id);
       await close.click();
@@ -332,7 +364,7 @@ test('REV-10 submits exact row revisions, preserves edit drafts and recovers the
   let latest = sameName;
   const updatedRevision = randomUUID();
   await page.route(api + '/authority', (route) => route.fulfill({ json: 'operator' }));
-  await page.route(api + '/port-types?*', (route) => route.fulfill({ json: { items: [port, latest], next_cursor: null } }));
+  await page.route(rowsPath, (route) => route.fulfill({ json: portPage([port, latest]) }));
   await page.route(api + '/port-types/' + sameName.id, (route) => route.fulfill({ json: latest }));
   const posts: Record<string, unknown>[] = [];
   await page.route(api + '/operations', async (route) => {
@@ -432,15 +464,16 @@ test('REV-10 removes forbidden row actions on write denial even if authority ref
 });
 
 test('REV-10 administrator runs lifecycle from the row against the live API', async ({ page }) => {
-  await page.unroute(api + '/port-types?*');
+  await page.unroute(rowsPath);
   await page.goto(catalog);
   const search = page.getByRole('searchbox');
-  const filters = page.getByRole('combobox', { name: 'Состояние', exact: true });
   const dialog = page.getByRole('dialog');
   const confirm = dialog.getByRole('button', { name: 'Подтвердить', exact: true });
   const name = 'Corrective lifecycle ' + randomUUID();
   await search.fill(name);
-  await filters.selectOption('all');
+  await page.getByRole('button', { name: /^Состояние ·/ }).click();
+  await page.getByRole('button', { name: 'Очистить фильтр' }).click();
+  await page.getByRole('button', { name: 'Применить', exact: true }).click();
   await page.getByRole('button', { name: 'Создать', exact: true }).click();
   await dialog.getByLabel('Название').fill(name);
   await dialog.getByRole('button', { name: 'Продолжить', exact: true }).click();
@@ -460,4 +493,160 @@ test('REV-10 administrator runs lifecycle from the row against the live API', as
     await expect(action === 'Удалить' ? search : propertiesButton).toBeFocused();
   }
   await expect(row).toHaveCount(0);
+});
+
+test('REV-11/13 stages checkbox choices across option pages, ignores late options and distinguishes empty results', async ({ page }) => {
+  const late = deferred();
+  const lateStarted = deferred();
+  const lateFinished = deferred();
+  const lateRows = deferred();
+  const rowsStarted = deferred();
+  const rowsFinished = deferred();
+  const appliedQueries: Record<string, unknown>[] = [];
+  let fail = true;
+  await page.route(api + '/authority', (route) => route.fulfill({ json: 'auditor' }));
+  await page.route(rowsPath, async (route) => {
+    const body = route.request().postDataJSON();
+    appliedQueries.push(body);
+    if (body.q === 'stale rows') {
+      rowsStarted.release();
+      await lateRows.wait;
+      await route.fulfill({ json: portPage([]) }).catch(() => {});
+      rowsFinished.release();
+      return;
+    }
+    if (body.q === 'error' && fail) return route.fulfill(unavailable);
+    if (body.q === 'empty catalog') return route.fulfill({ json: { ...portPage([]), has_any: false } });
+    await route.fulfill({ json: portPage(body.filters.name ? [] : [port]) });
+  });
+  await page.route(optionsPath, async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.search === 'late') {
+      lateStarted.release();
+      await late.wait;
+      await route.fulfill({ json: { values: ['Old value'], next_cursor: null } }).catch(() => {});
+      lateFinished.release();
+      return;
+    }
+    const values = body.after || body.search ? ['Late page 26'] : [port.name];
+    await route.fulfill({ json: { values, next_cursor: body.after || body.search ? null : port.name } });
+  });
+  await page.goto(catalog);
+  const header = page.getByRole('button', { name: /^Название ·/ });
+  const filter = page.getByRole('dialog', { name: 'Название', exact: true });
+  const nameSearch = page.getByRole('searchbox', { name: 'Поиск по названию' });
+  const optionsSearch = filter.getByRole('searchbox', { name: 'Поиск значений' });
+  const selectAll = filter.getByRole('checkbox', { name: 'Выбрать все значения' });
+  const apply = filter.getByRole('button', { name: 'Применить' });
+  await header.press('Enter');
+  await expect(optionsSearch).toBeFocused();
+  await expect(selectAll).toBeChecked();
+  await selectAll.press('Space');
+  await expect(selectAll).not.toBeChecked();
+  await filter.getByRole('checkbox', { name: port.name }).check();
+  await expect(selectAll).toHaveJSProperty('indeterminate', true);
+  await filter.getByRole('button', { name: 'Ещё значения' }).click();
+  await filter.getByRole('checkbox', { name: 'Late page 26' }).check();
+  await optionsSearch.fill('late');
+  await lateStarted.wait;
+  try {
+    await optionsSearch.fill('latest');
+    await expect(filter.getByRole('checkbox', { name: 'Late page 26' })).toBeChecked();
+    await expect(filter.getByRole('checkbox', { name: port.name })).toBeChecked();
+  } finally { late.release(); }
+  await lateFinished.wait;
+  await expect(filter.getByText('Old value')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(header).toBeFocused();
+  await expect(header).toHaveAttribute('data-filtered', 'false');
+
+  await header.press('Enter');
+  await expect(optionsSearch).toBeFocused();
+  await expect(selectAll).toBeChecked();
+  await selectAll.press('Space');
+  await expect(selectAll).not.toBeChecked();
+  await apply.click();
+  await expect(page.getByText('Нет записей, соответствующих поиску и фильтрам.')).toBeVisible();
+  expect(appliedQueries.at(-1)).toMatchObject({ filters: { name: { mode: 'include', values: [] } }, page: 1 });
+  await expect(header).toHaveAttribute('data-filtered', 'true');
+  await header.click();
+  await filter.getByRole('button', { name: 'Очистить фильтр' }).click();
+  await apply.click();
+  await expect(page.getByRole('button', { name: properties, exact: true })).toBeVisible();
+  expect(appliedQueries.at(-1)?.filters).not.toHaveProperty('name');
+
+  await nameSearch.fill('empty catalog');
+  await expect(page.getByText('Справочник пуст.')).toBeVisible();
+  await nameSearch.fill('error');
+  const retry = page.getByRole('button', { name: 'Обновить', exact: true });
+  await expect(retry).toBeVisible();
+  fail = false;
+  await retry.click();
+  await expect(page.getByRole('button', { name: properties, exact: true })).toBeVisible();
+  await nameSearch.fill('stale rows');
+  await rowsStarted.wait;
+  try {
+    const fresh = page.waitForResponse((response) =>
+      response.url().endsWith('/port-types/query') && response.request().postDataJSON().q === 'fresh rows');
+    await nameSearch.fill('fresh rows');
+    await fresh;
+    await expect(page.getByRole('button', { name: properties, exact: true })).toBeEnabled();
+  } finally { lateRows.release(); }
+  await rowsFinished.wait;
+  await expect(page.getByRole('button', { name: properties, exact: true })).toBeEnabled();
+});
+
+test('REV-12 follows the server-clamped page after deleting the last row', async ({ page }) => {
+  let deleted = false;
+  await page.route(api + '/authority', (route) => route.fulfill({ json: 'administrator' }));
+  await page.route(rowsPath, (route) => {
+    const query = route.request().postDataJSON();
+    return route.fulfill({ json: !deleted && query.page === 2 ? portPage([sameName], 26, 2)
+      : portPage([port], deleted ? 25 : 26) });
+  });
+  await page.route(api + '/operations', (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      action: 'delete', id: sameName.id, expected_revision: sameName.revision, confirmed: true,
+    });
+    deleted = true;
+    return route.fulfill({ json: { status: 'applied', action: 'delete', id: sameName.id } });
+  });
+  await page.goto(catalog);
+  await page.getByRole('button', { name: 'Страница 2', exact: true }).click();
+  await expect(page.getByText('Строки 26–26 из 26')).toBeVisible();
+  await page.getByRole('button', { name: /^Удалить · / }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Подтвердить' }).click();
+  await expect(page.getByText('Строки 1–25 из 25')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Страница 1', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: 'Страница 2', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('searchbox')).toBeFocused();
+});
+
+test('REV-13 facet denial clears the catalog even if an earlier row response arrives later', async ({ page }) => {
+  let deniedRows = false;
+  const late = deferred();
+  const started = deferred();
+  const finished = deferred();
+  await page.route(api + '/authority', (route) => route.fulfill(deniedRows ? unavailable : { json: 'auditor' }));
+  await page.route(rowsPath, async (route) => {
+    if (route.request().postDataJSON().q) {
+      started.release();
+      await late.wait;
+      await route.fulfill({ json: portPage([port]) }).catch(() => {});
+      finished.release();
+    } else await route.fulfill({ json: portPage([port]) });
+  });
+  await page.route(optionsPath, (route) => { deniedRows = true; return route.fulfill(denied); });
+  await page.goto(catalog);
+  await expect(page.getByRole('button', { name: properties, exact: true })).toBeVisible();
+  await page.getByRole('searchbox').fill('pending');
+  await started.wait;
+  try {
+    await page.getByRole('button', { name: /^Название ·/ }).click();
+    await expect(page.getByText('У вас нет права читать справочник.')).toBeVisible();
+    await expect(page.locator('.port-type-table')).toHaveCount(0);
+    await expect(page.locator('.column-filter')).toHaveCount(0);
+  } finally { late.release(); }
+  await finished.wait;
+  await expect(page.getByRole('button', { name: properties, exact: true })).toHaveCount(0);
 });

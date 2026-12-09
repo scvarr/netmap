@@ -1881,6 +1881,18 @@ PORT_LIST = LIBRARY + "/port-types"
 PORT_DATA = {"name": "LC Duplex", "color": "#a0b1c2", "medium": "FIBER", "members": ["A", "B"]}
 
 
+def port_rows(client, **query):
+    return client.post(PORT_LIST + "/query", json=query)
+
+
+def port_options(client, column, **query):
+    return client.post(PORT_LIST + "/options", json={"column": column, **query})
+
+
+def include(*values):
+    return {"mode": "include", "values": values}
+
+
 def library_change(client, action, *, operation=None, **fields):
     return client.post(LIBRARY + "/operations", json={
         "action": action, "operation_id": str(operation or uuid4()), "confirmed": True, **fields,
@@ -1939,7 +1951,7 @@ def test_library_presets_migrate_once_and_preserve_existing_port_types(deployed)
 def test_library_presets_support_normal_lifecycle_and_do_not_reappear(engine):
     with browser() as client:
         library_administrator(client)
-        rows = client.get(PORT_LIST).json()["items"]
+        rows = port_rows(client, size=100).json()["items"]
         rows = {row["name"]: row for row in rows}
         assert rows["MPO 8 (4+4)"]["members"] == ["1", "2", "3", "4", "9", "10", "11", "12"]
         assert rows["MPO 72"]["cardinality"] == 72
@@ -2005,7 +2017,7 @@ def test_library_port_types_identity_structure_lifecycle_and_receipts(engine):
         identifier = result["id"]
         path = f"{PORT_LIST}/{identifier}"
         row = client.get(path).json()
-        duplicates = client.get(PORT_LIST, params={"q": "lc duplex"}).json()["items"]
+        duplicates = port_rows(client, q="lc duplex").json()["items"]
         assert len(duplicates) == 3 and len({item["id"] for item in duplicates}) == 3
         assert {item["color"] for item in duplicates} == {"#A34875", "#A0B1C2"}
         edits = dict(id=identifier, expected_revision=row["revision"], data=PORT_DATA)
@@ -2030,8 +2042,8 @@ def test_library_port_types_identity_structure_lifecycle_and_receipts(engine):
                               expected_revision=updated["revision"]).json()["status"] == "applied"
         archived = client.get(path).json()
         assert not archived["active"] and archived["revision"] != updated["revision"]
-        assert all(row["id"] != identifier for row in client.get(PORT_LIST).json()["items"])
-        assert [row["id"] for row in client.get(PORT_LIST, params={"state": "archived"}).json()["items"]] == [identifier]
+        assert all(row["id"] != identifier for row in port_rows(client, q="LC Duplex").json()["items"])
+        assert [row["id"] for row in port_rows(client, filters={"state": include("archived")}).json()["items"]] == [identifier]
         assert library_change(client, "archive", id=identifier,
                               expected_revision=archived["revision"]).json()["status"] == "invalid_state"
         assert library_change(client, "restore", id=identifier,
@@ -2055,11 +2067,11 @@ def test_library_delegation_and_no_implicit_authority(engine):
             execute(engine, "INSERT INTO app_role_assignments VALUES (:group, :role)",
                     group=UUID(delegate["group_id"]), role=role)
         assert local_admin.get(LIBRARY + "/authority").json() is None
-        assert local_admin.get(PORT_LIST).status_code == 403
+        assert port_rows(local_admin).status_code == port_options(local_admin, "name").status_code == 403
         assert member.get(WORKSPACES).json()["items"] == []
         assert assign_library(local_admin, delegate["group_id"], "administrator").status_code == 403
         assert assign_library(admin_client, target["group_id"], "auditor").json()["status"] == "applied"
-        assert member.get(PORT_LIST).status_code == 200
+        assert port_rows(member).status_code == port_options(member, "name").status_code == 200
         assert library_change(member, "create", data=PORT_DATA).status_code == 403
         assert member.get(LIBRARY + "/groups").status_code == 403
 
@@ -2093,7 +2105,7 @@ def test_library_delegation_and_no_implicit_authority(engine):
                                      enabled=True).json()["code"] == "library_delegation_denied"
 
         applied(admin_client, "set_membership", group_id=group, user_id=target["user_id"], member=False)
-        assert member.get(PORT_LIST).status_code == 200
+        assert port_rows(member).status_code == 200
         assert member.get(LIBRARY + f"/operations/{intent}").status_code == 403
         assert library_change(member, "create", operation=intent, data=PORT_DATA).status_code == 403
         revision = next(row["revision"] for row in admin_client.get(LIBRARY + "/groups").json()["items"]
@@ -2147,7 +2159,7 @@ def test_library_revocation_precedes_waiting_write_and_outcome(engine, monkeypat
             assert revoke.result().json()["status"] == "applied"
             assert write.result().status_code == read.result().status_code == 403
         assert scalar(engine, "SELECT count(*) FROM port_types") == before
-        assert client.get(PORT_LIST).status_code == 200
+        assert port_rows(client).status_code == 200
 
 
 def test_library_background_authority_does_not_extend_idle(engine):
@@ -2157,12 +2169,13 @@ def test_library_background_authority_does_not_extend_idle(engine):
         digest = sha256(client.cookies.get(COOKIE).encode("ascii")).digest()
         at = scalar(engine, query, digest=digest)
         assert client.get(LIBRARY + "/authority").json() == "administrator"
-        assert client.get(PORT_LIST).status_code == 200
+        assert port_rows(client).status_code == 200
+        assert port_options(client, "name").status_code == 200
         assert client.get(LIBRARY + f"/operations/{uuid4()}").status_code == 200
         assert scalar(engine, query, digest=digest) == at
 
 
-def test_library_search_state_and_keyset_pagination(engine):
+def test_library_search_state_and_numbered_pagination(engine):
     execute(engine, """
         INSERT INTO port_types (id, name, color, medium, members, active, revision)
         SELECT gen_random_uuid(), 'R02 page %', '#112233', 'FIBER', ARRAY['A', 'B'], n <= 102, gen_random_uuid()
@@ -2170,13 +2183,84 @@ def test_library_search_state_and_keyset_pagination(engine):
     """)
     with browser() as client:
         library_administrator(client)
-        query = {"q": "page %", "state": "active", "sort": "asc"}
-        first = client.get(PORT_LIST, params=query).json()
-        second = client.get(PORT_LIST, params=query | {"cursor": first["next_cursor"]}).json()
+        query = {"q": "page %", "size": 100}
+        first = port_rows(client, **query).json()
+        second = port_rows(client, **query, page=2).json()
         ids = [row["id"] for row in first["items"] + second["items"]]
-        assert len(first["items"]) == 100 and second["next_cursor"] is None
+        assert len(first["items"]) == 100 and second["page"] == 2
+        assert first["total"] == second["total"] == 102
+        assert first["page_sizes"] == [25, 50, 100]
+        assert first["duplicate_names"] == second["duplicate_names"] == ["R02 page %"]
         assert len(set(ids)) == 102 and ids == sorted(ids)
-        reverse = client.get(PORT_LIST, params=query | {"sort": "desc"}).json()
+        reverse = port_rows(client, **query, direction="desc").json()
         assert [row["id"] for row in reverse["items"]] == ids[::-1][:100]
-        archived = client.get(PORT_LIST, params=query | {"state": "archived"}).json()
+        archived = port_rows(client, **query, filters={"state": include("archived")}).json()
         assert len(archived["items"]) == 1 and not archived["items"][0]["active"]
+        assert [row["id"] for row in port_rows(client, q=query["q"], page=5).json()["items"]] == ids[100:]
+        assert [row["id"] for row in port_rows(client, q=query["q"], page=2, size=50).json()["items"]] == ids[50:100]
+
+
+def test_library_facets_apply_other_filters_and_return_bounded_options(engine):
+    execute(engine, """
+        INSERT INTO port_types (id, name, color, medium, members, active, revision)
+        SELECT gen_random_uuid(), 'R02 facet ' || n, '#112233', CASE WHEN n % 2 = 0 THEN 'FIBER' ELSE 'COPPER' END,
+            ARRAY(SELECT s::text FROM generate_series(1, n) s ORDER BY s DESC), n <= 55, gen_random_uuid()
+        FROM generate_series(1, 60) n
+    """)
+    with browser() as client:
+        library_administrator(client)
+        q = "facet"
+        filters = {"medium": include("FIBER"), "cardinality": include("2", "10", "60")}
+        rows = port_rows(client, q=q, filters=filters, sort="cardinality").json()
+        assert rows["total"] == 3 and [row["cardinality"] for row in rows["items"]] == [2, 10, 60]
+        assert [row["name"] for row in rows["items"]] == ["R02 facet 2", "R02 facet 10", "R02 facet 60"]
+        assert rows["items"][0]["members"] == ["2", "1"]
+        assert [row["cardinality"] for row in port_rows(client, q=q, filters=filters, sort="cardinality",
+                                                       direction="desc").json()["items"]] == [60, 10, 2]
+        assert port_options(client, "state", q=q, filters=filters).json()["values"] == ["archived", "active"]
+        assert port_options(client, "name", q=q, filters=filters).json()["values"] == [
+            "R02 facet 10", "R02 facet 2", "R02 facet 60",
+        ]
+        assert port_options(client, "medium", q=q, filters={"medium": include("FIBER")}).json()["values"] == [
+            "COPPER", "FIBER",
+        ]
+        first = port_options(client, "cardinality", q=q, filters=filters).json()
+        assert first == {"values": [str(n) for n in range(2, 51, 2)], "next_cursor": "50"}
+        after = port_options(client, "cardinality", q=q, filters=filters, after="50").json()
+        assert after["values"] == ["52", "54", "56", "58", "60"] and after["next_cursor"] is None
+        search = port_options(client, "name", q=q, filters={"medium": include("COPPER")}, search="facet 5").json()
+        assert set(search["values"]) == {"R02 facet " + str(n) for n in (5, 51, 53, 55, 57, 59)}
+        assert port_rows(client, q=q, filters={"name": include()}).json() == {
+            "items": [], "total": 0, "page": 1, "size": 25, "page_sizes": [25, 50, 100],
+            "has_any": True, "duplicate_names": [],
+        }
+        all_rows = port_rows(client, q=q, filters={}, size=100).json()
+        assert len(all_rows["items"]) == all_rows["total"] == 60
+        assert [row["name"] for row in all_rows["items"]] == ["R02 facet " + str(n) for n in range(1, 61)]
+        assert port_rows(client, q=q, filters={"state": {"mode": "exclude", "values": ["active"]}}).json()["total"] == 5
+        assert port_rows(client, filters={"state": include("invalid")}).status_code == 422
+        assert port_options(client, "cardinality", after="invalid").status_code == 422
+        last = port_rows(client, q=q, filters={"cardinality": include("26"), "medium": include("FIBER")}).json()["items"][0]
+        last_page = port_rows(client, q=q, filters={"cardinality": include(*(str(n) for n in range(1, 27)))},
+                              page=2).json()
+        assert last_page["total"] == 26 and last_page["items"] == [last]
+        assert library_change(client, "delete", id=last["id"], expected_revision=last["revision"]).json()["status"] == "applied"
+        clamped = port_rows(client, q=q, filters={"cardinality": include(*(str(n) for n in range(1, 27)))},
+                            page=2).json()
+        assert clamped["page"] == 1 and len(clamped["items"]) == clamped["total"] == 25
+
+
+def test_library_catalog_reads_check_revocation_and_session_context(engine):
+    with browser() as admin_client, browser("127.0.0.2") as reader:
+        library_administrator(admin_client)
+        user = local_workspace_user(admin_client, reader, "r0201-query-reader")
+        group = user["group_id"]
+        assert assign_library(admin_client, group, "auditor").json()["status"] == "applied"
+        assert port_rows(reader).status_code == port_options(reader, "name").status_code == 200
+        assert reader.post(PORT_LIST + "/query", json={}, headers={"X-NetMap-Settings-Context": "stale"}).status_code == 409
+        assert reader.post(PORT_LIST + "/options", json={"column": "name"},
+                           headers={"X-NetMap-Settings-Context": "stale"}).status_code == 409
+        revision = next(row["revision"] for row in admin_client.get(LIBRARY + "/groups").json()["items"]
+                        if row["group_id"] == group)
+        assert assign_library(admin_client, group, None, revision).json()["status"] == "applied"
+        assert port_rows(reader).status_code == port_options(reader, "name").status_code == 403

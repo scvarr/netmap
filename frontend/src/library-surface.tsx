@@ -6,6 +6,9 @@ import { workspaceMessages } from './workspace-i18n';
 import { libraryMessages } from './library-i18n';
 import { PortTypeProperties } from './port-type-properties';
 import { PortTypeTable } from './port-type-table';
+import { TablePagination } from './table-pagination';
+import { selectedValue, type SortDirection, type ValueSelection } from './column-filter';
+import { initialPortQuery, readPortQuery, type PortColumn, type PortPage } from './port-type-query';
 import {
   LibraryError, libraryIntentKey, libraryRequest, libraryRoute, librarySessionDenied,
   type Action, type Change, type Group, type LibraryDeniedScope, type LibraryRole, type Outcome, type Page,
@@ -24,14 +27,6 @@ const selectedFromUrl = () => {
   const id = new URLSearchParams(location.search).get('id');
   return id && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : null;
 };
-function readTableContext(login: string): { q: string; state: string; sort: string; cursors: string[] } {
-  const saved = history.state?.portTypes;
-  if (location.pathname === libraryRoute && saved?.login === login && typeof saved.q === 'string' &&
-      ['active', 'archived', 'all'].includes(saved.state) && ['asc', 'desc'].includes(saved.sort) &&
-      Array.isArray(saved.cursors) && saved.cursors.every((cursor: unknown) => typeof cursor === 'string')) return saved;
-  return { q: '', state: 'active', sort: 'asc', cursors: [] };
-}
-
 export function LibrarySurface({ context, login, role, locale, visible, onSessionChanged, onDenied }: {
   context: string; login: string; role: LibraryRole; locale: Locale; visible: boolean;
   onSessionChanged: () => void; onDenied: (denied?: LibraryDeniedScope) => void;
@@ -42,19 +37,16 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   const canAdminister = role === 'administrator';
   const key = libraryIntentKey(login);
   const [selected, setSelected] = useState(selectedFromUrl);
-  const [initialTable] = useState(() => readTableContext(login));
+  const [query, setQuery] = useState(() => readPortQuery(login) ?? initialPortQuery);
   const [detail, setDetail] = useState<PortType | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailRetry, setDetailRetry] = useState(0);
-  const [q, setQ] = useState(initialTable.q);
   const [groupQ, setGroupQ] = useState('');
-  const [state, setState] = useState(initialTable.state);
-  const [sort, setSort] = useState(initialTable.sort);
   const [access, setAccess] = useState(false);
   const groups = access && canAdminister;
-  const [cursors, setCursors] = useState(initialTable.cursors);
   const [groupCursors, setGroupCursors] = useState<string[]>([]);
-  const [page, setPage] = useState<Page<PortType>>();
+  const [page, setPage] = useState<PortPage>();
+  const [catalogScope] = useState(() => new AbortController());
   const [groupPage, setGroupPage] = useState<Page<Group>>();
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState(false);
@@ -75,6 +67,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   const search = useRef<HTMLInputElement>(null);
   const table = useRef<HTMLDivElement>(null);
   const pendingRowFocus = useRef<string | null>(null);
+  const pendingActionFocus = useRef<HTMLElement | null>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const invalidUuid = useRef<string | null>(null);
   const wasConfirming = useRef(false);
@@ -105,9 +98,14 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
       onDenied(denied);
       setConfirmation(null);
       if (denied === 'catalog') {
+        catalogScope.abort();
         setPage(undefined);
         setDetail(null);
         setEditor(null);
+        if (history.state?.portTypes) {
+          const { portTypes: _query, ...historyState } = history.state;
+          history.replaceState(historyState, '');
+        }
       }
     }
     const code = error instanceof LibraryError ? error.code : 'unavailable';
@@ -126,19 +124,20 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
 
   useEffect(() => {
     if (visible && location.pathname === libraryRoute) {
-      history.replaceState({ ...history.state, portTypes: { login, q, state, sort, cursors } }, '');
+      history.replaceState({ ...history.state, portTypes: { login, query } }, '');
     }
-  }, [visible, login, q, state, sort, cursors]);
+  }, [visible, login, query]);
 
   useEffect(() => {
     live.current = true;
     const pop = () => {
       if (location.pathname !== libraryRoute) return;
-      const saved = readTableContext(login);
+      const saved = readPortQuery(login);
       const id = selectedFromUrl();
       if (id) closeAssignments();
       if (!busy.current) closeEditor();
-      setSelected(id); setQ(saved.q); setState(saved.state); setSort(saved.sort); setCursors(saved.cursors);
+      setSelected(id);
+      if (saved) setQuery((current) => JSON.stringify(saved) === JSON.stringify(current) ? current : saved);
     };
     window.addEventListener('popstate', pop);
     if (operation && canWrite) void checkOutcome(operation);
@@ -170,9 +169,9 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
     const assignmentScope = groups ? assignmentReads.current : null;
     if (groups && !assignmentScope) return;
     const controller = new AbortController();
-    const signal = assignmentScope ? AbortSignal.any([controller.signal, assignmentScope.signal]) : controller.signal;
-    const params = new URLSearchParams(groups ? { q: groupQ, state: 'assigned' } : { q, state, sort });
-    const cursor = (groups ? groupCursors : cursors).at(-1);
+    const signal = AbortSignal.any([controller.signal, (assignmentScope ?? catalogScope).signal]);
+    const params = new URLSearchParams({ q: groupQ, state: 'assigned' });
+    const cursor = groupCursors.at(-1);
     if (cursor) params.set('cursor', cursor);
     setLoading(true);
     setListError(false);
@@ -185,28 +184,33 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
             else setGroupPage(value);
           }
         } else {
-          const value = await libraryRequest<Page<PortType>>(context, '/port-types?' + params, controller.signal);
-          if (!controller.signal.aborted) {
-            if (cursor && !value.items.length) setCursors((previous) => previous.slice(0, -1));
-            else setPage(value);
+          const value = await libraryRequest<PortPage>(context, '/port-types/query', signal, query);
+          if (!signal.aborted) {
+            setPage(value);
+            if (query.page !== value.page) setQuery({ ...query, page: value.page });
           }
         }
       } catch (error) {
-        if (!signal.aborted) { setListError(true); handleError(error, groups ? 'assignments' : 'catalog'); }
+        if (!signal.aborted) {
+          if (!groups) setPage(undefined);
+          setListError(true);
+          handleError(error, groups ? 'assignments' : 'catalog');
+        }
       } finally { if (!signal.aborted) setLoading(false); }
     }, 140);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [context, visible, groups, q, groupQ, state, sort, cursors, groupCursors, version]);
+  }, [context, visible, groups, query, groupQ, groupCursors, version, catalogScope]);
 
   useEffect(() => {
     setDetail(null);
     setDetailError(null);
     if (!showProperties || !selected) return;
     const controller = new AbortController();
-    void libraryRequest<PortType>(context, '/port-types/' + selected, controller.signal).then((value) => {
-      if (!controller.signal.aborted && value.id === selected) setDetail(value);
+    const signal = AbortSignal.any([controller.signal, catalogScope.signal]);
+    void libraryRequest<PortType>(context, '/port-types/' + selected, signal).then((value) => {
+      if (!signal.aborted && value.id === selected) setDetail(value);
     }).catch((error: unknown) => {
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       if (error instanceof LibraryError && error.code === 'port_type_missing') {
         invalidUuid.current = selected;
         choose(null, true);
@@ -214,7 +218,7 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
       handleError(error, 'catalog');
     });
     return () => controller.abort();
-  }, [context, selected, showProperties, version, detailRetry]);
+  }, [context, selected, showProperties, version, detailRetry, catalogScope]);
 
   function portNameButton(id: string) {
     return table.current?.querySelector<HTMLButtonElement>(`[data-port-id="${id}"] .port-name`);
@@ -227,9 +231,13 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
   }
 
   useEffect(() => {
-    if (loading || !pendingRowFocus.current) return;
-    if (document.activeElement === search.current) portNameButton(pendingRowFocus.current)?.focus();
+    if (loading) return;
+    if (pendingRowFocus.current && document.activeElement === search.current) portNameButton(pendingRowFocus.current)?.focus();
+    if (pendingActionFocus.current && !pendingActionFocus.current.isConnected && document.activeElement === document.body) {
+      search.current?.focus();
+    }
     pendingRowFocus.current = null;
+    pendingActionFocus.current = null;
   }, [loading]);
 
   function finish(id: string, value: Outcome) {
@@ -251,8 +259,11 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
         focus.current = search.current;
         if (value.id === selected) choose(null, true);
       } else if (value.action === 'archive' || value.action === 'restore') {
-        focus.current = state === 'all' && value.id ? portNameButton(value.id) ?? search.current : search.current;
+        const nextState = value.action === 'restore' ? 'active' : 'archived';
+        focus.current = value.id && selectedValue(query.filters.state, nextState)
+          ? portNameButton(value.id) ?? search.current : search.current;
       }
+      if (value.action !== 'assign') pendingActionFocus.current = focus.current;
       if (value.action === 'assign') onDenied();
     }
     if (value.status === 'revision_conflict') {
@@ -377,12 +388,20 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
 
   const editBlocked = !!operation || running || loading || listError;
   const currentPort = detail?.id === selected ? detail : null;
-  const currentPage = groups ? groupPage : page;
-  const historyCursors = groups ? groupCursors : cursors;
-  const setHistoryCursors = groups ? setGroupCursors : setCursors;
   const title = editor?.kind === 'port' ? copy[editor.row ? 'edit' : 'create']
     : editor?.kind === 'group' ? copy[editor.create ? 'grant' : 'assign'] : editor ? copy[editor.action] : '';
   const target = editor?.kind === 'port' ? editor.values.name : editor?.kind === 'group' ? editor.group?.name : editor?.row.name;
+
+  function applyFilter(column: PortColumn, selection: ValueSelection | undefined, direction?: SortDirection) {
+    const previous = query.filters[column];
+    const unchanged = selection === previous || (selection && previous?.mode === selection.mode &&
+      previous.values.length === selection.values.length && selection.values.every((value) => previous.values.includes(value)));
+    if (unchanged && (!direction || (query.sort === column && query.direction === direction))) return;
+    const filters = { ...query.filters };
+    if (selection) filters[column] = selection;
+    else delete filters[column];
+    setQuery({ ...query, filters, page: 1, ...(direction && { sort: column, direction }) });
+  }
 
   return <div className="administration library-catalog">
     <div className="administration-toolbar library-toolbar">
@@ -396,20 +415,11 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
         setAccess(true);
       }}>{copy.access}</button>}
       <div className="library-filters">
-        {!groups && <>
-          <select aria-label={copy.state} value={state} onChange={(event) => { setCursors([]); setState(event.target.value); }}>
-            <option value="active">{copy.active}</option><option value="archived">{copy.archived}</option>
-            <option value="all">{copy.all}</option>
-          </select>
-          <select aria-label={copy.sort} value={sort} onChange={(event) => { setCursors([]); setSort(event.target.value); }}>
-            <option value="asc">{copy.ascending}</option><option value="desc">{copy.descending}</option>
-          </select>
-        </>}
         <input ref={search} type="search" aria-label={groups ? copy.groupSearch : copy.search}
-          placeholder={groups ? copy.groupSearch : copy.search} maxLength={groups ? 64 : 255} value={groups ? groupQ : q}
+          placeholder={groups ? copy.groupSearch : copy.search} maxLength={groups ? 64 : 255} value={groups ? groupQ : query.q}
           onChange={(event) => {
-            setHistoryCursors([]);
-            (groups ? setGroupQ : setQ)(event.target.value);
+            if (groups) { setGroupCursors([]); setGroupQ(event.target.value); }
+            else setQuery({ ...query, q: event.target.value, page: 1 });
           }} />
       </div>
     </div>
@@ -435,18 +445,26 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
         </tr>)}</tbody>
       </table> : <PortTypeTable rows={page?.items ?? []} selected={selected} copy={copy}
         canWrite={canWrite} canAdminister={canAdminister} loading={loading} editBlocked={editBlocked}
-        boundaryNames={[cursors.at(-1), page?.next_cursor].flatMap((cursor) => cursor ? [cursor.slice(37)] : [])}
+        duplicateNames={page?.duplicate_names ?? []}
+        controls={{ context, query, signal: catalogScope.signal, applyFilter, onFilterError: (error) => {
+          if (librarySessionDenied(error) || (error instanceof LibraryError && error.code === 'library_access_denied')) {
+            handleError(error, 'catalog');
+          }
+        } }}
         openProperties={choose} edit={openPort}
         lifecycle={(event, row, action) => open(event, { kind: 'lifecycle', row, action })} />}
-      {!loading && !listError && currentPage?.items.length === 0 && <p>{copy.empty}</p>}
+      {!loading && !listError && (groups ? groupPage?.items.length === 0 : page?.total === 0) &&
+        <p role="status">{groups ? copy.empty : copy[page?.has_any ? 'noMatches' : 'emptyCatalog']}</p>}
     </div>
-    <div className="workspace-actions">
-      <button type="button" disabled={loading || !historyCursors.length} onClick={() =>
-        setHistoryCursors(historyCursors.slice(0, -1))}>{copy.previous}</button>
-      <button type="button" disabled={loading || listError || !currentPage?.next_cursor} onClick={() => {
-        if (currentPage?.next_cursor) setHistoryCursors([...historyCursors, currentPage.next_cursor]);
+    {groups ? <div className="workspace-actions">
+      <button type="button" disabled={loading || !groupCursors.length} onClick={() =>
+        setGroupCursors(groupCursors.slice(0, -1))}>{copy.previous}</button>
+      <button type="button" disabled={loading || listError || !groupPage?.next_cursor} onClick={() => {
+        if (groupPage?.next_cursor) setGroupCursors([...groupCursors, groupPage.next_cursor]);
       }}>{copy.next}</button>
-    </div>
+    </div> : page && <TablePagination page={page.page} size={page.size} sizes={page.page_sizes}
+      total={page.total} copy={copy} loading={loading} onPage={(next) => setQuery({ ...query, page: next })}
+      onSize={(size) => setQuery({ ...query, size, page: 1 })} />}
     {showProperties && selected &&
       <PortTypeProperties key={selected} row={currentPort} error={detailError === selected} copy={copy}
         close={() => choose(null)} retry={() => setDetailRetry((previous) => previous + 1)}

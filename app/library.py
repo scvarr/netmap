@@ -11,11 +11,11 @@ from app.auth_routes import Confirmation, Denied, Source, context_actor
 from app.auth_service import SignedIn, now
 from app.library_access import effective_library_role
 from app.library_models import ROLE_LEVEL, LibraryAssignment, LibraryRole, PortType
+from app.port_type_query import NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, query_options, query_rows
 
 router = APIRouter(prefix="/auth/library")
 AUDIT_KIND = "library_change"
 PAGE_LIMIT = 100
-NAME_LIMIT = 255
 MemberLabel = Annotated[str, StringConstraints(
     strip_whitespace=True, min_length=1, max_length=NAME_LIMIT, pattern=r"^[^\x00\r\n]+$",
 )]
@@ -66,7 +66,12 @@ class PortTypeDocument(PortTypeInput):
 
 class PortTypePage(BaseModel):
     items: list[PortTypeDocument]
-    next_cursor: str | None
+    total: int
+    page: int
+    size: int
+    page_sizes: tuple[int, ...] = PAGE_SIZES
+    has_any: bool
+    duplicate_names: list[str]
 
 
 class GroupAssignment(BaseModel):
@@ -143,36 +148,22 @@ def authority(request: Request, source: Source) -> LibraryRole | None:
         return effective_library_role(db, actor.user.id)
 
 
-@router.get("/port-types")
-def list_port_types(
-    request: Request, source: Source,
-    q: Annotated[str, Query(max_length=NAME_LIMIT)] = "",
-    state: Literal["active", "archived", "all"] = "active",
-    sort: Literal["asc", "desc"] = "asc",
-    cursor: Annotated[str | None, Query(max_length=37 + NAME_LIMIT)] = None,
-) -> PortTypePage:
+@router.post("/port-types/query")
+def list_port_types(request: Request, source: Source, query: RowsQuery) -> PortTypePage:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        query = select(PortType)
-        if q.strip():
-            query = query.where(PortType.name.icontains(q.strip(), autoescape=True))
-        if state != "all":
-            query = query.where(PortType.active == (state == "active"))
-        after = page_cursor(cursor, actor)
-        keys = tuple_(PortType.name, PortType.id)
-        if sort == "asc":
-            query = query.order_by(PortType.name, PortType.id)
-            if after:
-                query = query.where(keys > after)
-        else:
-            query = query.order_by(PortType.name.desc(), PortType.id.desc())
-            if after:
-                query = query.where(keys < after)
-        rows = list(db.scalars(query.limit(PAGE_LIMIT + 1)))
-        items = [PortTypeDocument.model_validate(row) for row in rows[:PAGE_LIMIT]]
-        last = items[-1] if len(rows) > PAGE_LIMIT else None
-        return PortTypePage(items=items, next_cursor=f"{last.id}:{last.name}" if last else None)
+        rows, total, page, has_any, duplicate_names = query_rows(db, query)
+        return PortTypePage(items=[PortTypeDocument.model_validate(row) for row in rows],
+                            total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
+
+
+@router.post("/port-types/options")
+def list_port_type_options(request: Request, source: Source, query: OptionsQuery) -> OptionsPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        return query_options(db, query)
 
 
 @router.get("/port-types/{port_type_id}")

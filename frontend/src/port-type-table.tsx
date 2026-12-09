@@ -1,6 +1,8 @@
-import { useId, useRef, type MouseEvent } from 'react';
-import type { Action, PortType } from './library-api';
+import { useCallback, useId, useRef, type MouseEvent } from 'react';
+import { libraryRequest, type Action, type PortType } from './library-api';
 import type { LibraryCopy } from './library-i18n';
+import { ColumnFilter, type OptionsPage, type SortDirection, type ValueSelection } from './column-filter';
+import type { PortColumn, PortQuery } from './port-type-query';
 
 const iconPaths = {
   description: 'M8 3.2v.1M8 7v4M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z',
@@ -44,10 +46,32 @@ function Description({ description, label }: { description: string; label: strin
   </>;
 }
 
-export function PortTypeTable({ rows, selected, copy, canWrite, canAdminister, loading, editBlocked, boundaryNames,
-  openProperties, edit, lifecycle }: {
+type QueryControls = {
+  context: string; query: PortQuery; signal: AbortSignal; onFilterError: (error: unknown) => void;
+  applyFilter: (column: PortColumn, selection: ValueSelection | undefined, direction?: SortDirection) => void;
+};
+
+function PortHeader({ field, copy, controls }: { field: PortColumn; copy: LibraryCopy; controls: QueryControls }) {
+  const { context, query, signal: scope, onFilterError, applyFilter } = controls;
+  const { q, filters } = query;
+  const load = useCallback((search: string, after: string | null, signal: AbortSignal) =>
+    libraryRequest<OptionsPage>(context, '/port-types/options', AbortSignal.any([signal, scope]),
+      { q, filters, column: field, search, after }),
+  [context, q, filters, field, scope]);
+  const direction = query.sort === field ? query.direction : undefined;
+  return <th scope="col" aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined}>
+    <ColumnFilter title={copy[field]} copy={copy} direction={direction} selection={filters[field]}
+      searchable={field === 'name' || field === 'cardinality'} load={load} onError={onFilterError}
+      valueLabel={(value) => field === 'state' ? copy[value === 'active' ? 'activeStatus' : 'archivedStatus']
+        : field === 'medium' ? copy[value === 'COPPER' ? 'copper' : 'fiber'] : value}
+      apply={(selection, sort) => applyFilter(field, selection, sort)} />
+  </th>;
+}
+
+export function PortTypeTable({ rows, selected, copy, canWrite, canAdminister, loading, editBlocked, duplicateNames,
+  controls, openProperties, edit, lifecycle }: {
   rows: PortType[]; selected: string | null; copy: LibraryCopy; canWrite: boolean; canAdminister: boolean;
-  loading: boolean; editBlocked: boolean; boundaryNames: string[];
+  loading: boolean; editBlocked: boolean; duplicateNames: string[]; controls: QueryControls;
   openProperties: (id: string) => void;
   edit: (event: MouseEvent<HTMLButtonElement>, row: PortType) => void;
   lifecycle: (event: MouseEvent<HTMLButtonElement>, row: PortType, action: Action) => void;
@@ -59,11 +83,12 @@ export function PortTypeTable({ rows, selected, copy, canWrite, canAdminister, l
       <col className="port-count" /><col className="port-state" />
       {canWrite && <col className="port-commands" data-admin={canAdminister} />}</colgroup>
     <thead><tr>{(['name', 'medium', 'members', 'cardinality', 'state'] as const).map((field) =>
-      <th key={field} scope="col">{copy[field]}</th>)}
+      field === 'members' ? <th key={field} scope="col">{copy[field]}</th>
+        : <PortHeader key={field} field={field} copy={copy} controls={controls} />)}
       {canWrite && <th scope="col"><span className="sr-only">{copy.rowActions}</span></th>}
     </tr></thead>
     <tbody>{rows.map((row) => {
-      const needsIdentifier = (names.get(row.name) ?? 0) > 1 || boundaryNames.includes(row.name);
+      const needsIdentifier = (names.get(row.name) ?? 0) > 1 || duplicateNames.includes(row.name);
       const prefix = row.id.slice(0, 8);
       const sharedPrefix = needsIdentifier && rows.some((other) =>
         other.id !== row.id && other.name === row.name && other.id.startsWith(prefix));
