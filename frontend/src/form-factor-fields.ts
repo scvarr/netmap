@@ -14,6 +14,6 @@ export function parseDimension(value: string) {
 }
 
 export function familyLabel(family: FamilyReference, copy: LibraryCopy, fullId = false) {
-  const state = family.active ? '' : ' · ' + copy.archivedStatus;
-  return family.name + state + ' · ' + (fullId ? family.id : family.id.slice(0, 8));
+  return [family.name, family.active ? null : copy.archivedStatus, fullId ? family.id : family.display_identifier]
+    .filter(Boolean).join(' · ');
 }

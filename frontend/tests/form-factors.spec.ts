@@ -16,7 +16,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.goto('/start');
 });
 
-test('AC-04, AC-08, AC-09 · create via paged selector; retain the archived reference', async ({ page }, info) => {
+test('AC-04, AC-08, AC-09 · create via paged selector; retain the archived reference', async ({ page, baseURL }, info) => {
   const suffix = randomUUID().slice(0, 8);
   const family = 'Семейство ' + suffix;
   const factor = 'Форм-фактор ' + suffix;
@@ -52,7 +52,7 @@ test('AC-04, AC-08, AC-09 · create via paged selector; retain the archived refe
   await dialog.getByRole('button', { name: 'Выбрать семейство', exact: true }).click();
   const selector = dialog.getByRole('combobox', { name: 'Найти монтажное семейство' });
   await selector.fill(family);
-  await expect(page.getByRole('option', { name: new RegExp(family) })).toBeVisible();
+  await expect(page.getByRole('option', { name: family, exact: true })).toBeVisible();
   await selector.press('ArrowDown');
   await selector.press('Enter');
   await expect(selector).toHaveCount(0);
@@ -66,13 +66,16 @@ test('AC-04, AC-08, AC-09 · create via paged selector; retain the archived refe
   const familyFilter = page.getByRole('button', { name: /^Монтажное семейство · Фильтр/ });
   await familyFilter.click();
   const facet = page.getByRole('dialog', { name: 'Монтажное семейство' });
-  await expect(facet.getByRole('checkbox', { name: new RegExp(family) })).toBeChecked();
+  await expect(facet.getByRole('checkbox', { name: family, exact: true })).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(familyFilter).toBeFocused();
   await properties.press('Enter');
   const uuid = new URL(page.url()).searchParams.get('id')!;
   await expect(dialog.getByLabel('UUID')).toHaveValue(uuid);
   await expect(dialog).toContainText('482,6');
+  const familyProperty = dialog.getByText(new RegExp(family + ' · [0-9a-f-]{36}'));
+  await expect(familyProperty).toBeVisible();
+  const familyId = (await familyProperty.textContent())!.split(' · ').at(-1)!;
   await page.goBack();
   await expect(dialog).toHaveCount(0);
   await expect(properties).toBeFocused();
@@ -92,6 +95,9 @@ test('AC-04, AC-08, AC-09 · create via paged selector; retain the archived refe
   await page.getByRole('tab', { name: 'Форм-факторы', exact: true }).click();
   await expect(factorSearch).toHaveValue(factor);
   await expect(page.getByRole('table')).toContainText('В архиве');
+  const familyCell = page.getByRole('cell').filter({ hasText: family });
+  await expect(familyCell.locator('[title]')).toHaveAttribute('title', family + ' · В архиве');
+  await expect(familyCell).toHaveText(family + 'В архиве');
   await properties.click();
   await expect(dialog).toContainText(family);
   await dialog.getByRole('button', { name: 'Изменить', exact: true }).click();
@@ -101,6 +107,28 @@ test('AC-04, AC-08, AC-09 · create via paged selector; retain the archived refe
   await save();
   await expect(dialog).toContainText('Сохранённая связь');
   await expect(page).toHaveURL(factors + '?id=' + uuid);
+
+  const identity = await (await page.request.get('/api/auth/protected', { headers: { origin: baseURL! } })).json();
+  const duplicateResponse = await page.request.post('/api/auth/library/mount-families/operations', {
+    headers: { origin: baseURL!, 'X-NetMap-CSRF': '1', 'X-NetMap-Settings-Context': identity.settings_context },
+    data: { action: 'create', operation_id: randomUUID(), confirmed: true, data: { name: family } },
+  });
+  const duplicate = await duplicateResponse.json();
+  expect(duplicate.status).toBe('applied');
+  await page.reload();
+  await expect(dialog.getByLabel('UUID')).toHaveValue(uuid);
+  await page.keyboard.press('Escape');
+  const archivedLabel = family + ' · В архиве · ' + familyId.slice(0, 8);
+  await expect(familyCell.locator('[title]')).toHaveAttribute('title', archivedLabel);
+  await familyFilter.click();
+  await expect(facet.getByRole('checkbox', { name: archivedLabel, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await button(page, 'Создать').click();
+  await dialog.getByRole('button', { name: 'Выбрать семейство', exact: true }).click();
+  await selector.fill(family);
+  await expect(page.getByRole('option', { name: family + ' · ' + duplicate.id.slice(0, 8), exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: archivedLabel, exact: true })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('mount-family-disambiguation.png') });
 });
 
 test('AC-02, AC-07, AC-09 · exact EN input and recovery of a lost confirmation', async ({ page, baseURL }, info) => {

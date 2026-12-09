@@ -2495,7 +2495,9 @@ def test_form_factor_dimensions_dependencies_and_filters(engine):
         factor_data = FACTOR_DATA | {"mount_family_id": family["id"]}
         factor = physical_create(client, FACTORS, factor_data)
         assert factor["width_mm"] == "482.6" and factor["height_mm"] == "44.45"
-        assert factor["mount_family"] == {"id": family["id"], "name": family["name"], "active": True}
+        assert factor["mount_family"] == {
+            "id": family["id"], "name": family["name"], "active": True, "display_identifier": family["id"][:8],
+        }
         assert mount_change(client, FACTORS, "edit", data={key: value for key, value in FACTOR_DATA.items()
                             if key != "mount_family_id"}, **physical_target(factor)).status_code == 422
         solo = physical_create(client, FACTORS, FACTOR_DATA | {"width_mm": "2", "height_mm": "0.001"})
@@ -2590,7 +2592,56 @@ def test_form_factor_facets_and_family_selector_return_bounded_pages(engine):
         assert last["next_cursor"] is None
         options = client.post(endpoint, json={"q": "R02B Page", "column": "mount_family_id", "search": "Page 53"}).json()
         assert len(options["values"]) == 1
-        assert options["families"] == [{"id": options["values"][0], "name": "R02B Page 53", "active": False}]
+        assert options["families"] == [{
+            "id": options["values"][0], "name": "R02B Page 53", "active": False, "display_identifier": None,
+        }]
+
+
+def test_form_factor_family_names_disambiguate_across_pages_search_and_archive(engine):
+    family_ids = [
+        "deadbeef-0000-4000-8000-000000000001", "deadbeef-0000-4000-8000-000000000002",
+        "01020304-0000-4000-8000-000000000003", "abcd1234-0000-4000-8000-000000000004",
+    ]
+    execute(engine, """
+        INSERT INTO mount_families
+        SELECT id, name, NULL, active, gen_random_uuid()
+        FROM (VALUES (CAST(:one AS uuid), 'Corrective duplicate', true),
+                     (CAST(:two AS uuid), 'Corrective duplicate', false),
+                     (CAST(:three AS uuid), 'Corrective duplicate', true),
+                     (CAST(:four AS uuid), 'Corrective unique', true)) AS data(id, name, active)
+    """, **dict(zip(("one", "two", "three", "four"), family_ids, strict=True)))
+    with browser() as client:
+        library_administrator(client)
+        selector = f"{LIBRARY}/{FAMILIES}/selector"
+        # A cursor excludes the first active duplicate; the colliding peer is archived.
+        result = client.get(selector, params={"q": "Corrective duplicate",
+                            "cursor": f"{family_ids[2]}:Corrective duplicate"}).json()
+        assert [(row["id"], row["display_identifier"]) for row in result["items"]] == [(family_ids[0], family_ids[0])]
+        first = client.get(selector, params={"q": "Corrective duplicate"}).json()["items"][0]
+        assert first["id"] == family_ids[2] and first["display_identifier"] == family_ids[2][:8]
+        assert client.get(selector, params={"q": "Corrective unique"}).json()["items"][0]["display_identifier"] is None
+
+        linked = physical_create(client, FACTORS, FACTOR_DATA | {
+            "name": "Corrective linked factor", "mount_family_id": family_ids[0],
+        })
+        assert linked["mount_family"]["display_identifier"] == family_ids[0]
+        base = f"{LIBRARY}/{FACTORS}"
+        same = {"q": linked["name"]}
+        assert client.post(base + "/query", json=same).json()["items"][0]["mount_family"] == linked["mount_family"]
+        facet = client.post(base + "/options", json=same | {"column": "mount_family_id", "search": "duplicate"}).json()
+        assert facet["values"] == family_ids[:1] and facet["families"] == [linked["mount_family"]]
+        off_page = client.post(base + "/options", json=same | {
+            "column": "mount_family_id", "search": "excluded",
+            "filters": {"mount_family_id": include(family_ids[0], family_ids[1])},
+        }).json()
+        assert off_page["values"] == []
+        assert {row["id"]: (row["display_identifier"], row["active"]) for row in off_page["families"]} == {
+            family_ids[0]: (family_ids[0], True), family_ids[1]: (family_ids[1], False),
+        }
+        family = physical_record(client, FAMILIES, family_ids[0])
+        assert mount_change(client, FAMILIES, "archive", **physical_target(family)).json()["status"] == "applied"
+        archived = physical_record(client, FACTORS, linked["id"])["mount_family"]
+        assert not archived["active"] and archived["id"] == archived["display_identifier"] == family_ids[0]
 
 
 @pytest.mark.parametrize("lifecycle,first", [("archive", "assign"), ("archive", "lifecycle"),

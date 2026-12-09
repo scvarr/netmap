@@ -30,10 +30,10 @@ export function MountTypeTable({ rows, selected, copy, canWrite, canAdminister, 
       return <tr key={row.id} data-port-id={row.id} data-selected={selected === row.id}>
         <CatalogName row={row} identifier={identifier} loading={loading} copy={copy} open={() => openProperties(row.id)} />
         {isFormFactor(row) && <>
-          <td>{row.mount_family ? <div className="port-title" title={familyLabel(row.mount_family, copy, true)}>
+          <td>{row.mount_family ? <div className="port-title" title={familyLabel(row.mount_family, copy)}>
             <span className="port-members">{row.mount_family.name}</span>
             {!row.mount_family.active && <small>{copy.archivedStatus}</small>}
-            <small className="port-identifier">{row.mount_family.id.slice(0, 8)}</small>
+            {row.mount_family.display_identifier && <small className="port-identifier">{row.mount_family.display_identifier}</small>}
           </div> : copy.noFamily}</td>
           <td>{showDimension(row.width_mm, locale)}</td>
           <td>{showDimension(row.height_mm, locale)}</td>

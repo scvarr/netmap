@@ -344,7 +344,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
     const existing = row && isFormFactor(row) ? row : null;
     const family = existing?.mount_family;
     const form = formCatalog ? {
-      family: family ? { id: family.id, label: familyLabel(family, copy, true) } : null,
+      family: family ? { id: family.id, label: familyLabel(family, copy) } : null,
       width_mm: showDimension(existing?.width_mm ?? '', locale),
       height_mm: showDimension(existing?.height_mm ?? '', locale),
     } : undefined;
@@ -413,7 +413,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
     const result = await libraryRequest<Page<FamilyReference>>(context, '/mount-families/selector?' + params,
       AbortSignal.any([signal, catalogScope.signal]));
     return {
-      items: result.items.map((row) => ({ id: row.id, label: familyLabel(row, copy, true) })),
+      items: result.items.map((row) => ({ id: row.id, label: familyLabel(row, copy) })),
       nextCursor: result.next_cursor,
     };
   }, [context, catalogScope, copy]);
@@ -616,7 +616,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
                 </>}{'color' in editor.current && editor.current.color}</p>
                 {isFormFactor(editor.current) && <p>
                   {showDimension(editor.current.width_mm, locale)} × {showDimension(editor.current.height_mm, locale)}
-                  {' · '}{editor.current.mount_family ? familyLabel(editor.current.mount_family, copy, true) : copy.noFamily}
+                  {' · '}{editor.current.mount_family ? familyLabel(editor.current.mount_family, copy) : copy.noFamily}
                 </p>}
               </div>
               <button type="button" onClick={() => {

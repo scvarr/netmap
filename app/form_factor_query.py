@@ -111,6 +111,7 @@ class FamilyReference(BaseModel):
     id: UUID
     name: str
     active: bool
+    display_identifier: str | None
 
 
 class FamilyOptionsPage(OptionsPage):
@@ -139,15 +140,23 @@ def form_options(db: Session, query: FormOptionsQuery) -> OptionsPage | FamilyOp
     if query.after is not None:
         conditions.append(field > filter_value(column, query.after))
     if column == "mount_family_id":
+        choices = select(field.label("value"), FormFactor.mount_family_id.label("family_id")).select_from(FormFactor)
         if query.search.strip():
+            choices = choices.join(MountFamily)
             conditions.append(MountFamily.name.icontains(query.search.strip(), autoescape=True))
-        rows = db.execute(select(field, MountFamily.id, MountFamily.name, MountFamily.active)
-                          .select_from(FormFactor).outerjoin(MountFamily)
-                          .where(*conditions).distinct().order_by(field).limit(OPTION_SIZE + 1)).all()
-        values = [row[0] for row in rows[:OPTION_SIZE]]
+        page = choices.where(*conditions).distinct().order_by(field).limit(OPTION_SIZE + 1).subquery()
+        rows = db.execute(select(page.c.value, MountFamily).select_from(page)
+                          .outerjoin(MountFamily, MountFamily.id == page.c.family_id).order_by(page.c.value)).all()
+        values = [value for value, _ in rows[:OPTION_SIZE]]
+        families = [family for _, family in rows[:OPTION_SIZE] if family is not None]
+        # A committed filter can include a family outside the current facet page or search.
+        selected = query.filters.get(column)
+        if selected and query.after is None:
+            missing = {UUID(value) for value in selected.values if value != NO_FAMILY} - {row.id for row in families}
+            if missing:
+                families.extend(db.scalars(select(MountFamily).where(MountFamily.id.in_(missing))).all())
         return FamilyOptionsPage(values=values, next_cursor=values[-1] if len(rows) > OPTION_SIZE else None,
-                                 families=[FamilyReference(id=row[1], name=row[2], active=row[3])
-                                           for row in rows[:OPTION_SIZE] if row[1] is not None])
+                                 families=[FamilyReference.model_validate(family) for family in families])
     if query.search.strip():
         if column == "state":
             label = case((FormFactor.active, "active"), else_="archived")

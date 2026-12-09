@@ -66,7 +66,7 @@ export function CatalogHeader({ field, copy, controls, locale = 'en' }: {
       { q, filters, column: field, search: dimension ? search.replace(',', '.') : search, after },
     );
     return result.families ? { ...result, labels: Object.fromEntries(
-      result.families.map((family) => [family.id, familyLabel(family, copy, true)]),
+      result.families.map((family) => [family.id, familyLabel(family, copy)]),
     ) } : result;
   }, [endpoint, context, q, filters, field, scope, dimension, copy]);
   const direction = query.sort === field ? query.direction : undefined;
@@ -75,7 +75,7 @@ export function CatalogHeader({ field, copy, controls, locale = 'en' }: {
       searchable={field !== 'state' && field !== 'medium'} load={load} onError={onFilterError}
       valueLabel={(value) => field === 'state' ? copy[value === 'active' ? 'activeStatus' : 'archivedStatus']
         : field === 'medium' ? copy[value === 'COPPER' ? 'copper' : 'fiber']
-        : field === 'mount_family_id' && value === '-' ? copy.noFamily
+        : field === 'mount_family_id' ? copy[value === '-' ? 'noFamily' : 'mount_family_missing']
         : dimension ? showDimension(value, locale) : value}
       apply={(selection, sort) => applyFilter(field, selection, sort)} />
   </th>;

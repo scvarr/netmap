@@ -2,9 +2,9 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, Uuid, case, cast, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.database import Base
 
@@ -97,6 +97,23 @@ class MountFamily(Base):
     description: Mapped[str | None] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(default=True)
     revision: Mapped[UUID] = mapped_column(default=uuid4)
+
+
+def mount_family_identifier():
+    family = MountFamily.__table__
+    peer = family.alias("family_name_peer")
+    peers = select(peer.c.id).where(peer.c.name == family.c.name, peer.c.id != family.c.id).correlate(family)
+    identity = cast(family.c.id, String)
+    prefix = func.left(identity, 8, type_=String)
+    # UUID ranges let both lookups use the existing (name, id) index.
+    prefix_peer = peers.where(peer.c.id.between(
+        cast(prefix + "-0000-0000-0000-000000000000", Uuid),
+        cast(prefix + "-ffff-ffff-ffff-ffffffffffff", Uuid),
+    ))
+    return case((prefix_peer.exists(), identity), (peers.exists(), prefix))
+
+
+MountFamily.display_identifier = column_property(mount_family_identifier())
 
 
 class FormFactor(Base):

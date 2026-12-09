@@ -28,7 +28,7 @@ export type PortInput = MountInput & {
 };
 export type PortType = PortInput & { id: string; revision: string; active: boolean; cardinality: number };
 export type MountFamily = NamedCatalogRow;
-export type FamilyReference = Pick<MountFamily, 'id' | 'name' | 'active'>;
+export type FamilyReference = Pick<MountFamily, 'id' | 'name' | 'active'> & { display_identifier: string | null };
 export type FormInput = NamedInput & { mount_family_id: string | null; width_mm: string; height_mm: string };
 export type FormFactor = FormInput & NamedCatalogRow & { mount_family: FamilyReference | null };
 export type CatalogRow = PortType | MountType | MountFamily | FormFactor;
