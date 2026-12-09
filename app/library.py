@@ -9,9 +9,14 @@ from sqlalchemy.orm import Session
 from app.auth_models import ADMIN_GROUP_ID, AppGroup, LocalUser, SecurityEvent
 from app.auth_routes import Confirmation, Denied, Source, context_actor
 from app.auth_service import SignedIn, now
+from app.form_factor_query import (
+    Dimension, FamilyOptionsPage, FamilyReference, FormOptionsQuery, FormRowsQuery, form_options, form_rows,
+)
 from app.library_access import effective_library_role
-from app.library_models import ROLE_LEVEL, LibraryAssignment, LibraryRole, ModuleBayType, ModulePortType, PortType
-from app.mount_type_query import MountModel, MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
+from app.library_models import (
+    ROLE_LEVEL, FormFactor, LibraryAssignment, LibraryRole, ModuleBayType, ModulePortType, MountFamily, PortType,
+)
+from app.mount_type_query import MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
 from app.port_type_query import NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, query_options, query_rows
 
 router = APIRouter(prefix="/auth/library")
@@ -22,12 +27,11 @@ MemberLabel = Annotated[str, StringConstraints(
 )]
 
 
-class CatalogMetadata(BaseModel):
+class NamedMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_LIMIT)]
     description: str | None = None
-    color: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^#[0-9a-fA-F]{6}$")]
 
     @field_validator("name", mode="before")
     @classmethod
@@ -40,6 +44,10 @@ class CatalogMetadata(BaseModel):
         if value is not None and "\x00" in value:
             raise ValueError("NUL is not allowed")
         return value
+
+
+class CatalogMetadata(NamedMetadata):
+    color: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^#[0-9a-fA-F]{6}$")]
 
     @field_validator("color")
     @classmethod
@@ -86,14 +94,55 @@ class MountTypeDocument(CatalogMetadata):
     revision: UUID
 
 
-class MountTypePage(BaseModel):
-    items: list[MountTypeDocument]
+class CatalogPageInfo(BaseModel):
     total: int
     page: int
     size: int
     page_sizes: tuple[int, ...] = PAGE_SIZES
     has_any: bool
     duplicate_names: list[str]
+
+
+class MountTypePage(CatalogPageInfo):
+    items: list[MountTypeDocument]
+
+
+class MountFamilyDocument(NamedMetadata):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    active: bool
+    revision: UUID
+
+
+class FormFactorInput(NamedMetadata):
+    mount_family_id: UUID | None = None
+    width_mm: Dimension
+    height_mm: Dimension
+
+
+class FormFactorEditInput(FormFactorInput):
+    mount_family_id: UUID | None
+
+
+class FormFactorDocument(FormFactorInput):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    active: bool
+    revision: UUID
+    mount_family: FamilyReference | None
+
+
+class MountFamilyPage(CatalogPageInfo):
+    items: list[MountFamilyDocument]
+
+
+class FormFactorPage(CatalogPageInfo):
+    items: list[FormFactorDocument]
+
+
+class FamilySelectorPage(BaseModel):
+    items: list[FamilyReference]
+    next_cursor: str | None
 
 
 class GroupAssignment(BaseModel):
@@ -149,15 +198,43 @@ class MountEdit(Target):
 
 
 MountChange = Annotated[MountCreate | MountEdit | Lifecycle, Body(discriminator="action")]
+
+
+class FamilyCreate(Confirmation):
+    action: Literal["create"]
+    data: NamedMetadata
+
+
+class FamilyEdit(Target):
+    action: Literal["edit"]
+    data: NamedMetadata
+
+
+class FormCreate(Confirmation):
+    action: Literal["create"]
+    data: FormFactorInput
+
+
+class FormEdit(Target):
+    action: Literal["edit"]
+    data: FormFactorEditInput
+
+
+FamilyChange = Annotated[FamilyCreate | FamilyEdit | Lifecycle, Body(discriminator="action")]
+FormChange = Annotated[FormCreate | FormEdit | Lifecycle, Body(discriminator="action")]
 MountCatalog = Literal["module-port-types", "module-bay-types"]
-MOUNT_MODELS: dict[MountCatalog, MountModel] = {
+PhysicalCatalog = Literal["mount-families", "form-factors"]
+MOUNT_MODELS: dict[MountCatalog, type[ModulePortType] | type[ModuleBayType]] = {
     "module-port-types": ModulePortType,
     "module-bay-types": ModuleBayType,
 }
 
 
 class Outcome(BaseModel):
-    status: Literal["applied", "unknown", "revision_conflict", "missing_target", "invalid_state", "protected_target"]
+    status: Literal[
+        "applied", "unknown", "revision_conflict", "missing_target", "invalid_state", "protected_target",
+        "family_in_use", "family_unavailable",
+    ]
     id: UUID | None = None
     action: Literal["create", "edit", "archive", "restore", "delete", "assign"] | None = None
 
@@ -328,7 +405,11 @@ def change_library(request: Request, source: Source, change: Change) -> Outcome:
     return record_library_change(request, change)
 
 
-def record_library_change(request: Request, change: Change | MountChange, catalog: MountCatalog | None = None) -> Outcome:
+def record_library_change(
+    request: Request,
+    change: Change | MountChange | FamilyChange | FormChange,
+    catalog: MountCatalog | PhysicalCatalog | None = None,
+) -> Outcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
         # Shared with membership, account and application admission writes, through audit commit.
         actor = context_actor(db, request, lock_access=True)
@@ -345,6 +426,10 @@ def record_library_change(request: Request, change: Change | MountChange, catalo
 
         if isinstance(change, Assign):
             outcome, before, after = apply_assignment(db, change)
+        elif catalog == "mount-families":
+            outcome, before, after = apply_family_change(db, change)
+        elif catalog == "form-factors":
+            outcome, before, after = apply_form_change(db, change)
         elif catalog is not None:
             outcome, before, after = apply_mount_change(db, MOUNT_MODELS[catalog], change)
         else:
@@ -369,7 +454,7 @@ def mount_facts(row: ModulePortType | ModuleBayType) -> dict:
     return MountTypeDocument.model_validate(row).model_dump(mode="json")
 
 
-def apply_mount_change(db: Session, model: MountModel, change: MountChange):
+def apply_mount_change(db: Session, model: type[ModulePortType] | type[ModuleBayType], change: MountChange):
     if isinstance(change, MountCreate):
         row = model(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
         db.add(row)
@@ -394,6 +479,182 @@ def apply_mount_change(db: Session, model: MountModel, change: MountChange):
         row.active = change.action == "restore"
     row.revision = uuid4()
     return outcome, before, mount_facts(row)
+
+
+def form_facts(row: FormFactor) -> dict:
+    # Capture the dependency UUID and dimensions from the definition itself.
+    return {
+        **FormFactorInput.model_validate(row, from_attributes=True).model_dump(mode="json"),
+        "id": str(row.id), "active": row.active, "revision": str(row.revision),
+    }
+
+
+def family_facts(row: MountFamily) -> dict:
+    return MountFamilyDocument.model_validate(row).model_dump(mode="json")
+
+
+def physical_change_conflict(row: MountFamily | FormFactor, change: FamilyEdit | FormEdit | Lifecycle) -> Outcome | None:
+    if row.revision != change.expected_revision:
+        return Outcome(status="revision_conflict")
+    if (change.action == "archive" and not row.active) or (change.action == "restore" and row.active):
+        return Outcome(status="invalid_state")
+    return None
+
+
+def apply_family_change(db: Session, change: FamilyChange):
+    if isinstance(change, FamilyCreate):
+        row = MountFamily(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
+        db.add(row)
+        return Outcome(status="applied", id=row.id, action=change.action), None, family_facts(row)
+    row = db.get(MountFamily, change.id, with_for_update=True)
+    if row is None:
+        return Outcome(status="missing_target"), None, None
+    before = family_facts(row)
+    if conflict := physical_change_conflict(row, change):
+        return conflict, before, before
+    outcome = Outcome(status="applied", id=row.id, action=change.action)
+    if change.action == "delete":
+        if db.scalar(select(select(FormFactor.id).where(FormFactor.mount_family_id == row.id).exists())):
+            return Outcome(status="family_in_use"), before, before
+        db.delete(row)
+        return outcome, before, None
+    if isinstance(change, FamilyEdit):
+        row.name = change.data.name
+        row.description = change.data.description
+    else:
+        row.active = change.action == "restore"
+    row.revision = uuid4()
+    return outcome, before, family_facts(row)
+
+
+def apply_form_change(db: Session, change: FormChange):
+    creating = isinstance(change, FormCreate)
+    if creating:
+        row = FormFactor(id=uuid4(), active=True, revision=uuid4())
+        before = None
+    else:
+        row = db.get(FormFactor, change.id, with_for_update={"of": FormFactor})
+        if row is None:
+            return Outcome(status="missing_target"), None, None
+        before = form_facts(row)
+        if conflict := physical_change_conflict(row, change):
+            return conflict, before, before
+    outcome = Outcome(status="applied", id=row.id, action=change.action)
+    if isinstance(change, (FormCreate, FormEdit)):
+        family_id = change.data.mount_family_id
+        if family_id is not None and family_id != row.mount_family_id:
+            # Hold the same parent row lock as family lifecycle operations until commit.
+            family = db.get(MountFamily, family_id, with_for_update=True)
+            if family is None or not family.active:
+                return Outcome(status="family_unavailable"), before, before
+        row.name = change.data.name
+        row.description = change.data.description
+        row.mount_family_id = family_id
+        row.width_mm = change.data.width_mm
+        row.height_mm = change.data.height_mm
+        if creating:
+            db.add(row)
+    elif change.action == "delete":
+        db.delete(row)
+        return outcome, before, None
+    else:
+        row.active = change.action == "restore"
+    if not creating:
+        row.revision = uuid4()
+    return outcome, before, form_facts(row)
+
+
+@router.post("/mount-families/query")
+def list_mount_families(request: Request, source: Source, query: MountRowsQuery) -> MountFamilyPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        rows, total, page, has_any, duplicate_names = mount_rows(db, MountFamily, query)
+        return MountFamilyPage(items=[MountFamilyDocument.model_validate(row) for row in rows],
+                               total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
+
+
+@router.post("/mount-families/options")
+def list_mount_family_options(request: Request, source: Source, query: MountOptionsQuery) -> OptionsPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        return mount_options(db, MountFamily, query)
+
+
+@router.get("/mount-families/selector")
+def select_mount_family(
+    request: Request, source: Source,
+    q: Annotated[str, Query(max_length=NAME_LIMIT)] = "",
+    cursor: Annotated[str | None, Query(max_length=NAME_LIMIT + 37)] = None,
+) -> FamilySelectorPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        statement = select(MountFamily).where(MountFamily.active)
+        if q.strip() and "\x00" not in q:
+            statement = statement.where(MountFamily.name.icontains(q.strip(), autoescape=True))
+        elif "\x00" in q:
+            raise Denied("invalid_request", 422, actor)
+        if after := page_cursor(cursor, actor):
+            if "\x00" in after[0]:
+                raise Denied("invalid_request", 422, actor)
+            statement = statement.where(tuple_(MountFamily.name, MountFamily.id) > after)
+        size = PAGE_SIZES[0]
+        rows = db.scalars(statement.order_by(MountFamily.name, MountFamily.id).limit(size + 1)).all()
+        last = rows[size - 1] if len(rows) > size else None
+        return FamilySelectorPage(items=[FamilyReference.model_validate(row) for row in rows[:size]],
+                                  next_cursor=f"{last.id}:{last.name}" if last else None)
+
+
+@router.get("/mount-families/{family_id}")
+def read_mount_family(request: Request, source: Source, family_id: UUID) -> MountFamilyDocument:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        row = db.get(MountFamily, family_id)
+        if row is None:
+            raise Denied("mount_family_missing", 404, actor)
+        return MountFamilyDocument.model_validate(row)
+
+
+@router.post("/mount-families/operations")
+def change_mount_family(request: Request, source: Source, change: FamilyChange) -> Outcome:
+    return record_library_change(request, change, "mount-families")
+
+
+@router.post("/form-factors/query")
+def list_form_factors(request: Request, source: Source, query: FormRowsQuery) -> FormFactorPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        rows, total, page, has_any, duplicate_names = form_rows(db, query)
+        return FormFactorPage(items=[FormFactorDocument.model_validate(row) for row in rows],
+                              total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
+
+
+@router.post("/form-factors/options")
+def list_form_factor_options(request: Request, source: Source, query: FormOptionsQuery) -> FamilyOptionsPage | OptionsPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        return form_options(db, query)
+
+
+@router.get("/form-factors/{form_id}")
+def read_form_factor(request: Request, source: Source, form_id: UUID) -> FormFactorDocument:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        row = db.get(FormFactor, form_id)
+        if row is None:
+            raise Denied("form_factor_missing", 404, actor)
+        return FormFactorDocument.model_validate(row)
+
+
+@router.post("/form-factors/operations")
+def change_form_factor(request: Request, source: Source, change: FormChange) -> Outcome:
+    return record_library_change(request, change, "form-factors")
 
 
 @router.post("/{catalog}/query")

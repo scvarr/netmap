@@ -1,14 +1,15 @@
-import type { Catalog, MountType, PortType } from './library-api';
+import type { Catalog, CatalogRow } from './library-api';
 import type { SortDirection, ValueSelection } from './column-filter';
 
 export const portColumns = ['name', 'medium', 'cardinality', 'state'] as const;
-export type PortColumn = (typeof portColumns)[number];
+const formColumns = ['name', 'mount_family_id', 'width_mm', 'height_mm', 'state'] as const;
+export type PortColumn = (typeof portColumns)[number] | (typeof formColumns)[number];
 type Filters = Partial<Record<PortColumn, ValueSelection>>;
 export type PortCriteria = { q: string; filters: Filters };
 export type PortQuery = PortCriteria & { sort: PortColumn; direction: SortDirection; page: number; size?: number };
 export type PortOptionsQuery = PortCriteria & { column: PortColumn; search: string; after: string | null };
 export type CatalogPage = {
-  items: (PortType | MountType)[]; total: number; page: number; size: number; page_sizes: number[];
+  items: CatalogRow[]; total: number; page: number; size: number; page_sizes: number[];
   has_any: boolean; duplicate_names: string[];
 };
 
@@ -42,7 +43,8 @@ export function readCatalogQuery(context: string, catalog: Catalog): PortQuery |
   try { saved = JSON.parse(sessionStorage.getItem(key) ?? 'null'); }
   catch { return undefined; }
   const query = saved?.query;
-  const columns: readonly string[] = catalog === 'port-types' ? portColumns : ['name', 'state'];
+  const columns: readonly string[] = catalog === 'port-types' ? portColumns
+    : catalog === 'form-factors' ? formColumns : ['name', 'state'];
   if (saved?.context !== context || saved.catalog !== catalog || !query || typeof query.q !== 'string' ||
       !columns.includes(query.sort) || !['asc', 'desc'].includes(query.direction) ||
       !Number.isSafeInteger(query.page) || query.page < 1 ||

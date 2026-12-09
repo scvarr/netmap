@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { WorkspaceDialog } from './workspace-surfaces';
 import { ColorField } from './color-field';
-import { SearchCombobox } from './search-combobox';
+import { SearchCombobox, type SearchOption } from './search-combobox';
+import { familyLabel, isFormFactor, parseDimension, showDimension } from './form-factor-fields';
 import { workspaceMessages } from './workspace-i18n';
 import { catalogMessages } from './library-i18n';
 import { LibraryTypeProperties } from './port-type-properties';
@@ -13,16 +14,17 @@ import { initialPortQuery, readCatalogQuery, saveCatalogQuery, type PortColumn, 
 import {
   LibraryError, catalogRoutes, libraryIntentKey, libraryRequest, librarySessionDenied,
   type Action, type Catalog, type Change, type Group, type LibraryDeniedScope, type LibraryRole, type Outcome, type Page,
-  type MountInput, type MountType, type PortInput, type PortType,
+  type CatalogRow, type FamilyReference, type NamedInput, type PortInput, type PortType,
 } from './library-api';
 import { readTrackedIntent, removeTrackedIntent, storeTrackedIntent } from './operation-receipt';
 import type { Locale } from './i18n';
 
-type CatalogRow = PortType | MountType;
 const isPort = (row: CatalogRow): row is PortType => 'members' in row;
 
+type FormFields = { family: SearchOption | null; width_mm: string; height_mm: string; picking?: boolean };
 type Editor =
-  | { kind: 'metadata'; row?: CatalogRow; values: MountInput; port?: { medium: PortInput['medium']; members: string }; current?: CatalogRow }
+  | { kind: 'metadata'; row?: CatalogRow; values: NamedInput; color?: string; form?: FormFields;
+      port?: { medium: PortInput['medium']; members: string }; current?: CatalogRow }
   | { kind: 'group'; group?: Group; selection: LibraryRole | null; create?: boolean }
   | { kind: 'lifecycle'; row: CatalogRow; action: Action };
 type Notice = keyof (typeof catalogMessages)['en']['port-types'];
@@ -39,6 +41,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
   const libraryRoute = catalogRoutes[catalog];
   const endpoint = '/' + catalog;
   const portCatalog = catalog === 'port-types';
+  const formCatalog = catalog === 'form-factors';
+  const coloredCatalog = catalog === 'port-types' || catalog === 'module-port-types' || catalog === 'module-bay-types';
   const workspaceCopy = workspaceMessages[locale];
   const canWrite = role !== 'auditor';
   const canAdminister = role === 'administrator';
@@ -218,7 +222,8 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       if (!signal.aborted && value.id === selected) setDetail(value);
     }).catch((error: unknown) => {
       if (signal.aborted) return;
-      if (error instanceof LibraryError && error.code === (portCatalog ? 'port_type_missing' : 'mount_type_missing')) {
+      if (error instanceof LibraryError && ['port_type_missing', 'mount_type_missing', 'mount_family_missing',
+          'form_factor_missing'].includes(error.code)) {
         invalidUuid.current = selected;
         choose(null, true);
       } else setDetailError(selected);
@@ -260,6 +265,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
     setOperation(null);
     setConfirmation(null);
     setVersion((previous) => previous + 1);
+    if (editor?.kind === 'lifecycle') setEditor(null);
     if (value.status === 'applied') {
       setEditor(null);
       if (value.action === 'delete') {
@@ -333,13 +339,20 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
   }
 
   function openMetadata(event: MouseEvent<HTMLElement>, row?: CatalogRow) {
-    const values = row ? { name: row.name, description: row.description, color: row.color }
-      : { name: '', description: null, color: '#426E99' };
+    const values = { name: row?.name ?? '', description: row?.description ?? null };
+    const color = coloredCatalog ? (row && 'color' in row ? row.color : '#426E99') : undefined;
+    const existing = row && isFormFactor(row) ? row : null;
+    const family = existing?.mount_family;
+    const form = formCatalog ? {
+      family: family ? { id: family.id, label: familyLabel(family, copy, true) } : null,
+      width_mm: showDimension(existing?.width_mm ?? '', locale),
+      height_mm: showDimension(existing?.height_mm ?? '', locale),
+    } : undefined;
     const port = portCatalog ? {
       medium: row && isPort(row) ? row.medium : 'COPPER' as const,
       members: row && isPort(row) ? row.members.join('\n') : '1',
     } : undefined;
-    open(event, { kind: 'metadata', row, values, port });
+    open(event, { kind: 'metadata', row, values, color, port, form });
   }
 
   function openLifecycle(event: MouseEvent<HTMLButtonElement>, row: CatalogRow, action: Action) {
@@ -359,9 +372,18 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       setConfirmation({ action: 'assign', group_id: editor.group.group_id,
         expected_revision: editor.group.revision, role: editor.selection });
     } else if (editor?.kind === 'metadata') {
-      const data = editor.port
-        ? { ...editor.values, medium: editor.port.medium, members: editor.port.members.split('\n') }
-        : editor.values;
+      const { form, color, port, values } = editor;
+      const width = form && parseDimension(form.width_mm);
+      const height = form && parseDimension(form.height_mm);
+      if (form && (!width || !height)) {
+        setNotice('dimensionFormat');
+        return;
+      }
+      const data = {
+        ...values, ...(color && { color }),
+        ...(port && { medium: port.medium, members: port.members.split('\n') }),
+        ...(form && width && height && { mount_family_id: form.family?.id ?? null, width_mm: width, height_mm: height }),
+      };
       setConfirmation(editor.row
         ? { action: 'edit', id: editor.row.id, expected_revision: editor.row.revision, data }
         : { action: 'create', data });
@@ -384,6 +406,17 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       nextCursor: result.next_cursor,
     };
   }, [context]);
+
+  const loadFamilies = useCallback(async (query: string, cursor: string | null, signal: AbortSignal) => {
+    const params = new URLSearchParams({ q: query });
+    if (cursor) params.set('cursor', cursor);
+    const result = await libraryRequest<Page<FamilyReference>>(context, '/mount-families/selector?' + params,
+      AbortSignal.any([signal, catalogScope.signal]));
+    return {
+      items: result.items.map((row) => ({ id: row.id, label: familyLabel(row, copy, true) })),
+      nextCursor: result.next_cursor,
+    };
+  }, [context, catalogScope, copy]);
 
   async function inspectRecord(row: CatalogRow) {
     conflictRead.current?.abort();
@@ -462,7 +495,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
         </tr>)}</tbody>
       </table> : portCatalog
         ? <PortTypeTable {...tableProps} rows={page?.items.filter(isPort) ?? []} />
-        : <MountTypeTable {...tableProps} rows={page?.items ?? []} />}
+        : <MountTypeTable {...tableProps} rows={page?.items ?? []} formFactors={formCatalog} locale={locale} />}
     </div>}
     {!loading && !listError && (groups ? groupPage?.items.length === 0 : page?.total === 0) &&
       <p role="status">{groups ? copy.empty : copy[page?.has_any ? 'noMatches' : 'emptyCatalog']}</p>}
@@ -486,7 +519,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       total={page.total} copy={copy} loading={loading} onPage={(next) => setQuery({ ...query, page: next })}
       onSize={(size) => setQuery({ ...query, size, page: 1 })} />}
     {showProperties && selected &&
-      <LibraryTypeProperties key={selected} row={currentPort} error={detailError === selected} copy={copy}
+      <LibraryTypeProperties key={selected} row={currentPort} error={detailError === selected} copy={copy} locale={locale}
         close={() => choose(null)} retry={() => setDetailRetry((previous) => previous + 1)}
         restoreFocus={() => focusPort(selected)}
         commands={!portCatalog && canWrite ? { canDelete: canAdminister, blocked: !!operation || running,
@@ -510,6 +543,11 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
         </p>
         {editor.kind === 'lifecycle' && <p id="library-confirm-impact">{copy[`${editor.action}Impact`]}</p>}
         {editor.kind === 'group' && <p>{copy[editor.group?.role ?? 'none']} → {copy[editor.selection ?? 'none']}</p>}
+        {editor.kind === 'metadata' && editor.form && (confirmation.action === 'create' || confirmation.action === 'edit')
+          && 'width_mm' in confirmation.data && <p>
+            {showDimension(confirmation.data.width_mm, locale)} × {showDimension(confirmation.data.height_mm, locale)}
+            {' · '}{editor.form.family?.label ?? copy.noFamily}
+          </p>}
         <div className="workspace-actions">
           <button ref={firstAction} type="button" disabled={running} onClick={() => {
             if (editor.kind === 'lifecycle') closeEditor();
@@ -532,10 +570,37 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
             setEditor({ ...editor, port: { ...editor.port!, medium: event.target.value as PortInput['medium'] } })}>
             <option value="COPPER">{copy.copper}</option><option value="FIBER">{copy.fiber}</option>
           </select></label>}
-          <ColorField value={editor.values.color}
-            onChange={(color) => setEditor({ ...editor, values: { ...editor.values, color } })}
+          {editor.color !== undefined && <ColorField value={editor.color}
+            onChange={(color) => setEditor({ ...editor, color })}
             copy={{ label: copy.color, palette: copy.colorPalette, custom: copy.customColor,
-              hex: copy.hexColor, invalid: copy.colorFormat }} />
+              hex: copy.hexColor, invalid: copy.colorFormat }} />}
+          {editor.form && <>
+            <div className="workspace-current-metadata">
+              <strong>{copy.mount_family_id}</strong>
+              <p>{editor.form.family?.label ?? copy.noFamily}</p>
+              <div className="workspace-actions">
+                <button type="button" onClick={() => setEditor({ ...editor, form: { ...editor.form!, picking: !editor.form!.picking } })}>
+                  {editor.form.picking ? copy.cancel : copy.chooseFamily}
+                </button>
+                {editor.form.family && <button type="button"
+                  onClick={() => setEditor({ ...editor, form: { ...editor.form!, family: null } })}>{copy.clearFamily}</button>}
+              </div>
+            </div>
+            {editor.form.picking && <SearchCombobox maxLength={255} loadPage={loadFamilies}
+              onError={(error) => handleError(error, 'catalog')}
+              onSelect={(family) => {
+                if (!family) return;
+                setEditor({ ...editor, form: { ...editor.form!, family, picking: false } });
+                firstPortField.current?.focus();
+              }}
+              copy={{ label: copy.findFamily, loading: copy.loading, empty: copy.noFamilies, unavailable: copy.unavailable,
+                retry: copy.retry, more: copy.moreValues, expand: copy.expandFamilies,
+                collapse: copy.collapseFamilies, clear: copy.clearFamilySearch }} />}
+            {(['width_mm', 'height_mm'] as const).map((field) => <label key={field}>{copy[field]}
+              <input name={field} required inputMode="decimal" maxLength={13} value={editor.form![field]}
+                onChange={(event) => setEditor({ ...editor, form: { ...editor.form!, [field]: event.target.value } })} />
+            </label>)}
+          </>}
           {editor.port && <>
             <label>{copy.members}<textarea required rows={4} value={editor.port.members} aria-describedby="port-members-hint"
               onChange={(event) => setEditor({ ...editor, port: { ...editor.port!, members: event.target.value } })} /></label>
@@ -548,7 +613,11 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
                 <strong>{editor.current.name}</strong><p>{editor.current.description}</p>
                 <p>{isPort(editor.current) && <>
                   {editor.current.members.join(', ')} · {copy[editor.current.medium === 'COPPER' ? 'copper' : 'fiber']} ·{' '}
-                </>}{editor.current.color}</p>
+                </>}{'color' in editor.current && editor.current.color}</p>
+                {isFormFactor(editor.current) && <p>
+                  {showDimension(editor.current.width_mm, locale)} × {showDimension(editor.current.height_mm, locale)}
+                  {' · '}{editor.current.mount_family ? familyLabel(editor.current.mount_family, copy, true) : copy.noFamily}
+                </p>}
               </div>
               <button type="button" onClick={() => {
                 setEditor({ ...editor, row: editor.current, current: undefined });

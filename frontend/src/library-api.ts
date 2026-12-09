@@ -8,6 +8,8 @@ export const catalogRoutes = {
   'port-types': libraryRoute,
   'module-port-types': '/catalogs/module-port-types',
   'module-bay-types': '/catalogs/module-bay-types',
+  'mount-families': '/catalogs/mount-families',
+  'form-factors': '/catalogs/form-factors',
 } as const;
 export type Catalog = keyof typeof catalogRoutes;
 export type CatalogRoute = typeof catalogRoutes[Catalog];
@@ -17,21 +19,30 @@ export const libraryIntentKey = (login: string, catalog: Catalog) =>
   catalog === 'port-types' ? 'netmap.library.operation.' + login : 'netmap.library.' + catalog + '.operation.' + login;
 export const pendingLibrary = (login: string) =>
   catalogs.find((catalog) => readTrackedIntent(libraryIntentKey(login, catalog)) !== null);
-export type MountInput = { name: string; description: string | null; color: string };
+export type NamedInput = { name: string; description: string | null };
+export type NamedCatalogRow = NamedInput & { id: string; revision: string; active: boolean };
+export type MountInput = NamedInput & { color: string };
 export type MountType = MountInput & { id: string; revision: string; active: boolean };
 export type PortInput = MountInput & {
   medium: 'COPPER' | 'FIBER'; members: string[];
 };
 export type PortType = PortInput & { id: string; revision: string; active: boolean; cardinality: number };
+export type MountFamily = NamedCatalogRow;
+export type FamilyReference = Pick<MountFamily, 'id' | 'name' | 'active'>;
+export type FormInput = NamedInput & { mount_family_id: string | null; width_mm: string; height_mm: string };
+export type FormFactor = FormInput & NamedCatalogRow & { mount_family: FamilyReference | null };
+export type CatalogRow = PortType | MountType | MountFamily | FormFactor;
 export type Group = { group_id: string; name: string; role: LibraryRole | null; revision: string | null; protected: boolean };
 export type Page<T> = { items: T[]; next_cursor: string | null };
 export type Action = 'archive' | 'restore' | 'delete';
-export type Change = { action: 'create'; data: PortInput | MountInput } |
-  { action: 'edit'; id: string; expected_revision: string; data: PortInput | MountInput } |
+type CatalogInput = PortInput | MountInput | NamedInput | FormInput;
+export type Change = { action: 'create'; data: CatalogInput } |
+  { action: 'edit'; id: string; expected_revision: string; data: CatalogInput } |
   { action: Action; id: string; expected_revision: string } |
   { action: 'assign'; group_id: string; expected_revision: string | null; role: LibraryRole | null };
 export type Outcome = {
-  status: 'applied' | 'unknown' | 'revision_conflict' | 'missing_target' | 'invalid_state' | 'protected_target';
+  status: 'applied' | 'unknown' | 'revision_conflict' | 'missing_target' | 'invalid_state' | 'protected_target' |
+    'family_in_use' | 'family_unavailable';
   id: string | null; action: Change['action'] | null;
 };
 

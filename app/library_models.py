@@ -1,9 +1,10 @@
+from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -80,5 +81,49 @@ class ModuleBayType(Base):
     name: Mapped[str] = mapped_column(String(255))
     description: Mapped[str | None] = mapped_column(Text)
     color: Mapped[str] = mapped_column(String(7))
+    active: Mapped[bool] = mapped_column(default=True)
+    revision: Mapped[UUID] = mapped_column(default=uuid4)
+
+
+class MountFamily(Base):
+    __tablename__ = "mount_families"
+    __table_args__ = (
+        Index("ix_mount_family_name", "name", "id"),
+        Index("ix_mount_family_state_name", "active", "name", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(default=True)
+    revision: Mapped[UUID] = mapped_column(default=uuid4)
+
+
+class FormFactor(Base):
+    __tablename__ = "form_factors"
+    __table_args__ = (
+        CheckConstraint(
+            "width_mm BETWEEN 0.001 AND 999999999.999 AND width_mm = trunc(width_mm, 3)",
+            name="ck_form_factor_width_mm",
+        ),
+        CheckConstraint(
+            "height_mm BETWEEN 0.001 AND 999999999.999 AND height_mm = trunc(height_mm, 3)",
+            name="ck_form_factor_height_mm",
+        ),
+        Index("ix_form_factor_name", "name", "id"),
+        Index("ix_form_factor_state_name", "active", "name", "id"),
+        Index("ix_form_factor_family", "mount_family_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)
+    mount_family_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("mount_families.id", ondelete="RESTRICT", name="fk_form_factor_mount_family"),
+    )
+    mount_family: Mapped[MountFamily | None] = relationship(lazy="joined")
+    # Keep NUMERIC unconstrained at coercion time so the checks reject excess precision.
+    width_mm: Mapped[Decimal] = mapped_column(Numeric())
+    height_mm: Mapped[Decimal] = mapped_column(Numeric())
     active: Mapped[bool] = mapped_column(default=True)
     revision: Mapped[UUID] = mapped_column(default=uuid4)

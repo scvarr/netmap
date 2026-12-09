@@ -1,14 +1,16 @@
 import { useRef, useState, type MouseEvent } from 'react';
-import type { Action, MountType, PortType } from './library-api';
+import type { Action, CatalogRow } from './library-api';
 import type { LibraryCopy } from './library-i18n';
+import type { Locale } from './i18n';
+import { familyLabel, isFormFactor, showDimension } from './form-factor-fields';
 import { WorkspaceDialog } from './workspace-surfaces';
 
-export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands }: {
-  row: PortType | MountType | null; error: boolean; copy: LibraryCopy;
+export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands, locale }: {
+  row: CatalogRow | null; error: boolean; copy: LibraryCopy; locale: Locale;
   close: () => void; retry: () => void; restoreFocus: () => void;
   commands?: { canDelete: boolean; blocked: boolean;
-    edit: (event: MouseEvent<HTMLButtonElement>, row: MountType) => void;
-    lifecycle: (event: MouseEvent<HTMLButtonElement>, row: MountType, action: Action) => void };
+    edit: (event: MouseEvent<HTMLButtonElement>, row: CatalogRow) => void;
+    lifecycle: (event: MouseEvent<HTMLButtonElement>, row: CatalogRow, action: Action) => void };
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const uuidField = useRef<HTMLInputElement>(null);
@@ -37,9 +39,14 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
             {row.members.map((label, index) => <li key={index}>{label}</li>)}
           </ol></dd>
         </>}
-        <dt>{copy.color}</dt><dd className="port-property-color">
+        {'color' in row && <><dt>{copy.color}</dt><dd className="port-property-color">
           <span className="port-swatch" style={{ backgroundColor: row.color }} aria-hidden="true" />{row.color}
-        </dd>
+        </dd></>}
+        {isFormFactor(row) && <>
+          <dt>{copy.mount_family_id}</dt><dd>{row.mount_family ? familyLabel(row.mount_family, copy, true) : copy.noFamily}</dd>
+          <dt>{copy.width_mm}</dt><dd>{showDimension(row.width_mm, locale)}</dd>
+          <dt>{copy.height_mm}</dt><dd>{showDimension(row.height_mm, locale)}</dd>
+        </>}
         <dt>{copy.state}</dt><dd>{copy[row.active ? 'activeStatus' : 'archivedStatus']}</dd>
         <dt className="port-property-uuid">UUID</dt><dd className="port-property-uuid">
           <input ref={uuidField} aria-label="UUID" value={row.id} readOnly />

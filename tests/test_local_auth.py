@@ -109,7 +109,7 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0012"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0013"
         assert scalar(engine, "SELECT count(*) FROM port_types") == 77
         assert event_count(engine, "library_seeded") == 1
         with engine.connect() as conn:
@@ -813,7 +813,7 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         """, admin=ADMIN_ID, receipt=administration_id)
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
-        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0012"
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0013"
         assert admin("bootstrap", changes=env) == "ready"
         assert scalar(historic, "SELECT password_hash FROM local_users") == "existing-hash"
         assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
@@ -2417,7 +2417,7 @@ def test_mount_migration_clean_and_upgrade_seed_once(deployed):
                 """, id=identity, revision=revision)
             report = command("alembic", "upgrade", "head", changes=changes)
             assert report.returncode == 0, report.stderr
-            assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0012"
+            assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0013"
             assert command("alembic", "check", changes=changes).returncode == 0
             assert event_count(isolated, "library_seeded") == 1
             assert event_count(isolated, "library_change") == 0
@@ -2457,6 +2457,302 @@ def test_mount_migration_clean_and_upgrade_seed_once(deployed):
                     """), {"id": preserved}).one() == (preserved, revision, name, "Edited", False)
                 assert scalar(isolated, f"SELECT count(*) FROM {table} WHERE id = :id", id=removed) == 0
             snapshots.append(snapshot)
+        finally:
+            isolated.dispose()
+            with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+                conn.execute(text(f"DROP DATABASE {database}"))
+    assert snapshots[0] == snapshots[1]
+
+
+FAMILIES = "mount-families"
+FACTORS = "form-factors"
+FAMILY_DATA = {"name": "R0202B family", "description": "Fixture interface"}
+FACTOR_DATA = {"name": "R0202B factor", "width_mm": "482.600", "height_mm": "44.450", "mount_family_id": None}
+
+
+def physical_record(client, catalog, identity):
+    response = client.get(f"{LIBRARY}/{catalog}/{identity}")
+    assert response.status_code == 200
+    return response.json()
+
+
+def physical_target(row):
+    return {"id": row["id"], "expected_revision": row["revision"]}
+
+
+def physical_create(client, catalog, data):
+    created = mount_change(client, catalog, "create", data=data)
+    assert created.json()["status"] == "applied", created.json()
+    return physical_record(client, catalog, created.json()["id"])
+
+
+def test_form_factor_dimensions_dependencies_and_filters(engine):
+    with browser() as client:
+        library_administrator(client)
+        family = physical_create(client, FAMILIES, FAMILY_DATA)
+        duplicate = physical_create(client, FAMILIES, FAMILY_DATA)
+        assert family["id"] != duplicate["id"]
+        factor_data = FACTOR_DATA | {"mount_family_id": family["id"]}
+        factor = physical_create(client, FACTORS, factor_data)
+        assert factor["width_mm"] == "482.6" and factor["height_mm"] == "44.45"
+        assert factor["mount_family"] == {"id": family["id"], "name": family["name"], "active": True}
+        assert mount_change(client, FACTORS, "edit", data={key: value for key, value in FACTOR_DATA.items()
+                            if key != "mount_family_id"}, **physical_target(factor)).status_code == 422
+        solo = physical_create(client, FACTORS, FACTOR_DATA | {"width_mm": "2", "height_mm": "0.001"})
+        wide = physical_create(client, FACTORS, factor_data | {"mount_family_id": duplicate["id"],
+                                "width_mm": "999999999.999", "height_mm": "10"})
+        assert solo["mount_family"] is None and wide["width_mm"] == "999999999.999"
+        for value in ("0", "-1", "1.0001", "1.0000", "1000000000", "NaN", "Infinity", "1e2", "1,5", 1.5, None):
+            assert mount_change(client, FACTORS, "create", data=FACTOR_DATA | {"width_mm": value}).status_code == 422
+        assert mount_change(client, FAMILIES, "create", data=FAMILY_DATA | {"color": "#001122"}).status_code == 422
+        with pytest.raises(IntegrityError):
+            execute(engine, "UPDATE form_factors SET width_mm = 1.0001 WHERE id = :id", id=factor["id"])
+        with pytest.raises(IntegrityError):
+            execute(engine, "DELETE FROM mount_families WHERE id = :id", id=family["id"])
+
+        base = f"{LIBRARY}/{FACTORS}"
+        query = {"q": FACTOR_DATA["name"], "sort": "height_mm"}
+        items = client.post(base + "/query", json=query).json()["items"]
+        assert [item["id"] for item in items] == [solo["id"], wide["id"], factor["id"]]
+        for direction in ("asc", "desc"):
+            linked = sorted([factor["id"], wide["id"]], reverse=direction == "desc")
+            expected = linked + [solo["id"]] if direction == "asc" else [solo["id"]] + linked
+            items = client.post(base + "/query", json=query | {"sort": "mount_family_id", "direction": direction}).json()["items"]
+            assert [item["id"] for item in items] == expected
+        filters = {"mount_family_id": include(family["id"], "-"), "height_mm": include("0.001", "44.450")}
+        rows = client.post(base + "/query", json=query | {"filters": filters}).json()
+        assert rows["total"] == 2 and rows["size"] == 25
+        options = client.post(base + "/options", json={"q": query["q"], "column": "mount_family_id", "filters": filters}).json()
+        assert options["values"] == ["-", family["id"]] and options["families"] == [factor["mount_family"]]
+        for selection, expected in ((include(), 0), (include("-"), 1), ({"mode": "exclude", "values": ["-"]}, 2)):
+            assert client.post(base + "/query", json=query | {"filters": {"mount_family_id": selection}}).json()["total"] == expected
+        sizes = client.post(base + "/options", json={"q": query["q"], "column": "height_mm",
+                            "filters": {"height_mm": include("0.001")}}).json()
+        assert sizes["values"] == ["0.001", "10", "44.45"]
+        page = client.post(base + "/query", json=query | {"page": 99, "size": 100}).json()
+        assert page["page"] == 1 and page["size"] == 100
+
+        assert mount_change(client, FAMILIES, "archive", **physical_target(family)).json()["status"] == "applied"
+        archived = physical_record(client, FAMILIES, family["id"])
+        selector = client.get(f"{LIBRARY}/{FAMILIES}/selector", params={"q": family["name"]}).json()
+        assert [row["id"] for row in selector["items"]] == [duplicate["id"]]
+        assert mount_change(client, FACTORS, "create", data=factor_data).json()["status"] == "family_unavailable"
+        assert mount_change(client, FACTORS, "edit", data=factor_data,
+                            **physical_target(solo)).json()["status"] == "family_unavailable"
+        assert mount_change(client, FACTORS, "edit", data=factor_data | {"description": "Kept link"},
+                            **physical_target(factor)).json()["status"] == "applied"
+        factor = physical_record(client, FACTORS, factor["id"])
+        assert factor["mount_family"]["active"] is False
+        assert mount_change(client, FACTORS, "archive", **physical_target(factor)).json()["status"] == "applied"
+        assert mount_change(client, FAMILIES, "delete", **physical_target(archived)).json()["status"] == "family_in_use"
+        factor = physical_record(client, FACTORS, factor["id"])
+        assert mount_change(client, FACTORS, "restore", **physical_target(factor)).json()["status"] == "applied"
+        factor = physical_record(client, FACTORS, factor["id"])
+        assert mount_change(client, FACTORS, "edit", data=FACTOR_DATA,
+                            **physical_target(factor)).json()["status"] == "applied"
+        assert mount_change(client, FAMILIES, "restore", **physical_target(archived)).json()["status"] == "applied"
+        family = physical_record(client, FAMILIES, family["id"])
+        assert mount_change(client, FAMILIES, "delete", **physical_target(family)).json()["status"] == "applied"
+        factor = physical_record(client, FACTORS, factor["id"])
+        assert factor["mount_family"] is None
+        assert mount_change(client, FACTORS, "delete", **physical_target(factor)).json()["status"] == "applied"
+
+
+def test_form_factor_facets_and_family_selector_return_bounded_pages(engine):
+    execute(engine, """
+        INSERT INTO mount_families
+        SELECT gen_random_uuid(), 'R02B Page ' || n, NULL, n <> 53, gen_random_uuid()
+        FROM generate_series(1, 53) AS n;
+        INSERT INTO form_factors (id, name, revision, active, width_mm, height_mm, mount_family_id)
+        SELECT gen_random_uuid(), name, gen_random_uuid(), true, 1, split_part(name, ' ', 3)::integer, id
+        FROM mount_families WHERE name LIKE 'R02B Page %';
+    """)
+    with browser() as client:
+        library_administrator(client)
+        selector = f"{LIBRARY}/{FAMILIES}/selector"
+        endpoint = f"{LIBRARY}/{FACTORS}/options"
+        ids = []
+        cursor = None
+        for size in (25, 25, 2):
+            params = {"q": "R02B Page"}
+            if cursor:
+                params["cursor"] = cursor
+            page = client.get(selector, params=params).json()
+            assert len(page["items"]) == size and all(row["active"] for row in page["items"])
+            cursor = page["next_cursor"]
+            ids.extend(row["id"] for row in page["items"])
+        assert cursor is None and len(set(ids)) == 52
+        query = {"q": "R02B Page", "column": "height_mm"}
+        first = client.post(endpoint, json=query).json()
+        second = client.post(endpoint, json=query | {"after": first["next_cursor"]}).json()
+        last = client.post(endpoint, json=query | {"after": second["next_cursor"]}).json()
+        assert first["values"] + second["values"] + last["values"] == [str(n) for n in range(1, 54)]
+        assert last["next_cursor"] is None
+        options = client.post(endpoint, json={"q": "R02B Page", "column": "mount_family_id", "search": "Page 53"}).json()
+        assert len(options["values"]) == 1
+        assert options["families"] == [{"id": options["values"][0], "name": "R02B Page 53", "active": False}]
+
+
+@pytest.mark.parametrize("lifecycle,first", [("archive", "assign"), ("archive", "lifecycle"),
+                                             ("delete", "assign"), ("delete", "lifecycle")])
+@pytest.mark.parametrize("action", ["create", "edit"])
+def test_form_factor_assignment_races_family_lifecycle(engine, monkeypatch, lifecycle, first, action):
+    with browser() as client:
+        library_administrator(client)
+        family = physical_create(client, FAMILIES, FAMILY_DATA)
+        assigning_first = first == "assign"
+        factor = physical_create(client, FACTORS, FACTOR_DATA) if action == "edit" else None
+        first_applied, second_entered, release = Event(), Event(), Event()
+        name = "apply_form_change" if assigning_first else "apply_family_change"
+        original = getattr(library, name)
+        original_context = library.context_actor
+
+        def watch_context(*args, **kwargs):
+            if first_applied.is_set():
+                second_entered.set()
+            return original_context(*args, **kwargs)
+
+        def held(db, operation):
+            result = original(db, operation)
+            first_applied.set()
+            assert release.wait(5)
+            return result
+
+        monkeypatch.setattr(library, name, held)
+        monkeypatch.setattr(library, "context_actor", watch_context)
+        data = FACTOR_DATA | {"mount_family_id": family["id"]}
+
+        def assign():
+            return mount_change(client, FACTORS, action,
+                                data=data, **(physical_target(factor) if factor else {})).json()
+
+        def change_family():
+            return mount_change(client, FAMILIES, lifecycle, **physical_target(family)).json()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            order = (assign, change_family) if assigning_first else (change_family, assign)
+            lead = pool.submit(order[0])
+            try:
+                assert first_applied.wait(5)
+                follow = pool.submit(order[1])
+                assert second_entered.wait(5)
+                assert not follow.done()
+            finally:
+                release.set()
+            lead_result, follow_result = lead.result(), follow.result()
+        assert lead_result["status"] == "applied"
+        if assigning_first:
+            assert follow_result["status"] == ("applied" if lifecycle == "archive" else "family_in_use")
+            linked = physical_record(client, FACTORS, lead_result["id"])
+            assert linked["mount_family_id"] == family["id"]
+            assert linked["mount_family"]["active"] == (lifecycle == "delete")
+        else:
+            assert follow_result["status"] == "family_unavailable"
+            assert follow_result["id"] is None
+            if factor:
+                assert physical_record(client, FACTORS, factor["id"])["mount_family_id"] is None
+
+
+@pytest.mark.parametrize("catalog,data", [(FAMILIES, FAMILY_DATA), (FACTORS, FACTOR_DATA)])
+def test_physical_catalog_receipts_roles_and_revocation(engine, catalog, data):
+    endpoint = f"{LIBRARY}/{catalog}"
+    with browser() as owner, browser("127.0.0.19") as member:
+        library_administrator(owner)
+        group = local_workspace_user(owner, member, "r0202b-" + catalog)["group_id"]
+        established = physical_create(owner, catalog, data)
+        reads = [
+            lambda: member.post(endpoint + "/query", json={}),
+            lambda: member.post(endpoint + "/options", json={"column": "name"}),
+            lambda: member.get(endpoint + "/" + established["id"]),
+            lambda: member.get(f"{LIBRARY}/{FAMILIES}/selector"),
+        ]
+        assert all(read().status_code == 403 for read in reads)
+        assert assign_library(owner, group, "auditor").json()["status"] == "applied"
+        assert all(read().status_code == 200 for read in reads)
+        assert mount_change(member, catalog, "create", data=data).status_code == 403
+        rev = scalar(engine, "SELECT revision FROM library_assignments WHERE group_id = :id", id=group)
+        assert assign_library(owner, group, "operator", str(rev)).json()["status"] == "applied"
+        assert mount_change(member, catalog, "create", data=data, confirmed=False).status_code == 422
+        assert mount_change(member, catalog, "delete", **physical_target(established)).status_code == 403
+
+        operation = uuid4()
+        total = member.post(endpoint + "/query", json={"q": data["name"]}).json()["total"]
+        with failing_audit(engine, "library_change"):
+            assert mount_change(member, catalog, "create", data=data, operation=operation).status_code == 503
+        receipt = f"{LIBRARY}/operations/{operation}"
+        assert member.get(receipt).json()["status"] == "unknown"
+        assert member.post(endpoint + "/query", json={"q": data["name"]}).json()["total"] == total
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _: mount_change(member, catalog, "create", data=data,
+                                                             operation=operation).json(), range(2)))
+        assert outcomes[0] == outcomes[1] == member.get(receipt).json()
+        assert outcomes[0]["status"] == "applied"
+        assert mount_change(member, catalog, "create", data=data | {"name": "Different"},
+                            operation=operation).status_code == 409
+        other = FACTORS if catalog == FAMILIES else FAMILIES
+        other_data = FACTOR_DATA if other == FACTORS else FAMILY_DATA
+        assert mount_change(member, other, "create", data=other_data, operation=operation).status_code == 409
+        change = scalar(engine, "SELECT library_change FROM security_audit WHERE library_operation_id = :operation",
+                        operation=operation)
+        assert change["intent"]["catalog"] == catalog and change["after"]["id"] == outcomes[0]["id"]
+        if catalog == FACTORS:
+            assert change["after"]["width_mm"] == "482.6" and change["after"]["height_mm"] == "44.45"
+        row = physical_record(member, catalog, outcomes[0]["id"])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda name: mount_change(member, catalog, "edit", data=data | {"name": name},
+                                                                 **physical_target(row)).json(),
+                                     ("Concurrent edit 1", "Concurrent edit 2")))
+        assert sorted(result["status"] for result in outcomes) == ["applied", "revision_conflict"]
+        rev = scalar(engine, "SELECT revision FROM library_assignments WHERE group_id = :id", id=group)
+        assert assign_library(owner, group, None, str(rev)).json()["status"] == "applied"
+        assert all(read().status_code == 403 for read in reads)
+        assert member.get(receipt).status_code == 403
+        assert mount_change(member, catalog, "create", data=data, operation=operation).status_code == 403
+
+
+def test_physical_catalog_migration_clean_upgrade_and_seed_once(deployed):
+    snapshots = []
+    for database, upgrade in (("netmap_r0202b_clean", False), ("netmap_r0202b_upgrade", True)):
+        with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.execute(text(f"CREATE DATABASE {database}"))
+        isolated = create_engine(deployed.url.set(database=database), hide_parameters=True)
+        changes = {"POSTGRES_DB": database}
+        try:
+            existing = {}
+            tables = ("port_types", "module_port_types", "module_bay_types")
+            if upgrade:
+                report = command("alembic", "upgrade", "g2_0012", changes=changes)
+                assert report.returncode == 0, report.stderr
+                with isolated.begin() as conn:
+                    for table in tables:
+                        conn.execute(text(f"UPDATE {table} SET active = false, revision = gen_random_uuid()"))
+                        existing[table] = conn.execute(text(f"SELECT * FROM {table} ORDER BY id")).all()
+            report = command("alembic", "upgrade", "head", changes=changes)
+            assert report.returncode == 0, report.stderr
+            assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0013"
+            assert command("alembic", "check", changes=changes).returncode == 0
+            assert event_count(isolated, "library_change") == 0
+            with isolated.begin() as conn:
+                for table, rows in existing.items():
+                    assert conn.execute(text(f"SELECT * FROM {table} ORDER BY id")).all() == rows
+                families = conn.execute(text("SELECT id, name, description FROM mount_families ORDER BY id")).all()
+                factors = conn.execute(text("""
+                    SELECT id, name, mount_family_id, width_mm, height_mm FROM form_factors ORDER BY id
+                """)).all()
+                assert len(families) == 6 and len(factors) == 53
+                assert {row.mount_family_id for row in factors} == {row.id for row in families}
+                snapshots.append((families, factors))
+                kept, removed = families[:2]
+                revision = uuid4()
+                conn.execute(text("UPDATE mount_families SET name = :name, revision = :rev, active = false WHERE id = :id"),
+                             {"name": removed.name, "rev": revision, "id": kept.id})
+                conn.execute(text("DELETE FROM form_factors WHERE mount_family_id = :id"), {"id": removed.id})
+                conn.execute(text("DELETE FROM mount_families WHERE id = :id"), {"id": removed.id})
+            assert command("alembic", "upgrade", "head", changes=changes).returncode == 0
+            assert admin("bootstrap", changes=changes) == admin("bootstrap", changes=changes) == "ready"
+            assert scalar(isolated, "SELECT count(*) FROM mount_families WHERE id = :id", id=removed.id) == 0
+            assert scalar(isolated, "SELECT revision FROM mount_families WHERE id = :id", id=kept.id) == revision
+            assert scalar(isolated, "SELECT count(*) FROM form_factors WHERE mount_family_id = :id", id=removed.id) == 0
         finally:
             isolated.dispose()
             with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:

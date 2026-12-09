@@ -2,6 +2,14 @@ import type { Locale } from './i18n';
 import type { Catalog } from './library-api';
 
 const ru = {
+  mount_family_id: 'Монтажное семейство', width_mm: 'Ширина, мм', height_mm: 'Высота, мм',
+  noFamily: 'Без семейства', chooseFamily: 'Выбрать семейство', clearFamily: 'Убрать семейство',
+  findFamily: 'Найти монтажное семейство', noFamilies: 'Нет доступных семейств',
+  expandFamilies: 'Открыть список семейств', collapseFamilies: 'Закрыть список семейств', clearFamilySearch: 'Очистить поиск семейств',
+  dimensionFormat: 'Введите число от 0,001 до 999999999,999 с точностью до трёх знаков после запятой.',
+  mount_family_missing: 'Монтажное семейство недоступно.', form_factor_missing: 'Форм-фактор недоступен.',
+  family_in_use: 'Семейство используется. Удалите или измените ссылки в форм-факторах, включая архивные.',
+  family_unavailable: 'Выбранное семейство удалено или архивировано. Выберите активное семейство или уберите ссылку.',
   menu: 'Справочники', title: 'Типы окончаний', close: 'Закрыть типы окончаний',
   create: 'Создать', edit: 'Изменить', archive: 'Архивировать', restore: 'Разархивировать', delete: 'Удалить',
   archiveImpact: 'Тип перестанет предлагаться для нового выбора. Запись и исторические ссылки сохранятся.',
@@ -45,6 +53,14 @@ const ru = {
 };
 export type LibraryCopy = Record<keyof typeof ru, string>;
 const en: LibraryCopy = {
+  mount_family_id: 'Mount family', width_mm: 'Width, mm', height_mm: 'Height, mm',
+  noFamily: 'No family', chooseFamily: 'Choose family', clearFamily: 'Remove family',
+  findFamily: 'Find a mount family', noFamilies: 'No available families',
+  expandFamilies: 'Show families', collapseFamilies: 'Hide families', clearFamilySearch: 'Clear family search',
+  dimensionFormat: 'Enter a number from 0.001 to 999999999.999 with up to three decimal places.',
+  mount_family_missing: 'Mount family unavailable.', form_factor_missing: 'Form factor unavailable.',
+  family_in_use: 'This family is in use. Remove or change its references in form factors, including archived ones.',
+  family_unavailable: 'The selected family was deleted or archived. Choose an active family or remove the reference.',
   menu: 'Catalogs', title: 'Termination types', close: 'Close termination types',
   create: 'Create', edit: 'Edit', archive: 'Archive', restore: 'Restore', delete: 'Delete',
   archiveImpact: 'The type will no longer be offered for new selections. The record and historical references will remain.',
@@ -95,6 +111,12 @@ export const catalogMessages: Record<Locale, Record<Catalog, LibraryCopy>> = {
       properties: 'Свойства типа места трансивера', invalid_request: 'Проверьте название, описание и цвет.' },
     'module-bay-types': { ...ru, title: 'Типы мест плат', close: 'Закрыть типы мест плат',
       properties: 'Свойства типа места платы', invalid_request: 'Проверьте название, описание и цвет.' },
+    'mount-families': { ...ru, title: 'Монтажные семейства', close: 'Закрыть монтажные семейства',
+      properties: 'Свойства монтажного семейства', invalid_request: 'Проверьте название и описание.',
+      archiveImpact: 'Семейство будет недоступно для новых назначений. Существующие форм-факторы сохранят ссылку.',
+      deleteImpact: 'Семейство будет удалено без возможности восстановления. Удаление возможно при отсутствии ссылок, включая архивные.' },
+    'form-factors': { ...ru, title: 'Форм-факторы', close: 'Закрыть форм-факторы',
+      properties: 'Свойства форм-фактора', invalid_request: 'Проверьте название, монтажное семейство и размеры.' },
   },
   en: {
     'port-types': en,
@@ -102,5 +124,11 @@ export const catalogMessages: Record<Locale, Record<Catalog, LibraryCopy>> = {
       properties: 'Transceiver mount type properties', invalid_request: 'Check the name, description, and color.' },
     'module-bay-types': { ...en, title: 'Board bay types', close: 'Close board bay types',
       properties: 'Board bay type properties', invalid_request: 'Check the name, description, and color.' },
+    'mount-families': { ...en, title: 'Mount families', close: 'Close mount families',
+      properties: 'Mount family properties', invalid_request: 'Check the name and description.',
+      archiveImpact: 'The family will be unavailable for new assignments. Existing form factors will retain their references.',
+      deleteImpact: 'The family will be permanently deleted. Deletion requires that no form factors, including archived ones, reference it.' },
+    'form-factors': { ...en, title: 'Form factors', close: 'Close form factors',
+      properties: 'Form factor properties', invalid_request: 'Check the name, mount family, and dimensions.' },
   },
 };

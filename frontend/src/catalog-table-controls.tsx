@@ -1,5 +1,7 @@
 import { useCallback, useId, useRef, type MouseEvent } from 'react';
-import { libraryRequest, type Action, type MountType } from './library-api';
+import { libraryRequest, type Action, type CatalogRow, type FamilyReference } from './library-api';
+import { familyLabel, showDimension } from './form-factor-fields';
+import type { Locale } from './i18n';
 import type { LibraryCopy } from './library-i18n';
 import { ColumnFilter, type OptionsPage, type SortDirection, type ValueSelection } from './column-filter';
 import type { PortColumn, PortQuery } from './port-type-query';
@@ -52,24 +54,34 @@ export type QueryControls = {
   applyFilter: (column: PortColumn, selection: ValueSelection | undefined, direction?: SortDirection) => void;
 };
 
-export function CatalogHeader({ field, copy, controls }: { field: PortColumn; copy: LibraryCopy; controls: QueryControls }) {
+export function CatalogHeader({ field, copy, controls, locale = 'en' }: {
+  field: PortColumn; copy: LibraryCopy; controls: QueryControls; locale?: Locale;
+}) {
   const { endpoint, context, query, signal: scope, onFilterError, applyFilter } = controls;
   const { q, filters } = query;
-  const load = useCallback((search: string, after: string | null, signal: AbortSignal) =>
-    libraryRequest<OptionsPage>(context, endpoint + '/options', AbortSignal.any([signal, scope]),
-      { q, filters, column: field, search, after }),
-  [endpoint, context, q, filters, field, scope]);
+  const dimension = field === 'width_mm' || field === 'height_mm';
+  const load = useCallback(async (search: string, after: string | null, signal: AbortSignal) => {
+    const result = await libraryRequest<OptionsPage & { families?: FamilyReference[] }>(
+      context, endpoint + '/options', AbortSignal.any([signal, scope]),
+      { q, filters, column: field, search: dimension ? search.replace(',', '.') : search, after },
+    );
+    return result.families ? { ...result, labels: Object.fromEntries(
+      result.families.map((family) => [family.id, familyLabel(family, copy, true)]),
+    ) } : result;
+  }, [endpoint, context, q, filters, field, scope, dimension, copy]);
   const direction = query.sort === field ? query.direction : undefined;
   return <th scope="col" aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined}>
     <ColumnFilter title={copy[field]} copy={copy} direction={direction} selection={filters[field]}
-      searchable={field === 'name' || field === 'cardinality'} load={load} onError={onFilterError}
+      searchable={field !== 'state' && field !== 'medium'} load={load} onError={onFilterError}
       valueLabel={(value) => field === 'state' ? copy[value === 'active' ? 'activeStatus' : 'archivedStatus']
-        : field === 'medium' ? copy[value === 'COPPER' ? 'copper' : 'fiber'] : value}
+        : field === 'medium' ? copy[value === 'COPPER' ? 'copper' : 'fiber']
+        : field === 'mount_family_id' && value === '-' ? copy.noFamily
+        : dimension ? showDimension(value, locale) : value}
       apply={(selection, sort) => applyFilter(field, selection, sort)} />
   </th>;
 }
 
-export function catalogIdentifier(row: MountType, rows: readonly MountType[], duplicateNames: string[]) {
+export function catalogIdentifier(row: CatalogRow, rows: readonly CatalogRow[], duplicateNames: string[]) {
   const others = rows.filter((other) => other.id !== row.id && other.name === row.name);
   if (!others.length && !duplicateNames.includes(row.name)) return null;
   const prefix = row.id.slice(0, 8);
@@ -77,11 +89,11 @@ export function catalogIdentifier(row: MountType, rows: readonly MountType[], du
 }
 
 export function CatalogName({ row, identifier, loading, copy, open }: {
-  row: MountType; identifier: string | null; loading: boolean; copy: LibraryCopy; open: () => void;
+  row: CatalogRow; identifier: string | null; loading: boolean; copy: LibraryCopy; open: () => void;
 }) {
   const target = identifier ? row.name + ' · ' + identifier : row.name;
   return <th scope="row"><div className="port-title">
-    <span className="port-swatch" style={{ backgroundColor: row.color }} aria-hidden="true" />
+    {'color' in row && <span className="port-swatch" style={{ backgroundColor: row.color }} aria-hidden="true" />}
     <button type="button" className="port-name" aria-haspopup="dialog" aria-disabled={loading || undefined}
       aria-label={copy.properties + ' · ' + target} title={target}
       onClick={() => { if (!loading) open(); }}>{row.name}</button>
@@ -91,7 +103,7 @@ export function CatalogName({ row, identifier, loading, copy, open }: {
 }
 
 export function CatalogActions({ row, identifier, canAdminister, blocked, copy, edit, lifecycle }: {
-  row: MountType; identifier: string | null; canAdminister: boolean; blocked: boolean; copy: LibraryCopy;
+  row: CatalogRow; identifier: string | null; canAdminister: boolean; blocked: boolean; copy: LibraryCopy;
   edit: (event: MouseEvent<HTMLButtonElement>) => void;
   lifecycle: (event: MouseEvent<HTMLButtonElement>, action: Action) => void;
 }) {

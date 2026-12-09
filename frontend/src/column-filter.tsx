@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 export type SortDirection = 'asc' | 'desc';
 export type ValueSelection = { mode: 'include' | 'exclude'; values: string[] };
-export type OptionsPage = { values: string[]; next_cursor: string | null };
+export type OptionsPage = { values: string[]; next_cursor: string | null; labels?: Record<string, string> };
 
 export function selectedValue(selection: ValueSelection | undefined, value: string) {
   if (!selection) return true;
@@ -34,6 +34,7 @@ export function ColumnFilter({ title, copy, direction, selection, searchable, va
   const [draft, setDraft] = useState(selection);
   const [sort, setSort] = useState<SortDirection>();
   const [page, setPage] = useState<OptionsPage>();
+  const [labels, setLabels] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -44,7 +45,9 @@ export function ColumnFilter({ title, copy, direction, selection, searchable, va
     setLoading(true);
     setFailed(false);
     void load(search, cursor, controller.signal).then((response) => {
-      if (!controller.signal.aborted) setPage((previous) => ({
+      if (controller.signal.aborted) return;
+      if (response.labels) setLabels((previous) => ({ ...previous, ...response.labels }));
+      setPage((previous) => ({
         ...response,
         values: cursor === null ? response.values : [...new Set([...(previous?.values ?? []), ...response.values])],
       }));
@@ -141,10 +144,13 @@ export function ColumnFilter({ title, copy, direction, selection, searchable, va
       <label className="column-choice"><input ref={all} type="checkbox" checked={!draft}
         onChange={() => setDraft(draft ? undefined : { mode: 'include', values: [] })} />{copy.selectAllValues}</label>
       <div className="column-values" role="group" aria-label={copy.filterValues} aria-busy={loading}>
-        {values.map((value) => <label key={value} className="column-choice" title={valueLabel(value)}>
-          <input type="checkbox" checked={selectedValue(draft, value)} onChange={() => toggle(value)} />
-          <span>{valueLabel(value)}</span>
-        </label>)}
+        {values.map((value) => {
+          const label = labels[value] ?? valueLabel(value);
+          return <label key={value} className="column-choice" title={label}>
+            <input type="checkbox" checked={selectedValue(draft, value)} onChange={() => toggle(value)} />
+            <span>{label}</span>
+          </label>;
+        })}
         {loading && <div role="status">{copy.loading}</div>}
         {!loading && !failed && page?.values.length === 0 && <div role="status">{copy.noValues}</div>}
         {failed && <div role="alert">{copy.unavailable} <button type="button"
