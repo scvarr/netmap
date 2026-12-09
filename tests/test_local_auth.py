@@ -109,7 +109,7 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0011"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0012"
         assert scalar(engine, "SELECT count(*) FROM port_types") == 77
         assert event_count(engine, "library_seeded") == 1
         with engine.connect() as conn:
@@ -813,7 +813,7 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         """, admin=ADMIN_ID, receipt=administration_id)
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
-        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0011"
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0012"
         assert admin("bootstrap", changes=env) == "ready"
         assert scalar(historic, "SELECT password_hash FROM local_users") == "existing-hash"
         assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
@@ -2264,3 +2264,201 @@ def test_library_catalog_reads_check_revocation_and_session_context(engine):
                         if row["group_id"] == group)
         assert assign_library(admin_client, group, None, revision).json()["status"] == "applied"
         assert port_rows(reader).status_code == port_options(reader, "name").status_code == 403
+
+MOUNT_CATALOGS = ("module-port-types", "module-bay-types")
+MOUNT_DATA = {"name": "R0202A fixture", "description": "Mechanical mount", "color": "#def012"}
+
+
+def mount_change(client, catalog, action, *, operation=None, confirmed=True, **fields):
+    return client.post(f"{LIBRARY}/{catalog}/operations", json={
+        "action": action, "operation_id": str(operation or uuid4()), "confirmed": confirmed, **fields,
+    })
+
+
+@pytest.mark.parametrize("catalog", MOUNT_CATALOGS)
+def test_mount_lifecycle_atomic_receipts_and_exact_identity(engine, catalog):
+    endpoint = f"{LIBRARY}/{catalog}"
+    other = next(item for item in MOUNT_CATALOGS if item != catalog)
+    with browser() as client:
+        library_administrator(client)
+        assert mount_change(client, catalog, "create", data=MOUNT_DATA, confirmed=False).status_code == 422
+        assert mount_change(client, catalog, "create", data=MOUNT_DATA | {"medium": "FIBER"}).status_code == 422
+        assert mount_change(client, catalog, "create", data=MOUNT_DATA | {"color": "red"}).status_code == 422
+        intent = uuid4()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _: mount_change(client, catalog, "create", operation=intent,
+                                                             data=MOUNT_DATA).json(), range(2)))
+        assert outcomes[0] == outcomes[1]
+        assert outcomes[0]["status"] == "applied"
+        identifier = outcomes[0]["id"]
+        assert client.get(f"{LIBRARY}/operations/{intent}").json() == outcomes[0]
+        assert mount_change(client, catalog, "create", operation=intent,
+                            data=MOUNT_DATA | {"color": "#000000"}).status_code == 409
+        assert mount_change(client, other, "create", operation=intent, data=MOUNT_DATA).status_code == 409
+        assert client.get(f"{LIBRARY}/{other}/{identifier}").status_code == 404
+        assert client.get(f"{PORT_LIST}/{identifier}").status_code == 404
+        assert scalar(engine, "SELECT count(*) FROM security_audit WHERE library_operation_id = :id", id=intent) == 1
+        assert scalar(engine, """
+            SELECT library_change->'intent'->>'catalog' FROM security_audit WHERE library_operation_id = :id
+        """, id=intent) == catalog
+
+        duplicate = mount_change(client, catalog, "create", data=MOUNT_DATA).json()["id"]
+        assert duplicate != identifier
+        row = client.get(f"{endpoint}/{identifier}").json()
+        assert row == MOUNT_DATA | {"color": "#DEF012", "id": identifier, "active": True, "revision": row["revision"]}
+        target = {"id": identifier, "expected_revision": row["revision"]}
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = list(pool.map(lambda name: mount_change(client, catalog, "edit", **target,
+                data=MOUNT_DATA | {"name": name}).json()["status"], ("First edit", "Second edit")))
+        assert sorted(statuses) == ["applied", "revision_conflict"]
+        edited = client.get(f"{endpoint}/{identifier}").json()
+        assert edited["id"] == identifier and edited["revision"] != row["revision"]
+        target["expected_revision"] = edited["revision"]
+        failed = uuid4()
+        with failing_audit(engine, "library_change"):
+            response = mount_change(client, catalog, "archive", operation=failed, **target)
+        assert response.status_code == 503
+        assert client.get(f"{endpoint}/{identifier}").json() == edited
+        assert client.get(f"{LIBRARY}/operations/{failed}").json()["status"] == "unknown"
+        assert mount_change(client, catalog, "archive", operation=failed, **target).json()["status"] == "applied"
+        archived = client.get(f"{endpoint}/{identifier}").json()
+        assert not archived["active"] and archived["revision"] != edited["revision"]
+        assert client.post(endpoint + "/query", json={"q": edited["name"]}).json()["total"] == 0
+        target["expected_revision"] = archived["revision"]
+        assert mount_change(client, catalog, "archive", **target).json()["status"] == "invalid_state"
+        assert mount_change(client, catalog, "restore", **target).json()["status"] == "applied"
+        restored = client.get(f"{endpoint}/{identifier}").json()
+        assert restored["active"] and restored["revision"] != archived["revision"]
+        target["expected_revision"] = restored["revision"]
+        assert mount_change(client, catalog, "delete", **target).json()["status"] == "applied"
+        assert client.get(f"{endpoint}/{identifier}").status_code == 404
+        assert client.get(f"{endpoint}/{duplicate}").json()["id"] == duplicate
+
+
+@pytest.mark.parametrize("catalog", MOUNT_CATALOGS)
+def test_mount_reads_facets_and_revocation(engine, catalog):
+    table = catalog.replace("-", "_")
+    endpoint = f"{LIBRARY}/{catalog}"
+    # Use a distinct fixture prefix from the presets and the other integration tests.
+    execute(engine, f"""
+        INSERT INTO {table} (id, name, color, active, revision)
+        SELECT gen_random_uuid(), 'R02 query ' || n, '#123456', n % 17 <> 0, gen_random_uuid()
+        FROM generate_series(1, 53) AS n
+        UNION ALL SELECT gen_random_uuid(), 'R02 query 2', '#123456', true, gen_random_uuid()
+    """)
+    with browser() as admin_client, browser("127.0.0.9") as member:
+        library_administrator(admin_client)
+        group = local_workspace_user(admin_client, member, "mount-acl-" + catalog)["group_id"]
+        assert member.post(endpoint + "/query", json={}).status_code == 403
+        assert assign_library(admin_client, group, "auditor").json()["status"] == "applied"
+        assert mount_change(member, catalog, "create", data=MOUNT_DATA).status_code == 403
+        base = {"q": "R02 query"}
+        first = member.post(endpoint + "/query", json=base).json()
+        assert first["total"] == 51 and first["page_sizes"] == [25, 50, 100] and first["size"] == 25
+        assert first["duplicate_names"] == ["R02 query 2"]
+        assert [row["name"] for row in first["items"][:5]] == [f"R02 query {n}" for n in (1, 2, 2, 3, 4)]
+        equal_ids = [row["id"] for row in first["items"][1:3]]
+        assert equal_ids == sorted(equal_ids)
+        selected = base | {"filters": {"name": include("R02 query 2", "R02 query 17"), "state": include("active")}}
+        assert member.post(endpoint + "/query", json=selected).json()["total"] == 2
+        selected["filters"]["state"] = include()
+        assert member.post(endpoint + "/query", json=selected).json()["total"] == 0
+        assert member.post(endpoint + "/query", json=base | {"filters": {}}).json()["total"] == 54
+        assert member.post(endpoint + "/query", json={"sort": "medium"}).status_code == 422
+        query = base | {"column": "name", "filters": {"name": include("R02 query 1"), "state": include("active")}}
+        options = member.post(endpoint + "/options", json=query).json()
+        assert len(options["values"]) == 25 and options["next_cursor"]
+        second = member.post(endpoint + "/options", json=query | {"after": options["next_cursor"]}).json()
+        assert len(second["values"]) == 25 and second["next_cursor"] is None
+        assert set(options["values"]).isdisjoint(second["values"])
+        assert member.post(endpoint + "/options", json=query | {"search": "53"}).json()["values"] == ["R02 query 53"]
+        states = member.post(endpoint + "/options", json=selected | {"column": "state"}).json()
+        assert set(states["values"]) == {"active", "archived"}
+        last = member.post(endpoint + "/query", json=base | {"page": 99, "size": 50}).json()
+        assert last["page"] == 2 and len(last["items"]) == 1
+        target = last["items"][0]
+        assert mount_change(admin_client, catalog, "delete", id=target["id"],
+                            expected_revision=target["revision"]).json()["status"] == "applied"
+        last = member.post(endpoint + "/query", json=base | {"page": 2, "size": 50}).json()
+        assert last["page"] == 1 and last["total"] == 50
+
+        current = scalar(engine, "SELECT revision FROM library_assignments WHERE group_id = :id", id=group)
+        assert assign_library(admin_client, group, "operator", str(current)).json()["status"] == "applied"
+        operation = uuid4()
+        created = mount_change(member, catalog, "create", operation=operation, data=MOUNT_DATA).json()
+        assert created["status"] == "applied"
+        row = member.get(f"{endpoint}/{created['id']}").json()
+        assert mount_change(member, catalog, "delete", id=row["id"], expected_revision=row["revision"]).status_code == 403
+        current = scalar(engine, "SELECT revision FROM library_assignments WHERE group_id = :id", id=group)
+        assert assign_library(admin_client, group, None, str(current)).json()["status"] == "applied"
+        assert member.post(endpoint + "/query", json=base).status_code == 403
+        assert member.post(endpoint + "/options", json=query).status_code == 403
+        assert member.get(f"{endpoint}/{row['id']}").status_code == 403
+        assert member.get(f"{LIBRARY}/operations/{operation}").status_code == 403
+        assert mount_change(member, catalog, "create", operation=operation, data=MOUNT_DATA).status_code == 403
+
+
+def test_mount_migration_clean_and_upgrade_seed_once(deployed):
+    # Compare both catalog snapshots across two independent database histories.
+    snapshots = []
+    for database, upgrade in (("netmap_r0202a_clean", False), ("netmap_r0202a_upgrade", True)):
+        with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.execute(text(f"CREATE DATABASE {database}"))
+        isolated = create_engine(deployed.url.set(database=database), hide_parameters=True)
+        changes = {"POSTGRES_DB": database}
+        try:
+            if upgrade:
+                report = command("alembic", "upgrade", "g2_0011", changes=changes)
+                assert report.returncode == 0, report.stderr
+                identity, revision = uuid4(), uuid4()
+                execute(isolated, """
+                    INSERT INTO port_types (id, name, medium, members, description, color, active, revision)
+                    VALUES (:id, 'SFP', 'FIBER', ARRAY['A'], 'Existing PortType', '#112233', false, :revision)
+                """, id=identity, revision=revision)
+            report = command("alembic", "upgrade", "head", changes=changes)
+            assert report.returncode == 0, report.stderr
+            assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0012"
+            assert command("alembic", "check", changes=changes).returncode == 0
+            assert event_count(isolated, "library_seeded") == 1
+            assert event_count(isolated, "library_change") == 0
+            if upgrade:
+                with isolated.connect() as conn:
+                    assert conn.execute(text("""
+                        SELECT id, revision, name, description, color, medium, members, active
+                        FROM port_types WHERE id = :id
+                    """), {"id": identity}).one() == (
+                        identity, revision, "SFP", "Existing PortType", "#112233", "FIBER", ["A"], False,
+                    )
+            snapshot = {}
+            changed = {}
+            for catalog, count in zip(MOUNT_CATALOGS, (20, 44), strict=True):
+                table = catalog.replace("-", "_")
+                with isolated.connect() as conn:
+                    rows = conn.execute(text(f"""
+                        SELECT id, name, description, color FROM {table} WHERE active ORDER BY id
+                    """)).all()
+                assert len(rows) == count and len({row.name for row in rows}) == count
+                assert all(row.description and len(row.color) == 7 for row in rows)
+                snapshot[catalog] = rows
+                preserved, removed = rows[:2]
+                revision = uuid4()
+                execute(isolated, f"""
+                    UPDATE {table} SET name = :name, description = 'Edited', active = false, revision = :revision
+                    WHERE id = :id
+                """, name=removed.name, revision=revision, id=preserved.id)
+                execute(isolated, f"DELETE FROM {table} WHERE id = :id", id=removed.id)
+                changed[table] = preserved.id, removed.id, removed.name, revision
+            assert command("alembic", "upgrade", "head", changes=changes).returncode == 0
+            assert admin("bootstrap", changes=changes) == admin("bootstrap", changes=changes) == "ready"
+            for table, (preserved, removed, name, revision) in changed.items():
+                with isolated.connect() as conn:
+                    assert conn.execute(text(f"""
+                        SELECT id, revision, name, description, active FROM {table} WHERE id = :id
+                    """), {"id": preserved}).one() == (preserved, revision, name, "Edited", False)
+                assert scalar(isolated, f"SELECT count(*) FROM {table} WHERE id = :id", id=removed) == 0
+            snapshots.append(snapshot)
+        finally:
+            isolated.dispose()
+            with deployed.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+                conn.execute(text(f"DROP DATABASE {database}"))
+    assert snapshots[0] == snapshots[1]

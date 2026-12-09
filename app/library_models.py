@@ -50,3 +50,35 @@ class PortType(Base):
     @property
     def cardinality(self) -> int:
         return len(self.members)
+
+
+class ModulePortType(Base):
+    __tablename__ = "module_port_types"
+    __table_args__ = (
+        CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_module_port_type_color"),
+        Index("ix_module_port_type_name", "name", "id"),
+        Index("ix_module_port_type_state_name", "active", "name", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)
+    color: Mapped[str] = mapped_column(String(7))
+    active: Mapped[bool] = mapped_column(default=True)
+    revision: Mapped[UUID] = mapped_column(default=uuid4)
+
+
+class ModuleBayType(Base):
+    __tablename__ = "module_bay_types"
+    __table_args__ = (
+        CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_module_bay_type_color"),
+        Index("ix_module_bay_type_name", "name", "id"),
+        Index("ix_module_bay_type_state_name", "active", "name", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)
+    color: Mapped[str] = mapped_column(String(7))
+    active: Mapped[bool] = mapped_column(default=True)
+    revision: Mapped[UUID] = mapped_column(default=uuid4)

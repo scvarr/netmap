@@ -1,4 +1,5 @@
 import type { Locale } from './i18n';
+import type { Catalog } from './library-api';
 
 const ru = {
   menu: 'Справочники', title: 'Типы окончаний', close: 'Закрыть типы окончаний',
@@ -30,6 +31,7 @@ const ru = {
   memberHint: 'Канал — минимальная отдельно адресуемая единица физической связности окончания. Введите по одному обозначению на строку в порядке каналов.',
   invalid_request: 'Проверьте поля и уникальность непустых обозначений каналов.',
   library_access_denied: 'Доступ к действию отозван.', port_type_missing: 'Тип окончания недоступен.',
+  mount_type_missing: 'Тип посадочного места недоступен.',
   revision_conflict: 'Запись изменилась. Сверьте актуальные данные перед повторным подтверждением.',
   inspect: 'Сверить с актуальной записью', keepDraft: 'Продолжить с моим вводом',
   protected_target: 'Начальное административное назначение защищено.',
@@ -72,6 +74,7 @@ const en: LibraryCopy = {
   memberHint: 'A channel is the smallest independently addressable unit of physical connectivity at a termination. Enter one label per line, in channel order.',
   invalid_request: 'Check the fields and enter unique, nonempty channel labels.',
   library_access_denied: 'Access to this action was withdrawn.', port_type_missing: 'Termination type unavailable.',
+  mount_type_missing: 'Mount type unavailable.',
   revision_conflict: 'This record changed. Review the current values before confirming again.',
   inspect: 'Review current record', keepDraft: 'Continue with my input',
   protected_target: 'The initial administrator assignment is protected.',
@@ -84,3 +87,20 @@ const en: LibraryCopy = {
   working: 'Waiting for outcome…',
 };
 export const libraryMessages: Record<Locale, LibraryCopy> = { ru, en };
+
+export const catalogMessages: Record<Locale, Record<Catalog, LibraryCopy>> = {
+  ru: {
+    'port-types': ru,
+    'module-port-types': { ...ru, title: 'Типы мест трансиверов', close: 'Закрыть типы мест трансиверов',
+      properties: 'Свойства типа места трансивера', invalid_request: 'Проверьте название, описание и цвет.' },
+    'module-bay-types': { ...ru, title: 'Типы мест плат', close: 'Закрыть типы мест плат',
+      properties: 'Свойства типа места платы', invalid_request: 'Проверьте название, описание и цвет.' },
+  },
+  en: {
+    'port-types': en,
+    'module-port-types': { ...en, title: 'Transceiver mount types', close: 'Close transceiver mount types',
+      properties: 'Transceiver mount type properties', invalid_request: 'Check the name, description, and color.' },
+    'module-bay-types': { ...en, title: 'Board bay types', close: 'Close board bay types',
+      properties: 'Board bay type properties', invalid_request: 'Check the name, description, and color.' },
+  },
+};

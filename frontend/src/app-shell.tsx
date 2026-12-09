@@ -19,7 +19,7 @@ export type WorkTab = {
 type Account = {
   login: string; busy: boolean; atStart: boolean; tabs: WorkTab[];
   administration: { label: string; open: () => void }[];
-  catalogs?: { menu: string; label: string; open: () => void };
+  catalogs?: { menu: string; items: { label: string; open: () => void }[] };
   networks: { label: string; open: () => void };
   start: () => void; settings: () => void; change: () => void; logout: () => void;
 };
@@ -178,7 +178,8 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
             <button type="button" className="command" aria-disabled={account.busy || undefined}
               onClick={account.networks.open}>{account.networks.label}</button>
             {account.catalogs && <CommandPopup id="catalog-actions" label={account.catalogs.menu} busy={account.busy}>
-              {(run) => <button type="button" onClick={() => run(account.catalogs!.open)}>{account.catalogs!.label}</button>}
+              {(run) => account.catalogs?.items.map(({ label, open }) =>
+                <button key={label} type="button" onClick={() => run(open)}>{label}</button>)}
             </CommandPopup>}
             {account.administration.length > 0 && <CommandPopup id="administration-actions"
               label={administrationMessages[locale].menu} busy={account.busy}>

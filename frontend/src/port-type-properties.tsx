@@ -1,11 +1,14 @@
-import { useRef, useState } from 'react';
-import type { PortType } from './library-api';
+import { useRef, useState, type MouseEvent } from 'react';
+import type { Action, MountType, PortType } from './library-api';
 import type { LibraryCopy } from './library-i18n';
 import { WorkspaceDialog } from './workspace-surfaces';
 
-export function PortTypeProperties({ row, error, copy, close, retry, restoreFocus }: {
-  row: PortType | null; error: boolean; copy: LibraryCopy;
+export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands }: {
+  row: PortType | MountType | null; error: boolean; copy: LibraryCopy;
   close: () => void; retry: () => void; restoreFocus: () => void;
+  commands?: { canDelete: boolean; blocked: boolean;
+    edit: (event: MouseEvent<HTMLButtonElement>, row: MountType) => void;
+    lifecycle: (event: MouseEvent<HTMLButtonElement>, row: MountType, action: Action) => void };
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const uuidField = useRef<HTMLInputElement>(null);
@@ -27,11 +30,13 @@ export function PortTypeProperties({ row, error, copy, close, retry, restoreFocu
       {row ? <dl>
         <dt>{copy.name}</dt><dd>{row.name}</dd>
         <dt>{copy.description}</dt><dd>{row.description || '—'}</dd>
-        <dt>{copy.medium}</dt><dd>{copy[row.medium === 'COPPER' ? 'copper' : 'fiber']}</dd>
-        <dt>{copy.cardinality}</dt><dd>{row.cardinality}</dd>
-        <dt>{copy.members}</dt><dd><ol aria-label={copy.members} tabIndex={0}>
-          {row.members.map((label, index) => <li key={index}>{label}</li>)}
-        </ol></dd>
+        {'members' in row && <>
+          <dt>{copy.medium}</dt><dd>{copy[row.medium === 'COPPER' ? 'copper' : 'fiber']}</dd>
+          <dt>{copy.cardinality}</dt><dd>{row.cardinality}</dd>
+          <dt>{copy.members}</dt><dd><ol aria-label={copy.members} tabIndex={0}>
+            {row.members.map((label, index) => <li key={index}>{label}</li>)}
+          </ol></dd>
+        </>}
         <dt>{copy.color}</dt><dd className="port-property-color">
           <span className="port-swatch" style={{ backgroundColor: row.color }} aria-hidden="true" />{row.color}
         </dd>
@@ -42,10 +47,19 @@ export function PortTypeProperties({ row, error, copy, close, retry, restoreFocu
           {clipboard && <p role="status">{copy[clipboard]}</p>}
         </dd>
       </dl> : <p role="status">{copy[error ? 'unavailable' : 'loading']}</p>}
-      {row && <p>{copy.noUsage}</p>}
+      {row && 'members' in row && <p>{copy.noUsage}</p>}
       <div className="workspace-actions">
         <button ref={closeButton} type="button" onClick={close}>{copy.closeProperties}</button>
         {error && <button type="button" onClick={retry}>{copy.retry}</button>}
+        {row && commands && <>
+          <button type="button" disabled={commands.blocked} onClick={(event) => commands.edit(event, row)}>{copy.edit}</button>
+          <button type="button" disabled={commands.blocked}
+            onClick={(event) => commands.lifecycle(event, row, row.active ? 'archive' : 'restore')}>
+            {copy[row.active ? 'archive' : 'restore']}
+          </button>
+          {commands.canDelete && <button type="button" disabled={commands.blocked}
+            onClick={(event) => commands.lifecycle(event, row, 'delete')}>{copy.delete}</button>}
+        </>}
       </div>
     </div>
   </WorkspaceDialog>;

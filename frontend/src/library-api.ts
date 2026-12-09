@@ -4,17 +4,30 @@ import type { PortOptionsQuery, PortQuery } from './port-type-query';
 
 export type LibraryRole = 'auditor' | 'operator' | 'administrator';
 export const libraryRoute = '/catalogs/port-types';
-export const libraryIntentKey = (login: string) => 'netmap.library.operation.' + login;
-export const hasPendingLibrary = (login: string) => readTrackedIntent(libraryIntentKey(login)) !== null;
-export type PortInput = {
-  name: string; description: string | null; color: string; medium: 'COPPER' | 'FIBER'; members: string[];
+export const catalogRoutes = {
+  'port-types': libraryRoute,
+  'module-port-types': '/catalogs/module-port-types',
+  'module-bay-types': '/catalogs/module-bay-types',
+} as const;
+export type Catalog = keyof typeof catalogRoutes;
+export type CatalogRoute = typeof catalogRoutes[Catalog];
+export const catalogs = Object.keys(catalogRoutes) as Catalog[];
+export const catalogForPath = (path: string) => catalogs.find((catalog) => catalogRoutes[catalog] === path);
+export const libraryIntentKey = (login: string, catalog: Catalog) =>
+  catalog === 'port-types' ? 'netmap.library.operation.' + login : 'netmap.library.' + catalog + '.operation.' + login;
+export const pendingLibrary = (login: string) =>
+  catalogs.find((catalog) => readTrackedIntent(libraryIntentKey(login, catalog)) !== null);
+export type MountInput = { name: string; description: string | null; color: string };
+export type MountType = MountInput & { id: string; revision: string; active: boolean };
+export type PortInput = MountInput & {
+  medium: 'COPPER' | 'FIBER'; members: string[];
 };
 export type PortType = PortInput & { id: string; revision: string; active: boolean; cardinality: number };
 export type Group = { group_id: string; name: string; role: LibraryRole | null; revision: string | null; protected: boolean };
 export type Page<T> = { items: T[]; next_cursor: string | null };
 export type Action = 'archive' | 'restore' | 'delete';
-export type Change = { action: 'create'; data: PortInput } |
-  { action: 'edit'; id: string; expected_revision: string; data: PortInput } |
+export type Change = { action: 'create'; data: PortInput | MountInput } |
+  { action: 'edit'; id: string; expected_revision: string; data: PortInput | MountInput } |
   { action: Action; id: string; expected_revision: string } |
   { action: 'assign'; group_id: string; expected_revision: string | null; role: LibraryRole | null };
 export type Outcome = {

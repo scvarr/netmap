@@ -10,7 +10,8 @@ from app.auth_models import ADMIN_GROUP_ID, AppGroup, LocalUser, SecurityEvent
 from app.auth_routes import Confirmation, Denied, Source, context_actor
 from app.auth_service import SignedIn, now
 from app.library_access import effective_library_role
-from app.library_models import ROLE_LEVEL, LibraryAssignment, LibraryRole, PortType
+from app.library_models import ROLE_LEVEL, LibraryAssignment, LibraryRole, ModuleBayType, ModulePortType, PortType
+from app.mount_type_query import MountModel, MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
 from app.port_type_query import NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, query_options, query_rows
 
 router = APIRouter(prefix="/auth/library")
@@ -21,14 +22,12 @@ MemberLabel = Annotated[str, StringConstraints(
 )]
 
 
-class PortTypeInput(BaseModel):
+class CatalogMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_LIMIT)]
     description: str | None = None
     color: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^#[0-9a-fA-F]{6}$")]
-    medium: Literal["COPPER", "FIBER"]
-    members: Annotated[list[MemberLabel], Field(min_length=1)]
 
     @field_validator("name", mode="before")
     @classmethod
@@ -42,17 +41,22 @@ class PortTypeInput(BaseModel):
             raise ValueError("NUL is not allowed")
         return value
 
+    @field_validator("color")
+    @classmethod
+    def normalize_color(cls, value: str) -> str:
+        return value.upper()
+
+
+class PortTypeInput(CatalogMetadata):
+    medium: Literal["COPPER", "FIBER"]
+    members: Annotated[list[MemberLabel], Field(min_length=1)]
+
     @field_validator("members")
     @classmethod
     def unique_members(cls, values: list[str]) -> list[str]:
         if len({value.casefold() for value in values}) != len(values):
             raise ValueError("Member designations must be unique")
         return values
-
-    @field_validator("color")
-    @classmethod
-    def normalize_color(cls, value: str) -> str:
-        return value.upper()
 
 
 class PortTypeDocument(PortTypeInput):
@@ -66,6 +70,24 @@ class PortTypeDocument(PortTypeInput):
 
 class PortTypePage(BaseModel):
     items: list[PortTypeDocument]
+    total: int
+    page: int
+    size: int
+    page_sizes: tuple[int, ...] = PAGE_SIZES
+    has_any: bool
+    duplicate_names: list[str]
+
+
+class MountTypeDocument(CatalogMetadata):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    active: bool
+    revision: UUID
+
+
+class MountTypePage(BaseModel):
+    items: list[MountTypeDocument]
     total: int
     page: int
     size: int
@@ -114,6 +136,24 @@ class Assign(Confirmation):
 
 
 Change = Annotated[Create | Edit | Lifecycle | Assign, Body(discriminator="action")]
+
+
+class MountCreate(Confirmation):
+    action: Literal["create"]
+    data: CatalogMetadata
+
+
+class MountEdit(Target):
+    action: Literal["edit"]
+    data: CatalogMetadata
+
+
+MountChange = Annotated[MountCreate | MountEdit | Lifecycle, Body(discriminator="action")]
+MountCatalog = Literal["module-port-types", "module-bay-types"]
+MOUNT_MODELS: dict[MountCatalog, MountModel] = {
+    "module-port-types": ModulePortType,
+    "module-bay-types": ModuleBayType,
+}
 
 
 class Outcome(BaseModel):
@@ -285,11 +325,17 @@ def apply_port_change(db: Session, change: Create | Edit | Lifecycle) -> tuple[O
 
 @router.post("/operations", response_model=Outcome)
 def change_library(request: Request, source: Source, change: Change) -> Outcome:
+    return record_library_change(request, change)
+
+
+def record_library_change(request: Request, change: Change | MountChange, catalog: MountCatalog | None = None) -> Outcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
         # Shared with membership, account and application admission writes, through audit commit.
         actor = context_actor(db, request, lock_access=True)
         require_role(db, actor, required_role(change.action))
         intent = change.model_dump(mode="json", exclude={"operation_id"})
+        if catalog is not None:
+            intent["catalog"] = catalog
         event = own_library_event(db, actor, change.operation_id)
         if event is not None:
             require_role(db, actor, required_role(event.library_change["intent"]["action"]))
@@ -297,8 +343,12 @@ def change_library(request: Request, source: Source, change: Change) -> Outcome:
                 raise Denied("intent_conflict", 409, actor)
             return Outcome.model_validate(event.library_change["outcome"])
 
-        outcome, before, after = (apply_assignment(db, change) if isinstance(change, Assign)
-                                  else apply_port_change(db, change))
+        if isinstance(change, Assign):
+            outcome, before, after = apply_assignment(db, change)
+        elif catalog is not None:
+            outcome, before, after = apply_mount_change(db, MOUNT_MODELS[catalog], change)
+        else:
+            outcome, before, after = apply_port_change(db, change)
         target = change.group_id if isinstance(change, Assign) else getattr(change, "id", outcome.id)
         db.add(SecurityEvent(
             at=now(), kind=AUDIT_KIND, actor_id=actor.user.id, subject_id=target,
@@ -313,3 +363,69 @@ def change_library(request: Request, source: Source, change: Change) -> Outcome:
                 # request; do not expose the protected outcome under the resulting authority.
                 return Outcome(status="unknown")
         return outcome
+
+
+def mount_facts(row: ModulePortType | ModuleBayType) -> dict:
+    return MountTypeDocument.model_validate(row).model_dump(mode="json")
+
+
+def apply_mount_change(db: Session, model: MountModel, change: MountChange):
+    if isinstance(change, MountCreate):
+        row = model(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
+        db.add(row)
+        return Outcome(status="applied", id=row.id, action=change.action), None, mount_facts(row)
+    row = db.get(model, change.id)
+    if row is None:
+        return Outcome(status="missing_target"), None, None
+    before = mount_facts(row)
+    if row.revision != change.expected_revision:
+        return Outcome(status="revision_conflict"), before, before
+    if (change.action == "archive" and not row.active) or (change.action == "restore" and row.active):
+        return Outcome(status="invalid_state"), before, before
+    outcome = Outcome(status="applied", id=row.id, action=change.action)
+    if isinstance(change, MountEdit):
+        row.name = change.data.name
+        row.description = change.data.description
+        row.color = change.data.color
+    elif change.action == "delete":
+        db.delete(row)
+        return outcome, before, None
+    else:
+        row.active = change.action == "restore"
+    row.revision = uuid4()
+    return outcome, before, mount_facts(row)
+
+
+@router.post("/{catalog}/query")
+def list_mount_types(request: Request, source: Source, catalog: MountCatalog, query: MountRowsQuery) -> MountTypePage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        rows, total, page, has_any, duplicate_names = mount_rows(db, MOUNT_MODELS[catalog], query)
+        return MountTypePage(items=[MountTypeDocument.model_validate(row) for row in rows],
+                             total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
+
+
+@router.post("/{catalog}/options")
+def list_mount_type_options(request: Request, source: Source, catalog: MountCatalog,
+                            query: MountOptionsQuery) -> OptionsPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        return mount_options(db, MOUNT_MODELS[catalog], query)
+
+
+@router.get("/{catalog}/{mount_type_id}")
+def read_mount_type(request: Request, source: Source, catalog: MountCatalog, mount_type_id: UUID) -> MountTypeDocument:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        row = db.get(MOUNT_MODELS[catalog], mount_type_id)
+        if row is None:
+            raise Denied("mount_type_missing", 404, actor)
+        return MountTypeDocument.model_validate(row)
+
+
+@router.post("/{catalog}/operations", response_model=Outcome)
+def change_mount_type(request: Request, source: Source, catalog: MountCatalog, change: MountChange) -> Outcome:
+    return record_library_change(request, change, catalog)

@@ -393,8 +393,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .administration-toolbar button { flex: none; }
 .library-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-inline-start: auto; }
 .library-filters input { width: auto; flex: 1 1 auto; }
-.port-type-table tbody :is(td, th) { padding-block: 0; height: var(--control); }
-.port-type-table tr[data-selected="true"] { background: var(--over); }
+:is(.port-type-table, .mount-type-table) tbody :is(td, th) { padding-block: 0; height: var(--control); }
+:is(.port-type-table, .mount-type-table) tr[data-selected="true"] { background: var(--over); }
 .column-filter-trigger {
   display: flex;
   align-items: center;
@@ -488,7 +488,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   block-size: var(--control);
 }
 .catalog-icon-button svg { width: var(--command-icon); height: var(--command-icon); }
-.port-type-table button[aria-disabled="true"] { cursor: default; opacity: .72; }
+:is(.port-type-table, .mount-type-table) button[aria-disabled="true"] { cursor: default; opacity: .72; }
 .port-description {
   position: fixed;
   inset: auto;
