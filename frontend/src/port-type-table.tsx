@@ -78,10 +78,7 @@ export function PortTypeTable({ rows, selected, copy, canWrite, canAdminister, l
 }) {
   const names = new Map<string, number>();
   for (const row of rows) names.set(row.name, (names.get(row.name) ?? 0) + 1);
-  return <table className="port-type-table">
-    <colgroup><col className="port-name-column" /><col className="port-medium" /><col />
-      <col className="port-count" /><col className="port-state" />
-      {canWrite && <col className="port-commands" data-admin={canAdminister} />}</colgroup>
+  return <table className="compact-table port-type-table">
     <thead><tr>{(['name', 'medium', 'members', 'cardinality', 'state'] as const).map((field) =>
       field === 'members' ? <th key={field} scope="col">{copy[field]}</th>
         : <PortHeader key={field} field={field} copy={copy} controls={controls} />)}
@@ -110,7 +107,7 @@ export function PortTypeTable({ rows, selected, copy, canWrite, canAdminister, l
         <td><span className="port-members">{row.members.slice(0, 3).join(', ')}{remaining > 0 && ` … (+${remaining})`}</span></td>
         <td>{row.cardinality}</td>
         <td>{copy[row.active ? 'activeStatus' : 'archivedStatus']}</td>
-        {canWrite && <td><div className="catalog-row-actions">
+        {canWrite && <td><div className="compact-table-actions catalog-row-actions">
           {actions.map((action) => {
             const label = copy[action] + ' · ' + target;
             return <button key={action} type="button" className="catalog-icon-button" aria-label={label} title={label}

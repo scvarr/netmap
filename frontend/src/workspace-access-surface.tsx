@@ -168,6 +168,29 @@ export function WorkspaceAccessSurface({ context, workspaceId, copy, onDenied, o
         aria-label={copy.searchAssignments} placeholder={copy.searchAssignments}
         onChange={(event) => setFilter(event.target.value)} />
     </div>
+    <div className="compact-table-scroll" role="region" aria-label={copy.access} tabIndex={0}>
+      <table className="compact-table">
+      <caption className="sr-only">{copy.access}</caption>
+      <thead><tr><th scope="col">{copy.group}</th><th scope="col">{copy.groupType}</th>
+        <th scope="col">{copy.role}</th><th scope="col">{copy.action}</th></tr></thead>
+      <tbody aria-busy={loading}>
+        {rows?.map((row) => <tr key={row.group.id}>
+          <th scope="row" title={row.group.id} aria-description={row.group.id}>
+            <span className="compact-table-text">{row.group.name}</span></th>
+          <td>{groupType(row.group)}</td><td>{copy[row.role]}</td>
+          <td><div className="compact-table-actions">
+            <button type="button" aria-disabled={blocked || undefined} onClick={(event) => {
+              if (!blocked) setEditor({ action: 'change', assignment: row, trigger: event.currentTarget });
+            }}>{copy.changeRole}</button>
+            <button type="button" aria-disabled={blocked || undefined} onClick={(event) => {
+              if (!blocked) setEditor({ action: 'revoke', assignment: row, trigger: event.currentTarget });
+            }}>{copy.revokeRole}</button>
+          </div></td>
+        </tr>)}
+      </tbody>
+    </table></div>
+    {(rows?.length === 0 || (rows === null && loading)) &&
+      <p role="status">{rows ? copy.noAssignments : copy.loading}</p>}
     {(feedback || failed || tracking) && <div className="workspace-notice notice" role="status">
       <span>{failed ? (feedback === 'changeApplied' ? copy.appliedRefreshFailed : copy.unavailable)
         : feedback ? copy[feedback] : running ? copy.creating : copy.unknown}</span>
@@ -183,27 +206,6 @@ export function WorkspaceAccessSurface({ context, workspaceId, copy, onDenied, o
         }}>{copy.stopTracking}</button>
       </>}
     </div>}
-    <div className="administration-table"><table>
-      <caption className="sr-only">{copy.access}</caption>
-      <thead><tr><th scope="col">{copy.group}</th><th scope="col">{copy.groupType}</th>
-        <th scope="col">{copy.role}</th><th scope="col">{copy.action}</th></tr></thead>
-      <tbody aria-busy={loading}>
-        {rows?.map((row) => <tr key={row.group.id}>
-          <th scope="row" title={row.group.id}>{row.group.name}</th>
-          <td>{groupType(row.group)}</td><td>{copy[row.role]}</td>
-          <td><div className="administration-row-actions">
-            <button type="button" aria-disabled={blocked || undefined} onClick={(event) => {
-              if (!blocked) setEditor({ action: 'change', assignment: row, trigger: event.currentTarget });
-            }}>{copy.changeRole}</button>
-            <button type="button" aria-disabled={blocked || undefined} onClick={(event) => {
-              if (!blocked) setEditor({ action: 'revoke', assignment: row, trigger: event.currentTarget });
-            }}>{copy.revokeRole}</button>
-          </div></td>
-        </tr>)}
-        {(rows?.length === 0 || (rows === null && loading)) &&
-          <tr><td colSpan={4}>{rows ? copy.noAssignments : copy.loading}</td></tr>}
-      </tbody>
-    </table></div>
     {editor && <AssignmentDialog editor={editor} copy={copy} context={context} base={base} denied={denied}
       close={() => setEditor(null)} submit={(change) => void submit(change)}
       restoreFocus={() => {

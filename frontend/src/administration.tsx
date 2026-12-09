@@ -206,26 +206,14 @@ export function Administration({ section, login, context, locale, filter, setFil
       {section === 'groups' && allowed('app.groups.manage') && <button className="primary" type="button" disabled={blocked}
         onClick={(event) => openEditor({ action: 'create_group' }, event.currentTarget)}>{copy.createGroup}</button>}
     </div>
-    {loading && <p role="status">{operation ? copy.saving : copy.loading}</p>}
-    {feedback && <div className="notice administration-notice" role="status">
-      <span>{copy[feedback]}</span>
-      {(operation || !snapshot) && <button type="button" disabled={loading}
-        onClick={() => void reconcile()}>{copy.retry}</button>}
-      {operation && feedback === 'unknown' && <button type="button" disabled={loading} onClick={() => {
-        if (ownsIntent(operation)) {
-          forgetIntent(operation);
-          setFeedback(null);
-        }
-      }}>{copy.dismiss}</button>}
-    </div>}
-    {snapshot && <div className="administration-table" role="region" aria-label={sectionName} tabIndex={0}>
-      {section === 'users' ? <table>
+    {snapshot && <div className="compact-table-scroll" role="region" aria-label={sectionName} tabIndex={0}>
+      {section === 'users' ? <table className="compact-table">
         <caption className="sr-only">{copy.users}</caption>
         <thead><tr><th scope="col">{copy.login}</th><th scope="col">{copy.status}</th>
           <th scope="col">{copy.actions}</th></tr></thead>
         <tbody>
           {users.map((user) => <tr key={user.id}>
-            <th scope="row">{user.login}</th>
+            <th scope="row"><span className="compact-table-text">{user.login}</span></th>
             <td>{user.enabled ? copy.enabled : copy.disabled}
               {user.must_change_password && <small>{copy.changeRequired}</small>}
               {user.protected && <small>{copy.protected}</small>}</td>
@@ -235,21 +223,20 @@ export function Administration({ section, login, context, locale, filter, setFil
                 {user.enabled ? copy.disable : copy.enable}
               </button>}</td>
           </tr>)}
-          {!users.length && <tr><td colSpan={3}>{copy.empty}</td></tr>}
         </tbody>
-      </table> : <table className="administration-groups">
+      </table> : <table className="compact-table">
         <caption className="sr-only">{copy.groups}</caption>
         <thead><tr><th scope="col">{copy.name}</th><th scope="col">{copy.type}</th>
           <th scope="col">{copy.members}</th><th scope="col">{copy.access}</th>
           <th scope="col">{copy.workspaceCreate}</th><th scope="col">{copy.actions}</th></tr></thead>
         <tbody>
           {groups.map((group) => <tr key={group.id}>
-            <th scope="row">{group.name}</th>
+            <th scope="row"><span className="compact-table-text">{group.name}</span></th>
             <td>{group.personal ? copy.personal : copy.ordinary}
               {group.administrative && <small>{copy.administrative}</small>}</td>
             <td>{group.members.length}</td><td>{group.app_access ? copy.signInAllowed : copy.signInForbidden}</td>
             <td>{group.workspace_create ? copy.granted : copy.revoked}</td>
-            <td><div className="administration-row-actions">
+            <td><div className="compact-table-actions">
               {!group.protected && !group.administrative && <>
                 {!group.personal && allowed('app.membership.manage') && <button type="button" disabled={blocked}
                   onClick={(event) => openEditor({ action: 'set_membership', group }, event.currentTarget)}>
@@ -266,9 +253,21 @@ export function Administration({ section, login, context, locale, filter, setFil
               </>}
             </div></td>
           </tr>)}
-          {!groups.length && <tr><td colSpan={6}>{copy.empty}</td></tr>}
         </tbody>
       </table>}
+    </div>}
+    {snapshot && !(section === 'users' ? users.length : groups.length) && <p role="status">{copy.empty}</p>}
+    {loading && <p role="status">{operation ? copy.saving : copy.loading}</p>}
+    {feedback && <div className="notice administration-notice" role="status">
+      <span>{copy[feedback]}</span>
+      {(operation || !snapshot) && <button type="button" disabled={loading}
+        onClick={() => void reconcile()}>{copy.retry}</button>}
+      {operation && feedback === 'unknown' && <button type="button" disabled={loading} onClick={() => {
+        if (ownsIntent(operation)) {
+          forgetIntent(operation);
+          setFeedback(null);
+        }
+      }}>{copy.dismiss}</button>}
     </div>}
     {editor && snapshot && <AdministrationDialog editor={editor} users={snapshot.users} copy={copy}
       canGrantAccess={snapshot.permissions.includes('app.assignments.manage')}

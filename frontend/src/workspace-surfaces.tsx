@@ -392,33 +392,32 @@ export function WorkspaceDirectory({ visible, context, copy, filter, setFilter, 
         <option value="all">{copy.allNetworks}</option>
       </select>
     </div>
-    {failed && <div className="workspace-notice notice error" role="status">
-      {copy.unavailable}<button type="button" onClick={() => setRetry(retry + 1)}>{copy.retry}</button>
-    </div>}
-    <div className="administration-table"><table>
+    <div className="compact-table-scroll" role="region" aria-label={copy.networks} tabIndex={0}>
+      <table className="compact-table">
       <caption className="sr-only">{copy.networks}</caption>
-      <colgroup><col className="workspace-name-column" /><col /><col className="workspace-state-column" />
-        <col className="workspace-actions-column" /></colgroup>
       <thead><tr><th scope="col">{copy.name}</th><th scope="col">{copy.description}</th>
         <th scope="col">{copy.state}</th><th scope="col">{copy.action}</th></tr></thead>
       <tbody aria-busy={loading}>{results?.items.map((workspace) => <tr key={workspace.id} data-workspace-id={workspace.id}>
-        <th scope="row"><button className="command network-link" type="button" disabled={busy}
+        <th scope="row"><button className="command network-link compact-table-text" type="button" disabled={busy}
           title={workspace.id} aria-description={workspace.id}
           onClick={() => open(workspace.id)}>{workspace.name}
           {identifiers.has(workspace.id) && <> <span className="workspace-identifier">[{identifiers.get(workspace.id)}]</span></>}
         </button></th>
-        <td className="network-description">{workspace.description}</td>
+        <td><span className="compact-table-text network-description">{workspace.description}</span></td>
         <td><WorkspaceStatus copy={copy} active={workspace.active} /></td>
-        <td><div className="workspace-actions">
+        <td><div className="compact-table-actions">
           <button type="button" disabled={busy} onClick={() => open(workspace.id)}>{copy.open}</button>
           {workspace.can_edit_metadata && <button type="button" disabled={blocked}
             onClick={(event) => edit(workspace, event.currentTarget)}>{copy.edit}</button>}
         </div></td>
       </tr>)}
-      {results?.items.length === 0 && !loading && <tr><td colSpan={4}>{copy.empty}</td></tr>}
-      {!results?.items.length && loading && <tr><td colSpan={4}>{copy.loading}</td></tr>}
       </tbody>
     </table></div>
+    {!results?.items.length && loading && <p role="status">{copy.loading}</p>}
+    {results?.items.length === 0 && !loading && <p role="status">{copy.empty}</p>}
+    {failed && <div className="workspace-notice notice error" role="status">
+      {copy.unavailable}<button type="button" onClick={() => setRetry(retry + 1)}>{copy.retry}</button>
+    </div>}
     {visible && editing && <WorkspaceDialog title={editing.workspace ? copy.edit : copy.create}
       restoreFocus={() => {
         if (!search.current?.closest('[hidden]')) {

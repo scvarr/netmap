@@ -423,23 +423,14 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
           }} />
       </div>
     </div>
-    <div className="workspace-actions library-feedback" role="status">
-      {notice && copy[notice]} {loading && copy.loading} {running && copy.working}
-      {listError && <button type="button" onClick={() => setVersion(version + 1)}>{copy.retry}</button>}
-      {operation && <>
-        <button type="button" disabled={running || !canWrite} onClick={() => void checkOutcome(operation)}>{copy.check}</button>
-        <button type="button" disabled={running} onClick={() => {
-          removeTrackedIntent(key, operation); setOperation(null);
-        }}>{copy.forget}</button>
-      </>}
-    </div>
-    <div ref={table} className="administration-table" aria-busy={loading}
-      role={groups ? undefined : 'region'} aria-label={groups ? undefined : copy.title}
-      tabIndex={groups ? undefined : 0}>
-      {groups ? <table>
+    <div ref={table} className="compact-table-scroll" aria-busy={loading}
+      role="region" aria-label={groups ? copy.access : copy.title} tabIndex={0}>
+      {groups ? <table className="compact-table">
         <thead><tr><th scope="col">{copy.group}</th><th scope="col">{copy.role}</th><th scope="col"><span className="sr-only">{copy.assign}</span></th></tr></thead>
         <tbody>{groupPage?.items.map((group) => <tr key={group.group_id}>
-          <th scope="row">{group.name}<small>{group.group_id}</small></th><td>{copy[group.role ?? 'none']}</td>
+          <th scope="row"><span className="compact-table-text">{group.name}</span>
+            <small className="compact-table-text compact-table-identifier">{group.group_id}</small></th>
+          <td>{copy[group.role ?? 'none']}</td>
           <td><button type="button" disabled={editBlocked || group.protected} onClick={(event) =>
             open(event, { kind: 'group', group, selection: group.role })}>{copy.assign}</button></td>
         </tr>)}</tbody>
@@ -453,8 +444,18 @@ export function LibrarySurface({ context, login, role, locale, visible, onSessio
         } }}
         openProperties={choose} edit={openPort}
         lifecycle={(event, row, action) => open(event, { kind: 'lifecycle', row, action })} />}
-      {!loading && !listError && (groups ? groupPage?.items.length === 0 : page?.total === 0) &&
-        <p role="status">{groups ? copy.empty : copy[page?.has_any ? 'noMatches' : 'emptyCatalog']}</p>}
+    </div>
+    {!loading && !listError && (groups ? groupPage?.items.length === 0 : page?.total === 0) &&
+      <p role="status">{groups ? copy.empty : copy[page?.has_any ? 'noMatches' : 'emptyCatalog']}</p>}
+    <div className="workspace-actions" role="status">
+      {notice && copy[notice]} {loading && copy.loading} {running && copy.working}
+      {listError && <button type="button" onClick={() => setVersion(version + 1)}>{copy.retry}</button>}
+      {operation && <>
+        <button type="button" disabled={running || !canWrite} onClick={() => void checkOutcome(operation)}>{copy.check}</button>
+        <button type="button" disabled={running} onClick={() => {
+          removeTrackedIntent(key, operation); setOperation(null);
+        }}>{copy.forget}</button>
+      </>}
     </div>
     {groups ? <div className="workspace-actions">
       <button type="button" disabled={loading || !groupCursors.length} onClick={() =>

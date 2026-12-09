@@ -21,6 +21,10 @@
   --workspace-archived: #785618;
   --radius: 5px;
   --control: 36px;
+  --table-name-limit: 24rem;
+  --table-description-limit: 28rem;
+  --table-identifier-limit: 18rem;
+  --table-members-limit: 16rem;
   color-scheme: light;
   color: var(--text);
   background: var(--canvas);
@@ -328,28 +332,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   align-self: center;
 }
 .workspace-access .administration-toolbar input { margin-inline-start: auto; }
-.workspace-access .administration-row-actions button { white-space: normal; }
-.workspace-access th, .workspace-access td { overflow-wrap: anywhere; }
 .workspace-properties > label + label { margin-block-start: var(--space); }
 .workspace-directory .primary, .workspace-actions .primary { flex: none; }
 .workspace-directory .workspace-search { margin-inline-start: auto; min-inline-size: 0; }
 .workspace-directory .workspace-state-filter { appearance: auto; min-height: var(--command-height); }
-.workspace-directory table { table-layout: fixed; }
-.workspace-name-column { width: 35%; }
-.workspace-state-column { width: 19%; }
-.workspace-actions-column { width: clamp(8rem, 29%, 19rem); }
-.workspace-directory th, .workspace-directory td { overflow-wrap: anywhere; }
-.workspace-directory .network-link { text-align: start; hyphens: auto; overflow-wrap: anywhere; }
-.workspace-directory .workspace-actions { gap: var(--gap); }
+.workspace-directory .network-link { display: inline-block; text-align: start; }
 @media (max-width: 28rem) {
   .workspace-directory .workspace-search, .workspace-access .administration-toolbar input { flex-basis: 100%; }
-  .workspace-name-column { width: 25%; }
-  .workspace-state-column { width: 22%; }
-  .workspace-actions-column { width: 32%; }
-  .workspace-directory table :is(th, td) { padding-inline: var(--gap); }
-  .workspace-directory .workspace-actions button { overflow-wrap: normal; }
 }
-.network-description { white-space: pre-wrap; }
 .workspace-map:not([hidden]) { flex: 1; display: grid; place-items: center; color: var(--muted); padding: var(--space); }
 .workspace-properties, .workspace-editor { --control: var(--command-height); --radius: var(--desktop-radius); }
 .workspace-properties { width: min(100%, 28rem); padding: var(--space); }
@@ -387,13 +377,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   --control: var(--command-height);
 }
 .administration {
-  --group-table-min-width: 36rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space);
   padding: var(--space);
   background: var(--surface);
 }
-.administration-toolbar, .administration-row-actions, .administration-notice {
+.administration-toolbar, .administration-notice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -403,14 +393,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .administration-toolbar button { flex: none; }
 .library-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-inline-start: auto; }
 .library-filters input { width: auto; flex: 1 1 auto; }
-.library-feedback { min-block-size: 1lh; }
-.library-catalog small { overflow-wrap: anywhere; }
-.port-type-table { table-layout: fixed; min-inline-size: calc(27 * var(--control)); }
-.port-type-table .port-name-column { width: 36%; }
-.port-type-table .port-medium { width: calc(4 * var(--control)); }
-.port-type-table .port-count, .port-type-table .port-state { width: calc(4.5 * var(--control)); }
-.port-type-table .port-commands { width: calc(2 * var(--control) + 2 * var(--space)); }
-.port-type-table .port-commands[data-admin="true"] { width: calc(3 * var(--control) + 2 * var(--space)); }
 .port-type-table tbody :is(td, th) { padding-block: 0; height: var(--control); }
 .port-type-table tr[data-selected="true"] { background: var(--over); }
 .column-filter-trigger {
@@ -430,6 +412,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   fill: none;
   stroke: currentColor;
 }
+.column-filter-trigger span[aria-hidden="true"] { flex: 0 0 1em; text-align: center; }
 .column-filter-trigger[data-filtered="true"] svg { fill: var(--focus); stroke: var(--focus); }
 .column-filter {
   position: fixed;
@@ -471,7 +454,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .table-pagination { gap: var(--space); }
 .table-pagination label { display: flex; align-items: center; gap: var(--gap); }
 .table-page-buttons button[aria-disabled="true"]:not([aria-current="page"]) { opacity: .65; }
-.port-title, .catalog-row-actions, .port-property-color { display: flex; align-items: center; }
+.port-title, .port-property-color { display: flex; align-items: center; }
 .port-title, .port-property-color { gap: var(--gap); }
 .port-swatch {
   display: inline-block;
@@ -489,13 +472,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 .port-name {
   min-inline-size: 0;
-  max-inline-size: 100%;
+  max-inline-size: var(--table-name-limit);
   text-align: start;
   font-weight: 400;
 }
 .port-name, .port-members { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .port-name:hover:not(:disabled) { background: transparent; text-decoration: underline; }
-.port-members { display: block; }
+.port-members { display: block; max-inline-size: var(--table-members-limit); }
 .port-identifier { flex: none; font-variant-numeric: tabular-nums; }
 .catalog-icon-button {
   display: inline-grid;
@@ -528,7 +511,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .port-properties :is(dt, dd) { margin: 0; overflow-wrap: anywhere; }
 .port-properties dd { min-width: 0; white-space: pre-wrap; }
 .port-properties ol { margin: 0; padding-inline-start: calc(3 * var(--space)); max-block-size: 8lh; overflow: auto; }
-.port-properties :focus-visible, .port-description:focus-visible, .library-catalog .administration-table:focus-visible {
+.port-properties :focus-visible, .port-description:focus-visible, .compact-table-scroll:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -545,17 +528,25 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .color-palette button { width: var(--control); padding: 0; border-color: var(--control-border); }
 .color-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--surface); outline: 1px solid var(--text); }
 .color-palette button:focus-visible { outline: 2px solid var(--focus); }
-.administration-table { overflow-x: auto; }
-.administration table { width: 100%; border-collapse: collapse; text-align: start; }
-.administration-groups { min-width: var(--group-table-min-width); }
-.administration-row-actions button { white-space: nowrap; }
-.administration td, .administration th {
+.compact-table-scroll { min-inline-size: 0; overflow-x: auto; }
+.compact-table { inline-size: max-content; border-collapse: collapse; white-space: nowrap; }
+.compact-table :is(td, th) {
   text-align: start;
   padding: var(--gap) var(--space);
   border-bottom: 1px solid var(--border);
 }
-.administration th[scope="row"] { overflow-wrap: anywhere; }
-.administration tbody tr:hover, .administration tbody tr:focus-within { background: var(--over); }
+.compact-table tbody tr:is(:hover, :focus-within) { background: var(--over); }
+.compact-table-text {
+  display: block;
+  max-inline-size: var(--table-name-limit);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.compact-table .network-description { max-inline-size: var(--table-description-limit); white-space: pre-wrap; }
+.compact-table .compact-table-identifier { max-inline-size: var(--table-identifier-limit); }
+.compact-table-actions { display: flex; align-items: center; gap: var(--gap); }
+.compact-table-actions > button { flex: none; white-space: nowrap; }
+.compact-table-actions.catalog-row-actions { gap: 0; }
 .administration small { display: block; color: var(--muted); font-size: 12px; }
 .administration-dialog {
   max-inline-size: min(28rem, calc(100% - 2 * var(--space)));
