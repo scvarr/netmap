@@ -1,10 +1,10 @@
 # R02 — предметные справочники и конструкторы
 
-**2026-12-09 · R01, R02-01, FN-064 и R02-02A CLOSED/ACCEPTED, R02 и G2 OPEN.** Main на границе: `3af0661e9232c00d7072312b3bfb2403e67c5829`. HEAD обеих веток проверять при восстановлении.
+**2026-12-09 · R01, R02-01, FN-064, R02-02A и R02-02B CLOSED/ACCEPTED, R02 и G2 OPEN.** Main на границе: `f3ed8e5a8f4459ad18e2b8ef58b6ed7a32801ce6`. HEAD обеих веток проверять при восстановлении.
 
 ## Активный срез
 
-**R02-02A CLOSED/ACCEPTED.** [Контракт и итог](02a-mount-types.md). База `d0501d22ae1c3a73d23d5df57c190845036d600e`, итог `3af0661e9232c00d7072312b3bfb2403e67c5829`; merge проверен, пользователь подтвердил визуальную приёмку и штатную БД `g2_0012 (head)`. Удаление ветки R02-02A и пересборка GitNexus подтверждены пользователем; отсутствие удалённой ветки проверено. **R02-02B — контракт согласован, реализация не начата.** [Контракт и AC-01–13](02b-mount-families-form-factors.md). База `3af0661e9232c00d7072312b3bfb2403e67c5829`, ветка `feat/r02-02b-form-factors` (создаёт пользователь). Затем R02-02C, R02-02D и R02-03. FN-064 CLOSED/ACCEPTED: [контракт и итог](fn-064-compact-tables.md), удаление ветки и пересборка индекса подтверждены. R02-01 CLOSED/ACCEPTED: [контракт](01-port-types.md), [UI](01-port-types-ui.md), [запросы и итог](01-port-types-query.md). FN-065 остаётся PLANNED до переноса в AGENTS.md.
+**R02-02A CLOSED/ACCEPTED.** [Контракт и итог](02a-mount-types.md). База `d0501d22ae1c3a73d23d5df57c190845036d600e`, итог `3af0661e9232c00d7072312b3bfb2403e67c5829`; merge проверен, пользователь подтвердил визуальную приёмку и штатную БД `g2_0012 (head)`. Удаление ветки R02-02A и пересборка GitNexus подтверждены пользователем; отсутствие удалённой ветки проверено. **R02-02B CLOSED/ACCEPTED.** [Контракт и итог](02b-mount-families-form-factors.md). База `3af0661e9232c00d7072312b3bfb2403e67c5829`, итог `f3ed8e5a8f4459ad18e2b8ef58b6ed7a32801ce6`; merge проверен, штатная БД `g2_0013 (head)` подтверждена пользователем. Удаление ветки и пересборка GitNexus ожидают подтверждения. Следующий срез — согласование R02-02C (LocationType и CableType), затем R02-02D и R02-03. FN-064 CLOSED/ACCEPTED: [контракт и итог](fn-064-compact-tables.md), удаление ветки и пересборка индекса подтверждены. R02-01 CLOSED/ACCEPTED: [контракт](01-port-types.md), [UI](01-port-types-ui.md), [запросы и итог](01-port-types-query.md). FN-065 остаётся PLANNED до переноса в AGENTS.md.
 
 ## Предварительная линейная последовательность
 
@@ -13,7 +13,7 @@
 | R02-01 · CLOSED/ACCEPTED | Общая библиотека и PortType: независимые библиотечные полномочия, первый защищённый справочник, UI. |
 | FN-064 · CLOSED/ACCEPTED | [Контракт и итог](fn-064-compact-tables.md): общая компактная компоновка шести таблиц, отдельный UX-срез. |
 | R02-02A · CLOSED/ACCEPTED | [ModulePortType и ModuleBayType](02a-mount-types.md); самостоятельные справочники механических мест, T-11. |
-| R02-02B · согласовано | [Монтажные семейства и форм-факторы](02b-mount-families-form-factors.md); точные номинальные размеры, защита реальной зависимости, T-11. |
+| R02-02B · CLOSED/ACCEPTED | [Монтажные семейства и форм-факторы](02b-mount-families-form-factors.md); точные номинальные размеры, защита реальной зависимости, T-11. |
 | R02-02C | LocationType и CableType; отдельный контракт перед веткой, T-11/12. |
 | R02-02D · согласовано направление | Общесистемная физическая совместимость PortType, разрешённые пары, редактор и нормативная корректировка CA-13; до потребителей коммутации. |
 | R02-03 | Конструктивные ревизии и трансиверы: первый неграфический конструктор, draft/review/publish, immutable ревизии, зависимости; T-10/11/14/24. |
@@ -29,9 +29,9 @@
 ## Источники и основание
 
 - [Итог R01](../r01/README.md): 14 milestones приняты и объединены; штатный PostgreSQL `g2_0009 (head)` подтверждён пользователем. Доступ, lifecycle, подтверждённые операции и каркас Workbench готовы; на границе R01 предметный runtime ещё не был реализован.
-- Нормативный источник — актуальный main: [CURRENT](https://github.com/scvarr/netmap/blob/3af0661e9232c00d7072312b3bfb2403e67c5829/docs/PROJECT_STATE.md), [BACKLOG](https://github.com/scvarr/netmap/blob/3af0661e9232c00d7072312b3bfb2403e67c5829/docs/BACKLOG.md), [индекс контрактов](https://github.com/scvarr/netmap/blob/3af0661e9232c00d7072312b3bfb2403e67c5829/docs/README.md). Читать AGENTS.md и применимые разделы 03-catalogs, 03-editors, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, технические OPEN и приёмку.
+- Нормативный источник — актуальный main: [CURRENT](https://github.com/scvarr/netmap/blob/f3ed8e5a8f4459ad18e2b8ef58b6ed7a32801ce6/docs/PROJECT_STATE.md), [BACKLOG](https://github.com/scvarr/netmap/blob/f3ed8e5a8f4459ad18e2b8ef58b6ed7a32801ce6/docs/BACKLOG.md), [индекс контрактов](https://github.com/scvarr/netmap/blob/f3ed8e5a8f4459ad18e2b8ef58b6ed7a32801ce6/docs/README.md). Читать AGENTS.md и применимые разделы 03-catalogs, 03-editors, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, технические OPEN и приёмку.
 - [DEC-03](../g2-decomposition/03-domain-core.md), [DEC-06](../g2-decomposition/06-linear-roadmap.md), [TECH-01](../tech-01/README.md) — ориентиры, не замена main. [FIELD_NOTES](../FIELD_NOTES.md) — актуальный перечень незавершённых замечаний и единственный источник счётчика; читать релевантные диапазоны.
-- Проверены HEAD и дерево main, ключевые части auth, local administration, Workspace access, lifecycle и маршрутов; основание пригодно, отдельной подготовительной серии не нужно. Библиотечная область требует расширения защиты делегирования и косвенного повышения прав. Аудит и намерения переиспользовать у потребителя. Локальные тесты, Docker, индекс GitNexus и замеры координатор не запускал. CURRENT/BACKLOG актуализировать при следующей документационной сверке: R01, R02-01, FN-064 и R02-02A объединены, штатный g2_0012 подтверждён.
+- Проверены HEAD и дерево main, ключевые части auth, local administration, Workspace access, lifecycle и маршрутов; основание пригодно, отдельной подготовительной серии не нужно. Библиотечная область требует расширения защиты делегирования и косвенного повышения прав. Аудит и намерения переиспользовать у потребителя. Локальные тесты, Docker, индекс GitNexus и замеры координатор не запускал. CURRENT/BACKLOG актуализировать при следующей документационной сверке: R01, R02-01, FN-064, R02-02A и R02-02B объединены, штатный g2_0013 подтверждён.
 
 При ближайшей документационной сверке обязательно перенести [FN-065](../FIELD_NOTES-065.md) в AGENTS.md: адресная очистка временных Docker-ресурсов, не только остановка. До переноса действует уточнение [контракта координатора](../chatgpt-workflow.md#дисциплина-docker-compose-окружений).
 
