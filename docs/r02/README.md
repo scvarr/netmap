@@ -4,7 +4,7 @@
 
 ## Активный срез
 
-**R02-01 — Corrective 02 принят внешним ревью; Corrective 03 по ручным замечаниям.** [Контракт](01-port-types.md), [компактный справочник](01-port-types-ui.md). База main выше, ветка `feat/r02-01-port-types`, проверенный HEAD `a7727efb73b86be99f71b73b164fac5378a3787f`. AC-18 принят с отклонением относительного показателя ([T-05](../tech-01/07-product-concurrency.md)). Пользователь подтвердил штатный g2_0010; g2_0011 виден на снимках интерфейса, вывод alembic штатной БД ещё не получен. Следующий milestone не начинать до merge.
+**R02-01 — Corrective 03 принят внешним ревью, пользователь одобрил визуальный результат; Corrective 04 согласован.** [Контракт](01-port-types.md), [компактный справочник](01-port-types-ui.md), [фильтры и пагинация](01-port-types-query.md). База main выше, ветка `feat/r02-01-port-types`, проверенный HEAD `5a1c2e88b47c766ba842d52b6ed01d7dcd47e897`. AC-18 принят с отклонением относительного показателя ([T-05](../tech-01/07-product-concurrency.md)). Штатный g2_0010 подтверждён; начальное наполнение g2_0011 видно на снимках, вывод alembic штатной БД ещё не получен. После приёмки и merge R02-01 — отдельная UX-задача FN-064, затем R02-02.
 
 ## Предварительная линейная последовательность
 
@@ -26,7 +26,7 @@
 
 - [Итог R01](../r01/README.md): 14 milestones приняты и объединены; штатный PostgreSQL `g2_0009 (head)` подтверждён пользователем. Доступ, lifecycle, подтверждённые операции и каркас Workbench готовы; предметный runtime ещё не реализован.
 - Нормативный источник — актуальный main: [CURRENT](https://github.com/scvarr/netmap/blob/3e6e478c47af0f2ce245cd8f023c02c49dfdf119/docs/PROJECT_STATE.md), [BACKLOG](https://github.com/scvarr/netmap/blob/3e6e478c47af0f2ce245cd8f023c02c49dfdf119/docs/BACKLOG.md), [индекс контрактов](https://github.com/scvarr/netmap/blob/3e6e478c47af0f2ce245cd8f023c02c49dfdf119/docs/README.md). Читать AGENTS.md и применимые разделы 03-catalogs, 03-editors, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, технические OPEN и приёмку.
-- [DEC-03](../g2-decomposition/03-domain-core.md), [DEC-06](../g2-decomposition/06-linear-roadmap.md), [TECH-01](../tech-01/README.md) — ориентиры, не замена main. [FIELD_NOTES](../FIELD_NOTES.md) — 49 незавершённых замечаний, следующий FN-064; читать релевантные диапазоны.
+- [DEC-03](../g2-decomposition/03-domain-core.md), [DEC-06](../g2-decomposition/06-linear-roadmap.md), [TECH-01](../tech-01/README.md) — ориентиры, не замена main. [FIELD_NOTES](../FIELD_NOTES.md) — 50 незавершённых замечаний, следующий FN-065; читать релевантные диапазоны.
 - Проверены HEAD и дерево main, ключевые части auth, local administration, Workspace access, lifecycle и маршрутов; основание пригодно, отдельной подготовительной серии не нужно. Библиотечная область требует расширения защиты делегирования и косвенного повышения прав. Аудит и намерения переиспользовать у потребителя. Локальные тесты, Docker, индекс GitNexus и замеры координатор не запускал. Условные формулировки закрытия R01 в CURRENT/BACKLOG актуализировать при следующей сверке: merge R01-DOCS-03 уже подтверждён.
 
 ## Инварианты и ограничения
