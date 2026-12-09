@@ -1,6 +1,6 @@
 # R02-02C — типы местоположений и кабелей
 
-**2026-12-09 · согласовано пользователем, реализация не начата.** База main: `f3ed8e5a8f4459ad18e2b8ef58b6ed7a32801ce6`, штатная БД `g2_0013 (head)`. Ветка: `feat/r02-02c-location-cable-types` (создаёт пользователь). [Индекс R02](README.md). Нормы main: AGENTS.md, 03-catalogs §1/3, 04-infrastructure, 05-connectivity, 06-projection, 06-workbench, 07-diagnostics, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, применимые T-02/05/11/12/36/39/40. Не закрывать общие T-ID по локальному срезу.
+**2026-12-09 · CLOSED/ACCEPTED.** База main: `f3ed8e5a8f4459ad18e2b8ef58b6ed7a32801ce6`, штатная БД `g2_0013 (head)`. Ветка: `feat/r02-02c-location-cable-types` (merge подтверждён). [Индекс R02](README.md). Нормы main: AGENTS.md, 03-catalogs §1/3, 04-infrastructure, 05-connectivity, 06-projection, 06-workbench, 07-diagnostics, 02-workspace-access, 08-transactions, 08-audit-retention, UX_IA_CONTRACT, применимые T-02/05/11/12/36/39/40. Не закрывать общие T-ID по локальному срезу.
 
 ## Предметный контракт
 
@@ -56,3 +56,7 @@ T-05: сохраняются применимые цели R02-02A/B — p95 ч�
 ## Границы и процесс
 
 Вне среза: R02-02D и изменение CA-13, R02-03, экземпляры Location/Cable, монтаж и размещение, defaults компоновки, коммутация, диагностика, оптический бюджет, расчёт затухания, складской учёт кабелей, импорт и несвязанные UX-замечания. Не изменять штатные данные netmap/netmap-g2, архив G1 и исходный untracked lab/. FN-065 PLANNED до нормативного переноса в AGENTS.md, применять адресную очистку до и после проверок без глобальных prune и неоднозначных ресурсов. Следующий milestone только после внешнего ревью, приёмки и merge.
+
+## Итог
+
+Итог `781d4b06e1778b2f9ce05224c2eabc9e131bae94` в main; [diff](https://github.com/scvarr/netmap/compare/f3ed8e5a8f4459ad18e2b8ef58b6ed7a32801ce6...781d4b06e1778b2f9ce05224c2eabc9e131bae94), 21 файл, 2 коммита. AC-01–12 приняты, визуальная приёмка подтверждена пользователем, штатная БД g2_0014 (head). 24 LocationType и 29 CableType (15 COPPER, 14 FIBER). [Начальное наполнение](https://github.com/scvarr/netmap/blob/781d4b06e1778b2f9ce05224c2eabc9e131bae94/docs/r02/location-cable-type-presets.md), [протокол проверок](https://github.com/scvarr/netmap/blob/781d4b06e1778b2f9ce05224c2eabc9e131bae94/docs/r02/location-cable-type-acceptance.md). Corrective 01 (`911f70c2abb8850bf543ab8e815ac7cddb8b74a9` → `781d4b06e1778b2f9ce05224c2eabc9e131bae94`): отделение удаления в общем компоненте свойств, токены ошибки, сохранение начального фокуса и возврат после отмены/Escape, правило в UX_IA_CONTRACT. По отчётам агента: 37 серверных проверок, 6 новых браузерных сценариев и 18 регрессий, corrective 14 сценариев и 18 регрессий. p95 чтения 168,57 мс, рост несвязанных данных ×10 до 14,06%, 7 SQL, ввод STANDARD/LIMITED максимум 32,40/29,90 мс. GitNexus CRITICAL, частичный анализ сигнатур компенсирован сверкой кода и адресными регрессиями. FN-065 применён. Координатор проверил оба diff, локальные тесты и замеры не воспроизводил, технические источники исчерпывающе не перепроверял. T-05 OPEN. Удаление ветки и пересборка GitNexus ожидают подтверждения.
