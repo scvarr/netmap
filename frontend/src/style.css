@@ -426,6 +426,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .transceiver-values dt { color: var(--muted); }
 .transceiver-values dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .transceiver-history { display: flex; flex-wrap: wrap; gap: var(--gap); padding: 0; list-style: none; }
+.transceiver-reference-list {
+  display: grid;
+  gap: var(--gap);
+  margin-block: var(--gap);
+  padding-inline-start: var(--gap);
+  list-style: none;
+}
+.transceiver-reference-list button { white-space: normal; text-align: start; overflow-wrap: anywhere; }
+.transceiver-state { color: var(--muted); }
+button.danger { color: var(--error); border-color: var(--error-border); }
+button.danger:hover:not(:disabled) { background: var(--error-bg); }
 .workspace-editor .transceiver-form { padding: 0; }
 .workspace-editor > .transceiver-values { --transceiver-field-width: 10rem; }
 @media (max-width: 28rem) {

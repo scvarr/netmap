@@ -2,6 +2,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     BigInteger, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Index, String, Text, UniqueConstraint,
+    text, true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,6 +23,8 @@ class TransceiverTemplate(Base):
     model: Mapped[str | None] = mapped_column(String(255))
     description: Mapped[str | None] = mapped_column(Text)
     metadata_revision: Mapped[UUID] = mapped_column(default=uuid4)
+    active: Mapped[bool] = mapped_column(server_default=true())
+    lifecycle_revision: Mapped[UUID] = mapped_column(server_default=text("gen_random_uuid()"))
 
 
 class TransceiverConstruction:
@@ -57,7 +60,7 @@ class TransceiverRevision(TransceiverConstruction, Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    template_id: Mapped[UUID] = mapped_column(ForeignKey("transceiver_templates.id", ondelete="RESTRICT"))
+    template_id: Mapped[UUID] = mapped_column(ForeignKey("transceiver_templates.id", ondelete="CASCADE"))
     number: Mapped[int] = mapped_column(BigInteger)
     module_port_type_id: Mapped[UUID] = mapped_column(ForeignKey("module_port_types.id", ondelete="RESTRICT"))
     port_type_id: Mapped[UUID]
@@ -72,14 +75,14 @@ class TransceiverDraft(TransceiverConstruction, Base):
         UniqueConstraint("template_id", name="uq_transceiver_draft_template"),
         ForeignKeyConstraint(
             ["template_id", "source_revision_id"], ["transceiver_revisions.template_id", "transceiver_revisions.id"],
-            name="fk_transceiver_draft_source", ondelete="RESTRICT",
+            name="fk_transceiver_draft_source", deferrable=True, initially="DEFERRED",
         ),
         CheckConstraint("generation > 0", name="ck_transceiver_draft_generation"),
         CheckConstraint("(port_type_id IS NULL) = (endpoint_id IS NULL)", name="ck_transceiver_draft_endpoint"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    template_id: Mapped[UUID] = mapped_column(ForeignKey("transceiver_templates.id", ondelete="RESTRICT"))
+    template_id: Mapped[UUID] = mapped_column(ForeignKey("transceiver_templates.id", ondelete="CASCADE"))
     source_revision_id: Mapped[UUID | None]
     generation: Mapped[int] = mapped_column(BigInteger)
     check_id: Mapped[UUID | None]

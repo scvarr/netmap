@@ -7,7 +7,8 @@ import { messages, type Copy, type Locale, type Theme } from './i18n';
 import { SettingsFeedback, SettingsSurface } from './settings-surface';
 import { catalogForPath, catalogs, catalogRoutes, pendingLibrary, useLibraryAuthority, type Catalog, type CatalogRoute } from './library-api';
 import { catalogMessages, libraryMessages } from './library-i18n';
-import { pendingTransceiver, transceiverForPath, transceiverPath, transceiverRoute, type TransceiverRoute } from './transceiver-api';
+import { pendingTransceiver, transceiverForPath, transceiverPath, transceiverRoute,
+  type ConstructionReference, type LifecycleCommand, type TransceiverRoute } from './transceiver-api';
 import { TransceiverConfirm } from './transceiver-controls';
 import { TransceiverEditor } from './transceiver-editor';
 import { transceiverMessages } from './transceiver-i18n';
@@ -129,11 +130,13 @@ function App() {
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState<Catalog[]>([]);
   const requestedLibrary = useRef<{ catalog: Catalog; search: string } | null>(null);
-  const requestedTransceiver = useRef<TransceiverRoute | undefined>(undefined);
+  const requestedTransceiver = useRef<{ route: TransceiverRoute; search: string } | undefined>(undefined);
   const [transceiverTabs, setTransceiverTabs] = useState<TransceiverRoute[]>([]);
   const [transceiverNames, setTransceiverNames] = useState<Record<string, string>>({});
   const [createdTransceivers, setCreatedTransceivers] = useState<Record<string, { duplicate: boolean }>>({});
   const [transceiverVersion, setTransceiverVersion] = useState(0);
+  const [removedTransceivers, setRemovedTransceivers] = useState<ReadonlySet<string>>(new Set());
+  const [transceiverLifecycle, setTransceiverLifecycle] = useState<{ id: string; action: LifecycleCommand['action'] }>();
   const [closeTransceiver, setCloseTransceiver] = useState<{ route: TransceiverRoute; focus: HTMLElement | null }>();
   const transceiverDirty = useRef(new Set<TransceiverRoute>());
   const [directoryFilter, setDirectoryFilter] = useState('');
@@ -210,7 +213,9 @@ function App() {
     if (value.state !== 'authenticated' && pathCatalog) {
       requestedLibrary.current = { catalog: pathCatalog, search: window.location.search };
     }
-    if (value.state !== 'authenticated' && pathTransceiver) requestedTransceiver.current = pathTransceiver;
+    if (value.state !== 'authenticated' && pathTransceiver) {
+      requestedTransceiver.current = { route: pathTransceiver, search: window.location.search };
+    }
     if (value.state !== 'authenticated' && workspaceLocation(path)) requestedWorkspace.current = path as WorkspaceRoute;
     const permitted = value.state === 'authenticated' ? availableAdministration(value) : [];
     const requested = permitted.find((section) => administrationRoutes[section] === path);
@@ -231,7 +236,7 @@ function App() {
     const recoverWorkspace = !sameContext && value.state === 'authenticated' && hasPendingWorkspace(value.login);
     const recoverLibrary = value.state === 'authenticated' ? pathCatalog ?? requestedLibrary.current?.catalog ??
       (!sameContext ? pendingLibrary(value.login) : undefined) : undefined;
-    const recoverTransceiver = value.state === 'authenticated' ? pathTransceiver ?? requestedTransceiver.current ??
+    const recoverTransceiver = value.state === 'authenticated' ? pathTransceiver ?? requestedTransceiver.current?.route ??
       (!sameContext && !pathCatalog ? pendingTransceiver(value.login) : undefined) : undefined;
     const destination: Route = value.state === 'anonymous' ? '/login'
       : value.state === 'password_change_required' ? '/password'
@@ -246,7 +251,9 @@ function App() {
     const destinationCatalog = catalogForPath(destination);
     const savedLibraryLink = destinationCatalog && requestedLibrary.current?.catalog === destinationCatalog
       ? requestedLibrary.current.search : '';
-    const url = checked?.error === 'unavailable' ? checked.route : destination + (path === destination ? '' : savedLibraryLink);
+    const savedTransceiverLink = requestedTransceiver.current?.route === destination ? requestedTransceiver.current.search : '';
+    const url = checked?.error === 'unavailable' ? checked.route
+      : destination + (path === destination ? '' : savedLibraryLink || savedTransceiverLink);
     if (path !== url) history.replaceState(null, '', url);
     lastPath.current = window.location.pathname;
     if (value.state === 'authenticated') {
@@ -732,13 +739,17 @@ function App() {
     };
   }, [authenticated, identity?.state === 'authenticated' ? identity.settings_context : undefined]);
 
-  function navigate(destination: Route, replace = false) {
-    if (busy.current || workspaceOperation.running || window.location.pathname === destination) return;
+  function navigate(destination: Route, replace = false, search?: URLSearchParams) {
+    if (busy.current || workspaceOperation.running) return;
+    const samePath = window.location.pathname === destination;
+    const url = search ? destination + '?' + search : destination;
+    if (samePath && (!search || window.location.search === '?' + search)) return;
     if (destination === '/password' && passwordOutcome === 'confirmed') recordPasswordOutcome(null);
-    if (replace) history.replaceState(null, '', destination);
-    else history.pushState(null, '', destination);
+    if (replace) history.replaceState(null, '', url);
+    else history.pushState(null, '', url);
     lastPath.current = destination;
-    void checkSession();
+    if (samePath) window.dispatchEvent(new PopStateEvent('popstate'));
+    else void checkSession();
   }
 
   useEffect(() => {
@@ -774,6 +785,8 @@ function App() {
     setTransceiverNames({});
     setCreatedTransceivers({});
     setCloseTransceiver(undefined);
+    setRemovedTransceivers(new Set());
+    setTransceiverLifecycle(undefined);
     transceiverDirty.current.clear();
   }
 
@@ -790,11 +803,38 @@ function App() {
     if (route === target) navigate(fallback, true);
   }
 
-  function openTransceiver(id: string, name?: string, created?: { duplicate: boolean }) {
+  function openTransceiver(id: string, name?: string, created?: { duplicate: boolean }, action?: LifecycleCommand['action']) {
     const target = transceiverPath(id);
     if (name) setTransceiverNames((names) => names[target] === name ? names : { ...names, [target]: name });
     if (created) setCreatedTransceivers((values) => ({ ...values, [target]: created }));
+    setTransceiverLifecycle(action ? { id, action } : undefined);
     navigate(target);
+  }
+
+  function openTransceiverReference(id: string, reference: ConstructionReference) {
+    setTransceiverLifecycle(undefined);
+    navigate(transceiverPath(id), false, new URLSearchParams({
+      [reference.kind === 'draft' ? 'draft' : 'revision']: reference.construction_id,
+    }));
+  }
+
+  function dropTransceiver(id: string) {
+    const target = transceiverPath(id);
+    setRemovedTransceivers((previous) => new Set([...previous, id]));
+    setTransceiverVersion((value) => value + 1);
+    setTransceiverTabs((open) => open.filter((item) => item !== target));
+    setTransceiverNames(({ [target]: _removed, ...others }) => others);
+    setCreatedTransceivers(({ [target]: _removed, ...others }) => others);
+    setTransceiverLifecycle((previous) => previous?.id === id ? undefined : previous);
+    setCloseTransceiver((previous) => previous?.route === target ? undefined : previous);
+    transceiverDirty.current.delete(target);
+    if (applicationRoute.current === target) applicationRoute.current = transceiverRoute;
+    if (window.location.pathname === target) {
+      history.replaceState(null, '', transceiverRoute);
+      lastPath.current = transceiverRoute;
+      if (busy.current) historyChanged.current = true;
+      else void checkSession();
+    }
   }
 
   function closeSettings() {
@@ -1234,7 +1274,8 @@ function App() {
           {authenticated && library.role && identity.settings_context && libraryOpen.map((catalog) => <div
             key={catalog} id={catalog + '-panel'} role="tabpanel" aria-labelledby={catalog + '-tab'} hidden={activeCatalog !== catalog}>
             <LibrarySurface catalog={catalog} context={identity.settings_context!} login={identity.login} role={library.role!}
-              locale={locale} visible={activeCatalog === catalog} onSessionChanged={invalidateSession} onDenied={library.recheck} />
+              locale={locale} visible={activeCatalog === catalog} onSessionChanged={invalidateSession} onDenied={library.recheck}
+              openTransceiverReference={openTransceiverReference} />
           </div>)}
           {transceiverAccess && transceiverTabs.map((target) => {
             const id = target === transceiverRoute ? '' : target.slice(transceiverRoute.length + 1);
@@ -1243,13 +1284,15 @@ function App() {
             return <div key={target} id={'transceiver-panel-' + id} role="tabpanel"
               aria-labelledby={'transceiver-tab-' + id} hidden={!visible}>
               {id ? <TransceiverEditor id={id} access={transceiverAccess} visible={visible} locale={locale}
-                created={createdTransceivers[target]} onChanged={onChanged}
+                created={createdTransceivers[target]} onChanged={onChanged} onDeleted={dropTransceiver}
+                lifecycleRequest={transceiverLifecycle?.id === id ? transceiverLifecycle : undefined}
                 onDirty={(dirty) => { if (dirty) transceiverDirty.current.add(target); else transceiverDirty.current.delete(target); }}
                 onTitle={(name) => setTransceiverNames((names) => names[target] === name ? names : { ...names, [target]: name })}
-                openCatalog={(kind) => navigate(catalogRoutes[kind === 'mount' ? 'module-port-types' : 'port-types'])}
+                openCatalog={(kind, definition) => navigate(catalogRoutes[kind], false,
+                  definition ? new URLSearchParams({ id: definition }) : undefined)}
                 back={() => navigate(transceiverRoute)} />
                 : <TransceiverLibrary access={transceiverAccess} visible={visible} locale={locale} version={transceiverVersion}
-                  open={openTransceiver} onChanged={onChanged} />}
+                  removed={removedTransceivers} open={openTransceiver} onChanged={onChanged} />}
             </div>;
           })}
           {closeTransceiver && <TransceiverConfirm title={transceiverCopy.closeInput} description={transceiverCopy.draftKept}

@@ -21,7 +21,7 @@ export type TransceiverColumn = (typeof transceiverColumns)[number];
 export type Criteria = { q: string; filters: Partial<Record<TransceiverColumn, ValueSelection>> };
 export type TransceiverQuery = Criteria & { sort: TransceiverColumn; direction: SortDirection; page: number; size?: number };
 export type TransceiverOptionsQuery = Criteria & { column: TransceiverColumn; search: string; after: string | null };
-export type TransceiverState = 'draft' | 'published' | 'published_with_draft';
+export type TransceiverState = 'draft' | 'published' | 'published_with_draft' | 'archived';
 export type Medium = 'COPPER' | 'FIBER';
 export type Fiber = 'SM' | 'MM';
 export type TransceiverRow = {
@@ -29,7 +29,7 @@ export type TransceiverRow = {
   duplicate_name: boolean; display_identifier: string | null;
   mount_identifier: string | null; port_identifier: string | null;
   port_id: string | null; port: string | null; medium: Medium | null; cardinality: number | null;
-  fiber_type: Fiber | null; revision: number | null; state: TransceiverState;
+  fiber_type: Fiber | null; revision: number | null; state: TransceiverState; has_draft: boolean;
 };
 export type TransceiverPage = {
   items: TransceiverRow[]; total: number; page: number; size: number; page_sizes: number[]; has_any: boolean;
@@ -55,27 +55,52 @@ export type Draft = {
 };
 export type Transceiver = Metadata & {
   duplicate_name: boolean; display_identifier: string | null;
-  id: string; metadata_revision: string; current: Revision | null; draft: Draft | null; definitions: Definitions;
+  id: string; metadata_revision: string; lifecycle_revision: string; active: boolean;
+  current: Revision | null; draft: Draft | null; definitions: Definitions;
 };
 
-export type DraftTarget = { id: string; draft_id: string; expected_generation: number };
-export const draftTarget = (id: string, draft: Draft): DraftTarget => ({
-  id, draft_id: draft.id, expected_generation: draft.generation,
+type LifecycleTarget = { id: string; expected_lifecycle_revision: string };
+export const lifecycleTarget = (record: Transceiver): LifecycleTarget => ({
+  id: record.id, expected_lifecycle_revision: record.lifecycle_revision,
 });
+export type DraftTarget = LifecycleTarget & { draft_id: string; expected_generation: number };
+export const draftTarget = (record: Transceiver, draft: Draft): DraftTarget => ({
+  ...lifecycleTarget(record), draft_id: draft.id, expected_generation: draft.generation,
+});
+export type LifecycleCommand = LifecycleTarget & (
+  { action: 'archive' | 'restore' }
+  | { action: 'delete'; expected_metadata_revision: string; expected_current_revision: string | null;
+      expected_draft: { id: string; generation: number } | null }
+);
 export type TransceiverCommand =
   | { action: 'create'; data: Metadata }
-  | { action: 'edit_metadata'; id: string; expected_revision: string; data: Metadata }
-  | { action: 'open_draft'; id: string; expected_revision: string }
+  | (LifecycleTarget & { action: 'edit_metadata'; expected_revision: string; data: Metadata })
+  | (LifecycleTarget & { action: 'open_draft'; expected_revision: string })
   | ({ action: 'save_draft'; data: Construction } & DraftTarget)
   | ({ action: 'check_draft' } & DraftTarget)
-  | ({ action: 'publish'; check_id: string } & DraftTarget);
+  | ({ action: 'publish'; check_id: string } & DraftTarget)
+  | ({ action: 'discard_draft'; expected_source_revision: string } & DraftTarget)
+  | LifecycleCommand;
+
+export type DefinitionKind = 'port-types' | 'module-port-types';
+export type ConstructionReference = {
+  kind: 'draft' | 'current' | 'historical'; construction_id: string; number: number | null;
+};
+type DependencyDefinition = Definition & { medium: Medium | null; cardinality: number | null };
+export type TransceiverDependency = ConstructionReference & {
+  port: DependencyDefinition | null; mount: DependencyDefinition | null;
+};
+export type TransceiverUse = ConstructionReference & {
+  template_id: string; name: string; model: string | null; active: boolean;
+  duplicate_name: boolean; display_identifier: string | null;
+};
 export type ConstructionIssue =
   | 'port_type_missing' | 'module_port_type_missing' | 'port_type_archived' | 'module_port_type_archived'
   | 'port_type_required' | 'module_port_type_required' | 'fiber_type_required' | 'fiber_type_not_applicable'
   | 'module_port_type_locked';
 export type TransceiverOutcome = {
   status: 'applied' | 'missing_target' | 'revision_conflict' | 'draft_conflict' | 'check_conflict'
-    | 'invalid_construction' | 'unknown' | 'retired_operation';
+    | 'invalid_construction' | 'unknown' | 'retired_operation' | 'lifecycle_conflict' | 'invalid_state' | 'definition_in_use';
   action: TransceiverCommand['action'] | null; id: string | null; metadata_revision: string | null;
   draft_id: string | null; generation: number | null; check_id: string | null;
   revision: RevisionReference | null; duplicate_name: boolean; issues?: ConstructionIssue[];

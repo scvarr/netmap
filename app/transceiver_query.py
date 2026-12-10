@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import String, case, cast, func, or_, select, true
+from sqlalchemy import String, case, cast, func, literal, or_, select, true, tuple_, union_all
 from sqlalchemy.orm import Session
 
 from app.library_models import ModulePortType, PortType, duplicate_name_identifier
@@ -10,7 +10,7 @@ from app.port_type_query import Direction, OPTION_SIZE, PAGE_SIZES, Selection, V
 from app.transceiver_models import TransceiverDraft as Draft, TransceiverRevision as Revision
 from app.transceiver_models import TransceiverTemplate as Template
 
-State = Literal["draft", "published", "published_with_draft"]
+State = Literal["draft", "published", "published_with_draft", "archived"]
 Column = Literal[
     "name", "model", "mount", "port", "medium", "cardinality", "fiber_type", "revision", "state",
 ]
@@ -35,6 +35,7 @@ class TransceiverRow(BaseModel):
     current_revision_id: UUID | None
     revision: int | None
     state: State
+    has_draft: bool
 
 
 class TransceiverPage(BaseModel):
@@ -58,6 +59,44 @@ class TransceiverOptionsPage(BaseModel):
     values: list[str]
     next_cursor: str | None
     references: dict[str, DefinitionLabel] = Field(default_factory=dict)
+
+
+DefinitionKind = Literal["port-types", "module-port-types"]
+ReferenceKind = Literal["draft", "current", "historical"]
+
+
+class ConstructionReference(BaseModel):
+    kind: ReferenceKind
+    construction_id: UUID
+    number: int | None
+
+
+class DependencyDefinition(DefinitionLabel):
+    active: bool
+
+
+class TransceiverDependency(ConstructionReference):
+    port: DependencyDefinition | None
+    mount: DependencyDefinition | None
+
+
+class TransceiverUse(ConstructionReference):
+    template_id: UUID
+    name: str
+    model: str | None
+    active: bool
+    duplicate_name: bool
+    display_identifier: str | None
+
+
+class TransceiverDependenciesPage(BaseModel):
+    items: list[TransceiverDependency]
+    next_cursor: str | None
+
+
+class TransceiverUsesPage(BaseModel):
+    items: list[TransceiverUse]
+    next_cursor: str | None
 
 
 def port_display_identifier():
@@ -108,7 +147,8 @@ def construction_rows(templates, current, match, *, sort_key=None):
         func.cardinality(PortType.members).label("cardinality"),
         effective(current.c.fiber_type, Draft.fiber_type).label("fiber_type"),
         current.c.id.label("current_revision_id"), current.c.number.label("revision"),
-        case((current.c.id.is_(None), "draft"), (Draft.id.is_(None), "published"),
+        Draft.id.is_not(None).label("has_draft"),
+        case((templates.c.active.is_(False), "archived"), (current.c.id.is_(None), "draft"), (Draft.id.is_(None), "published"),
              else_="published_with_draft").label("state"),
     ).select_from(templates).outerjoin(current, match).outerjoin(Draft, Draft.template_id == templates.c.id)
         .outerjoin(ModulePortType, ModulePortType.id == effective(current.c.module_port_type_id, Draft.module_port_type_id))
@@ -147,7 +187,7 @@ def transceiver_rows(db: Session, query: RowsQuery) -> TransceiverPage:
     # to determine membership or order.
     metadata_only = query.sort in ("name", "model") and not query.filters and not query.q.strip()
     if metadata_only:
-        templates = select(Template.id, Template.name, Template.model)
+        templates = select(Template.id, Template.name, Template.model, Template.active)
         if query.sort == "name":
             templates = templates.add_columns(natural_name(Template).label("natural_name"))
         rows = templates.subquery("templates")
@@ -220,3 +260,75 @@ def transceiver_options(db: Session, query: TransceiverOptionsQuery) -> Transcei
                                ).where(ModulePortType.id.in_(ids))
         result.references = {str(row.id): DefinitionLabel.model_validate(row._mapping) for row in db.execute(statement)}
     return result
+
+
+def construction_reference_page(draft_filter, revision_filter, cursor: tuple[bool, UUID] | None):
+    references = union_all(
+        select(Draft.template_id, Draft.id.label("construction_id"), literal(False).label("published"),
+               literal(None, Revision.number.type).label("number"), Draft.port_type_id, Draft.module_port_type_id)
+        .where(draft_filter),
+        select(Revision.template_id, Revision.id, literal(True), Revision.number,
+               Revision.port_type_id, Revision.module_port_type_id).where(revision_filter),
+    ).subquery("construction_references")
+    key = (references.c.published, references.c.construction_id)
+    statement = select(references)
+    if cursor:
+        statement = statement.where(tuple_(*key) > cursor)
+    page = statement.order_by(*key).limit(PAGE_SIZES[0] + 1).subquery("reference_page")
+    latest = latest_revisions(page.c.template_id)
+    kind = case((page.c.published.is_(False), "draft"), (latest.c.id == page.c.construction_id, "current"),
+                else_="historical").label("kind")
+    query = select(page.c.published, page.c.construction_id, page.c.number, kind).select_from(page).outerjoin(latest, true())
+    return page, query.order_by(page.c.published, page.c.construction_id)
+
+
+def reference_cursor(rows):
+    if len(rows) > PAGE_SIZES[0]:
+        last = rows[PAGE_SIZES[0] - 1]
+        return f"{int(last['published'])}:{last['construction_id']}"
+    return None
+
+
+def transceiver_dependency_page(db: Session, template_id: UUID,
+                                cursor: tuple[bool, UUID] | None) -> TransceiverDependenciesPage:
+    page, query = construction_reference_page(
+        (Draft.template_id == template_id) & (Draft.port_type_id.is_not(None) | Draft.module_port_type_id.is_not(None)),
+        Revision.template_id == template_id, cursor,
+    )
+    query = query.add_columns(
+        PortType.id.label("port_id"), PortType.name.label("port_name"), PortType.active.label("port_active"),
+        port_display_identifier().label("port_identifier"), PortType.medium, func.cardinality(PortType.members).label("cardinality"),
+        ModulePortType.id.label("mount_id"), ModulePortType.name.label("mount_name"),
+        ModulePortType.active.label("mount_active"),
+        duplicate_name_identifier(ModulePortType.__table__).label("mount_identifier"),
+    ).outerjoin(PortType, PortType.id == page.c.port_type_id).outerjoin(
+        ModulePortType, ModulePortType.id == page.c.module_port_type_id,
+    )
+    rows = db.execute(query).mappings().all()
+    items = []
+    for row in rows[:PAGE_SIZES[0]]:
+        port = DependencyDefinition(id=row["port_id"], name=row["port_name"], active=row["port_active"],
+                                    display_identifier=row["port_identifier"],
+                                    medium=row["medium"], cardinality=row["cardinality"]) if row["port_id"] else None
+        mount = DependencyDefinition(id=row["mount_id"], name=row["mount_name"], active=row["mount_active"],
+                                     display_identifier=row["mount_identifier"]) if row["mount_id"] else None
+        items.append(TransceiverDependency(
+            kind=row["kind"], construction_id=row["construction_id"], number=row["number"], port=port, mount=mount,
+        ))
+    return TransceiverDependenciesPage(items=items, next_cursor=reference_cursor(rows))
+
+
+def transceiver_use_page(db: Session, kind: DefinitionKind, definition_id: UUID,
+                         cursor: tuple[bool, UUID] | None) -> TransceiverUsesPage:
+    if kind == "port-types":
+        draft_ref, revision_ref = Draft.port_type_id, Revision.port_type_id
+    else:
+        draft_ref, revision_ref = Draft.module_port_type_id, Revision.module_port_type_id
+    page, query = construction_reference_page(draft_ref == definition_id, revision_ref == definition_id, cursor)
+    rows = db.execute(query.add_columns(
+        Template.id.label("template_id"), Template.name, Template.model, Template.active,
+        duplicate_name_identifier(Template.__table__).is_not(None).label("duplicate_name"),
+        template_display_identifier().label("display_identifier"),
+    ).join(Template, Template.id == page.c.template_id)).mappings().all()
+    return TransceiverUsesPage(items=[TransceiverUse.model_validate(row) for row in rows[:PAGE_SIZES[0]]],
+                              next_cursor=reference_cursor(rows))

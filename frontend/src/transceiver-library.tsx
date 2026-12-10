@@ -6,7 +6,7 @@ import { libraryMessages } from './library-i18n';
 import { TablePagination } from './table-pagination';
 import {
   reportTransceiverAccess, transceiverColumns, transceiverEndpoint, useTransceiverOperation,
-  type Criteria, type DefinitionLabel, type Medium, type OperationResult, type TransceiverAccess, type TransceiverColumn,
+  type Criteria, type DefinitionLabel, type LifecycleCommand, type Medium, type OperationResult, type TransceiverAccess, type TransceiverColumn,
   type TransceiverPage, type TransceiverQuery, type TransceiverRow,
 } from './transceiver-api';
 import {
@@ -15,6 +15,7 @@ import {
 } from './transceiver-controls';
 import { transceiverMessages } from './transceiver-i18n';
 import { WorkspaceDialog } from './workspace-surfaces';
+import { CatalogIcon } from './catalog-table-controls';
 
 const queryKey = 'netmap.transceivers.query';
 const initialQuery: TransceiverQuery = { q: '', filters: {}, sort: 'name', direction: 'asc', page: 1 };
@@ -71,7 +72,7 @@ function TableHeader({ field, access, locale, criteria, direction, apply }: {
   function valueLabel(value: string) {
     if (value === '') return copy.unassigned;
     if (field === 'medium' && (value === 'COPPER' || value === 'FIBER')) return mediumLabel(value, locale);
-    if (field === 'state' && (value === 'draft' || value === 'published' || value === 'published_with_draft')) return copy[value];
+    if (field === 'state' && (value === 'draft' || value === 'published' || value === 'published_with_draft' || value === 'archived')) return copy[value];
     if (field === 'mount' || field === 'port') return copy[field];
     return value;
   }
@@ -83,12 +84,14 @@ function TableHeader({ field, access, locale, criteria, direction, apply }: {
   </th>;
 }
 
-const TableRows = memo(function TableRows({ rows, locale, open }: {
-  rows: TransceiverRow[]; locale: Locale; open: (row: TransceiverRow) => void;
+const TableRows = memo(function TableRows({ rows, locale, role, open }: {
+  rows: TransceiverRow[]; locale: Locale; role: TransceiverAccess['role'];
+  open: (row: TransceiverRow, action?: LifecycleCommand['action']) => void;
 }) {
   const copy = transceiverMessages[locale];
   return <tbody>{rows.map((row) => {
     const label = templateLabel(row);
+    const transition = row.state === 'archived' ? 'restore' : 'archive';
     return <tr key={row.id}>
       <th scope="row"><div className="port-title">
         <button type="button" className="port-name" data-template={row.id} aria-label={label} title={label + ' (' + row.id + ')'}
@@ -106,16 +109,25 @@ const TableRows = memo(function TableRows({ rows, locale, open }: {
       <td>{row.cardinality ?? '—'}</td>
       <td>{row.fiber_type ?? '—'}</td>
       <td>{row.revision ?? '—'}</td>
-      <td>{copy[row.state]}</td>
-      <td><button type="button" className="catalog-icon-button" aria-label={copy.open + ' · ' + label} title={copy.open}
-        onClick={() => open(row)}><span aria-hidden="true">↗</span></button></td>
+      <td>{copy[row.state]}{row.state === 'archived' && row.has_draft && <small className="port-identifier">{copy.hasDraft}</small>}</td>
+      <td><div className="compact-table-actions catalog-row-actions">
+        <button type="button" className="catalog-icon-button" aria-label={copy.open + ' · ' + label} title={copy.open}
+          onClick={() => open(row)}><span aria-hidden="true">↗</span></button>
+        {role !== 'auditor' && <button type="button" className="catalog-icon-button"
+          title={copy[transition === 'archive' ? 'archiveTemplate' : 'restoreTemplate']}
+          aria-label={copy[transition === 'archive' ? 'archiveTemplate' : 'restoreTemplate'] + ' · ' + label}
+          onClick={() => open(row, transition)}><CatalogIcon name={transition} /></button>}
+        {role === 'administrator' && <button type="button" className="catalog-icon-button danger" title={copy.deleteTemplate}
+          aria-label={copy.deleteTemplate + ' · ' + label} onClick={() => open(row, 'delete')}><CatalogIcon name="delete" /></button>}
+      </div></td>
     </tr>;
   })}</tbody>;
 });
 
-export function TransceiverLibrary({ access, locale, visible, version, open, onChanged }: {
+export function TransceiverLibrary({ access, locale, visible, version, open, onChanged, removed }: {
   access: TransceiverAccess; locale: Locale; visible: boolean; version: number;
-  open: (id: string, name?: string, created?: { duplicate: boolean }) => void; onChanged: () => void;
+  open: (id: string, name?: string, created?: { duplicate: boolean }, action?: LifecycleCommand['action']) => void;
+  onChanged: () => void; removed: ReadonlySet<string>;
 }) {
   const copy = transceiverMessages[locale];
   const common = libraryMessages[locale];
@@ -144,11 +156,11 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
   openRef.current = open;
   const scope = useRef({ context: access.context, query });
   scope.current = { context: access.context, query };
-  const selectRow = useCallback((row: TransceiverRow) => {
+  const selectRow = useCallback((row: TransceiverRow, action?: LifecycleCommand['action']) => {
     returnRow.current = row.id;
     selectedRow.current = row.id;
     storeQuery(scope.current.context, scope.current.query, row.id);
-    openRef.current(row.id, templateLabel(row));
+    openRef.current(row.id, templateLabel(row), undefined, action);
   }, []);
 
   useEffect(() => {
@@ -250,11 +262,12 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
         <thead><tr>{transceiverColumns.map((field) => <TableHeader key={field} field={field} access={access} locale={locale}
           criteria={criteria} direction={query.sort === field ? query.direction : undefined} apply={apply} />)}
         <th scope="col"><span className="sr-only">{common.rowActions}</span></th></tr></thead>
-        <TableRows rows={page?.items ?? []} locale={locale} open={selectRow} />
+        <TableRows rows={page?.items.filter((row) => !removed.has(row.id)) ?? []} locale={locale} role={access.role} open={selectRow} />
       </table>
     </div>}
     {!loading && !readFailed && page?.total === 0 && <p role="status">{page.has_any ? common.noMatches : copy.emptyLibrary}</p>}
     <div className="workspace-actions" role="status">
+      {removed.size > 0 && copy.deleteDone}
       {loading && common.loading}
       {readFailed && <>{common.unavailable} <button type="button" onClick={() => setRetry(retry + 1)}>{common.retry}</button></>}
       {!creating && (operation.error ? common[operation.error] : operation.pending ? common.unknown : createFailure ? common.missing_target : null)}

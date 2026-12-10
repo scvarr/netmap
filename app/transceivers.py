@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 from fastapi import Body
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, FiniteFloat, StringConstraints
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth_routes import Confirmation
@@ -85,6 +86,8 @@ class TemplateSummary(TransceiverMetadata):
     id: UUID
     metadata_revision: UUID
     current_revision_id: UUID | None
+    active: bool
+    lifecycle_revision: UUID
 
 
 class TemplateDocument(TemplateSummary):
@@ -103,6 +106,7 @@ class CreateTransceiver(Confirmation):
 
 class TransceiverTarget(Confirmation):
     id: UUID
+    expected_lifecycle_revision: UUID
 
 
 class EditTransceiverMetadata(TransceiverTarget):
@@ -135,9 +139,32 @@ class PublishTransceiverDraft(DraftTarget):
     check_id: UUID
 
 
+class DiscardTransceiverDraft(DraftTarget):
+    action: Literal["discard_draft"]
+    expected_source_revision: UUID
+
+
+class TransceiverLifecycle(TransceiverTarget):
+    action: Literal["archive", "restore"]
+
+
+class DraftVersion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    generation: Generation
+
+
+class DeleteTransceiver(TransceiverTarget):
+    action: Literal["delete"]
+    expected_metadata_revision: UUID
+    expected_current_revision: UUID | None
+    expected_draft: DraftVersion | None
+
+
 TransceiverChange = Annotated[
     CreateTransceiver | EditTransceiverMetadata | OpenTransceiverDraft | SaveTransceiverDraft
-    | CheckTransceiverDraft | PublishTransceiverDraft,
+    | CheckTransceiverDraft | PublishTransceiverDraft | DiscardTransceiverDraft | TransceiverLifecycle | DeleteTransceiver,
     Body(discriminator="action"),
 ]
 ConstructionIssue = Literal[
@@ -150,9 +177,12 @@ ConstructionIssue = Literal[
 class TransceiverOutcome(BaseModel):
     status: Literal[
         "applied", "missing_target", "revision_conflict", "draft_conflict", "check_conflict",
-        "invalid_construction",
+        "invalid_construction", "lifecycle_conflict", "invalid_state", "definition_in_use",
     ]
-    action: Literal["create", "edit_metadata", "open_draft", "save_draft", "check_draft", "publish"]
+    action: Literal[
+        "create", "edit_metadata", "open_draft", "save_draft", "check_draft", "publish",
+        "discard_draft", "archive", "restore", "delete",
+    ]
     id: UUID | None = None
     metadata_revision: UUID | None = None
     draft_id: UUID | None = None
@@ -211,6 +241,7 @@ def revision_document(db: Session, revision: TransceiverRevision) -> RevisionDoc
 
 def template_summary(template: TransceiverTemplate, revision_id: UUID | None) -> TemplateSummary:
     return TemplateSummary(id=template.id, metadata_revision=template.metadata_revision,
+                           active=template.active, lifecycle_revision=template.lifecycle_revision,
                            current_revision_id=revision_id, **TransceiverMetadata.model_validate(template).model_dump())
 
 
@@ -317,7 +348,48 @@ def apply_transceiver_change(
         outcome.status = "missing_target"
         return outcome, None, None
     outcome.id = template.id
+    if template.lifecycle_revision != change.expected_lifecycle_revision:
+        outcome.status = "lifecycle_conflict"
+        return outcome, None, None
+    if isinstance(change, TransceiverLifecycle):
+        source = current_revision(db, template.id)
+        source_id = source.id if source else None
+        before = template_summary(template, source_id).model_dump(mode="json")
+        if template.active == (change.action == "restore"):
+            outcome.status = "invalid_state"
+            return outcome, before, before
+        template.active = change.action == "restore"
+        template.lifecycle_revision = uuid4()
+        return outcome, before, template_summary(template, source_id).model_dump(mode="json")
+    if not template.active and not isinstance(change, DeleteTransceiver):
+        outcome.status = "invalid_state"
+        return outcome, None, None
     source = current_revision(db, template.id)
+    source_id = source.id if source else None
+    if isinstance(change, DeleteTransceiver):
+        draft = draft_for(db, template.id, lock=True)
+        draft_version = DraftVersion(id=draft.id, generation=draft.generation) if draft else None
+        before = template_summary(template, source_id).model_dump(mode="json") | {
+            "draft": draft_version.model_dump(mode="json") if draft_version else None,
+            "current_revision_number": source.number if source else None,
+        }
+        if (template.metadata_revision != change.expected_metadata_revision
+                or source_id != change.expected_current_revision or draft_version != change.expected_draft):
+            outcome.status = "revision_conflict"
+            return outcome, before, before
+        try:
+            with db.begin_nested():
+                db.delete(template)
+                db.flush()
+        except IntegrityError as error:
+            # A real inbound FK can protect the aggregate. Audit the rejection
+            # with the aggregate intact in the outer transaction.
+            if getattr(error.orig, "sqlstate", None) != "23503":
+                raise
+            outcome.status = "definition_in_use"
+            return outcome, before, before
+        return outcome, before, None
+
     if isinstance(change, EditTransceiverMetadata):
         before = template_summary(template, source.id if source else None).model_dump(mode="json")
         if template.metadata_revision != change.expected_revision:
@@ -348,6 +420,12 @@ def apply_transceiver_change(
     if draft.source_revision_id != (source.id if source else None):
         outcome.status = "revision_conflict"
         return outcome, before, before
+    if isinstance(change, DiscardTransceiverDraft):
+        if source_id is None or source_id != change.expected_source_revision:
+            outcome.status = "revision_conflict"
+            return outcome, before, before
+        db.delete(draft)
+        return outcome, before, None
 
     if isinstance(change, SaveTransceiverDraft):
         outcome.issues = save_draft(db, draft, change.data, source)

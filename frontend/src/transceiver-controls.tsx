@@ -38,9 +38,11 @@ export function MetadataFields({ value, change, locale, locked }: {
   </div>;
 }
 
-export function TransceiverConfirm({ title, description, cancel, confirm, close, apply, restoreFocus, blocked, children }: {
+export function TransceiverConfirm({ title, description, cancel, confirm, close, apply, restoreFocus, blocked, children,
+  alternative, destructive }: {
   title: string; description: string; cancel: string; confirm: string; close: () => void; apply: () => void;
   restoreFocus: () => void; blocked?: boolean; children?: ReactNode;
+  alternative?: { label: string; apply: () => void }; destructive?: boolean;
 }) {
   const descriptionId = useId();
   const initial = useRef<HTMLButtonElement>(null);
@@ -50,7 +52,8 @@ export function TransceiverConfirm({ title, description, cancel, confirm, close,
     {children}
     <div className="workspace-actions">
       <button ref={initial} type="button" onClick={close}>{cancel}</button>
-      <button type="button" className="primary" disabled={blocked} onClick={apply}>{confirm}</button>
+      {alternative && <button type="button" className="primary" onClick={alternative.apply}>{alternative.label}</button>}
+      <button type="button" className={destructive ? 'danger' : 'primary'} disabled={blocked} onClick={apply}>{confirm}</button>
     </div>
   </WorkspaceDialog>;
 }

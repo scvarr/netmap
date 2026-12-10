@@ -6,6 +6,7 @@ import { familyLabel, isFormFactor, parseDimension, showDimension } from './form
 import { workspaceMessages } from './workspace-i18n';
 import { catalogMessages } from './library-i18n';
 import { LibraryTypeProperties } from './port-type-properties';
+import type { ConstructionReference } from './transceiver-api';
 import { PortTypeTable } from './port-type-table';
 import { MountTypeTable } from './mount-type-table';
 import { TablePagination } from './table-pagination';
@@ -33,9 +34,11 @@ const selectedFromUrl = () => {
   const id = new URLSearchParams(location.search).get('id');
   return id && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : null;
 };
-export function LibrarySurface({ catalog, context, login, role, locale, visible, onSessionChanged, onDenied }: {
+export function LibrarySurface({ catalog, context, login, role, locale, visible, onSessionChanged, onDenied,
+  openTransceiverReference }: {
   catalog: Catalog; context: string; login: string; role: LibraryRole; locale: Locale; visible: boolean;
   onSessionChanged: () => void; onDenied: (denied?: LibraryDeniedScope) => void;
+  openTransceiverReference: (id: string, reference: ConstructionReference) => void;
 }) {
   const copy = catalogMessages[locale][catalog];
   const libraryRoute = catalogRoutes[catalog];
@@ -162,6 +165,7 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
 
   useEffect(() => {
     if (!visible) { conflictRead.current?.abort(); setConfirmation(null); setEditor(null); }
+    else if (location.search && selectedFromUrl() !== selected) setSelected(selectedFromUrl());
     else if (selected && !location.search && selected !== invalidUuid.current) choose(selected, true);
   }, [visible]);
 
@@ -522,6 +526,9 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       <LibraryTypeProperties key={selected} row={currentPort} error={detailError === selected} copy={copy} locale={locale}
         close={() => choose(null)} retry={() => setDetailRetry((previous) => previous + 1)}
         restoreFocus={() => focusPort(selected)}
+        usage={catalog === 'port-types' || catalog === 'module-port-types' ? {
+          catalog, access: { context, login, role, onSessionChanged, onDenied }, open: openTransceiverReference,
+        } : undefined}
         commands={canWrite ? { canDelete: canAdminister, blocked: !!operation || running,
           edit: openMetadata, lifecycle: (event, row, action) =>
             open(event, { kind: 'lifecycle', row, action, keepPropertiesOpen: action === 'delete' }) } : undefined} />}

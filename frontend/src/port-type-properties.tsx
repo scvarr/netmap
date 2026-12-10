@@ -5,10 +5,15 @@ import type { Locale } from './i18n';
 import { familyLabel, isFormFactor, showDimension } from './form-factor-fields';
 import { CatalogIcon } from './catalog-table-controls';
 import { WorkspaceDialog } from './workspace-surfaces';
+import type { ConstructionReference, DefinitionKind, TransceiverAccess, TransceiverUse } from './transceiver-api';
+import { templateLabel } from './transceiver-controls';
+import { referenceLabel, TransceiverReferenceList } from './transceiver-dependencies';
+import { transceiverMessages } from './transceiver-i18n';
 
-export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands, locale }: {
+export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands, locale, usage }: {
   row: CatalogRow | null; error: boolean; copy: LibraryCopy; locale: Locale;
   close: () => void; retry: () => void; restoreFocus: () => void;
+  usage?: { catalog: DefinitionKind; access: TransceiverAccess; open: (id: string, source: ConstructionReference) => void };
   commands?: { canDelete: boolean; blocked: boolean;
     edit: (event: MouseEvent<HTMLButtonElement>, row: CatalogRow) => void;
     lifecycle: (event: MouseEvent<HTMLButtonElement>, row: CatalogRow, action: Action) => void };
@@ -16,6 +21,8 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
   const closeButton = useRef<HTMLButtonElement>(null);
   const uuidField = useRef<HTMLInputElement>(null);
   const [clipboard, setClipboard] = useState<'uuidCopied' | 'copyFailed'>();
+  const [usesOpen, setUsesOpen] = useState(false);
+  const transceiverCopy = transceiverMessages[locale];
 
   async function copyUuid(id: string) {
     try {
@@ -58,6 +65,9 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
       <div className="workspace-actions">
         <button ref={closeButton} type="button" onClick={close}>{copy.closeProperties}</button>
         {error && <button type="button" onClick={retry}>{copy.retry}</button>}
+        {row && usage && <button type="button" aria-expanded={usesOpen} onClick={() => setUsesOpen(!usesOpen)}>
+          {transceiverCopy.whereUsed}
+        </button>}
         {row && commands && <>
           <button type="button" disabled={commands.blocked} onClick={(event) => commands.edit(event, row)}>{copy.edit}</button>
           <button type="button" disabled={commands.blocked}
@@ -66,6 +76,11 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
           </button>
         </>}
       </div>
+      {row && usage && usesOpen && <TransceiverReferenceList<TransceiverUse>
+        path={'/' + usage.catalog + '/' + row.id + '/transceiver-uses'} access={usage.access} locale={locale}
+        render={(entry) => <button type="button" title={entry.template_id} onClick={() => usage.open(entry.template_id, entry)}>
+          {templateLabel(entry)} · {referenceLabel(entry, locale)}{!entry.active && ' · ' + transceiverCopy.archived}
+        </button>} />}
       {row && commands?.canDelete && <div className="port-properties-delete">
         <button type="button" disabled={commands.blocked}
           onClick={(event) => commands.lifecycle(event, row, 'delete')}>

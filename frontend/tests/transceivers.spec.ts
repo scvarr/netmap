@@ -44,19 +44,31 @@ async function api(page: Page) {
     expect(result.ok()).toBeTruthy();
     return result.json();
   }
-  async function mutate(action: string, fields: object) {
+  async function mutate(action: string, fields: { id?: string; expected_lifecycle_revision?: string } & Record<string, unknown>) {
+    const lifecycle = fields.id && !fields.expected_lifecycle_revision
+      ? { expected_lifecycle_revision: (await get('/' + fields.id)).lifecycle_revision } : {};
     const response = await page.request.post(endpoint + '/operations', {
-      headers, data: { operation_id: randomUUID(), confirmed: true, action, ...fields },
+      headers, data: { operation_id: randomUUID(), confirmed: true, action, ...lifecycle, ...fields },
     });
     expect(response.ok()).toBeTruthy();
     const result = await response.json();
     expect(result.status).toBe('applied');
     return result;
   }
-  return { get, mutate };
+  async function createPort(name: string) {
+    const response = await page.request.post('/api/auth/library/operations', { headers, data: {
+      operation_id: randomUUID(), confirmed: true, action: 'create',
+      data: { name, color: '#426E99', medium: 'COPPER', members: ['1'] },
+    } });
+    expect(response.ok()).toBeTruthy();
+    const result = await response.json();
+    expect(result.status).toBe('applied');
+    return result.id as string;
+  }
+  return { get, mutate, createPort };
 }
 
-async function fixture(page: Page, filled = false) {
+async function fixture(page: Page, filled = false, portName?: string) {
   await page.goto(library);
   const server = await api(page);
   const name = templateName();
@@ -64,10 +76,10 @@ async function fixture(page: Page, filled = false) {
   const id = created.id as string;
   if (filled) {
     const { items: mounts } = await server.get('/selectors/module-port-types?q=SFP');
-    const { items: ports } = await server.get('/selectors/port-types?q=RJ45');
+    const port = portName ? await server.createPort(portName) : (await server.get('/selectors/port-types?q=RJ45')).items[0].id;
     await server.mutate('save_draft', {
       id, draft_id: created.draft_id, expected_generation: created.generation,
-      data: { module_port_type_id: mounts.find((mount: { name: string }) => mount.name === 'SFP').id, port_type_id: ports[0].id },
+      data: { module_port_type_id: mounts.find((mount: { name: string }) => mount.name === 'SFP').id, port_type_id: port },
     });
   }
   await page.goto(library + '/' + id);
@@ -442,6 +454,13 @@ test('AC-12 · English, dark theme and constrained viewport', async ({ page }, i
     }));
     expect(width.content).toBeLessThanOrEqual(width.viewport);
     await page.screenshot({ path: info.outputPath('editor-en-dark.png') });
+    await button(page, 'Archive template').click();
+    const archive = page.getByRole('dialog', { name: 'Archive template' });
+    await expect(archive.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    expect(await archive.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(width.viewport);
+    await page.screenshot({ path: info.outputPath('archive-en-dark.png') });
+    await page.keyboard.press('Escape');
+    await expect(button(page, 'Archive template')).toBeFocused();
   } finally {
     await page.getByRole('button', { name: /^(Settings|Настройки)$/ }).click();
     await locale.selectOption('ru');
@@ -450,4 +469,128 @@ test('AC-12 · English, dark theme and constrained viewport', async ({ page }, i
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
     await expect(page.getByText(/Сохраняем личные настройки|Saving personal settings/)).toHaveCount(0);
   }
+});
+
+async function publishFixture(page: Page, portName?: string) {
+  const { server, id, name } = await fixture(page, true, portName);
+  const row = await server.get('/' + id);
+  const target = { id, draft_id: row.draft.id, expected_generation: row.draft.generation,
+    expected_lifecycle_revision: row.lifecycle_revision };
+  const checked = await server.mutate('check_draft', target);
+  const published = await server.mutate('publish', { ...target, check_id: checked.check_id });
+  await page.reload();
+  await expect(button(page, 'Изменить')).toBeEnabled();
+  return { server, id, name, revision: published.revision.id as string };
+}
+
+test('C AC-01–04 · cancel preserves the shared draft expressly and rejects a stale discard', async ({ page }, info) => {
+  const { server, id, revision } = await publishFixture(page);
+  const input = page.getByLabel('Техническое примечание');
+  const description = page.getByLabel('Описание');
+  const cancel = button(page, 'Отмена');
+  const dialog = page.getByRole('dialog');
+  await button(page, 'Изменить').click();
+  await input.fill('Stored construction');
+  await button(page, 'Сохранить черновик').click();
+  await expect(page.getByText('Черновик сохранён.')).toBeVisible();
+  const stored = (await server.get('/' + id)).draft;
+  await expect(cancel).toBeEnabled();
+  await input.fill('Local construction');
+  await description.fill('Independent metadata');
+  await cancel.click();
+  await expect(dialog.getByRole('button', { name: 'Продолжить редактирование' })).toBeFocused();
+  await page.screenshot({ path: info.outputPath('cancel-shared-draft.png') });
+  await page.keyboard.press('Escape');
+  await expect(cancel).toBeFocused();
+  await expect(input).toHaveValue('Local construction');
+  await cancel.click();
+  await dialog.getByRole('button', { name: 'Оставить черновик' }).click();
+  await expect(page).toHaveURL(new RegExp(library + '/' + id + '$'));
+  await expect(page.getByRole('heading', { name: 'Актуальная ревизия №1' })).toBeVisible();
+  await expect(description).toHaveValue('Independent metadata');
+  expect((await server.get('/' + id)).draft).toEqual(stored);
+
+  await button(page, 'Изменить').click();
+  await expect(input).toHaveValue('Stored construction');
+  await input.fill('My retained input');
+  await cancel.click();
+  await server.mutate('save_draft', { id, draft_id: stored.id, expected_generation: stored.generation,
+    data: { ...stored.construction, endpoint: undefined, notes: 'Concurrent construction' } });
+  await dialog.getByRole('button', { name: 'Удалить черновик' }).click();
+  await expect(page.getByText('Актуальные данные сервера', { exact: true })).toBeVisible();
+  await expect(input).toHaveValue('My retained input');
+  await page.getByRole('button', { name: 'Принять данные сервера', exact: true }).click();
+  await expect(input).toHaveValue('Concurrent construction');
+  await cancel.click();
+  await dialog.getByRole('button', { name: 'Удалить черновик' }).click();
+  await expect(page.getByText('Общий черновик удалён.')).toBeVisible();
+  await expect(description).toHaveValue('Independent metadata');
+  expect(await server.get('/' + id)).toMatchObject({ draft: null, current_revision_id: revision });
+
+  const first = await fixture(page);
+  await input.fill('First unsaved construction');
+  await cancel.click();
+  await expect(dialog.getByRole('button', { name: 'Удалить черновик' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Оставить черновик' }).click();
+  await expect(page).toHaveURL(new RegExp(library + '$'));
+  expect((await first.server.get('/' + first.id)).draft.construction.notes).toBeNull();
+});
+
+test('C AC-05/11–13 · archived references navigate to the exact definition and construction', async ({ page }, info) => {
+  const portName = 'R02-03C port ' + randomUUID();
+  const { server, id, name, revision } = await publishFixture(page, portName);
+  await button(page, 'Изменить').click();
+  await expect(page.getByRole('heading', { name: 'Редактирование черновика' })).toBeVisible();
+  const row = await server.get('/' + id);
+  const port = row.current.construction.port_type_id;
+  await button(page, 'Архивировать шаблон').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Архивировать', exact: true }).click();
+  await expect(page.getByText('Шаблон архивирован.')).toBeVisible();
+  await expect(button(page, 'Изменить')).toHaveCount(0);
+  await button(page, 'Зависимости').click();
+  const dependencies = page.getByRole('dialog', { name: 'Зависимости' });
+  const current = dependencies.getByRole('listitem').filter({ hasText: 'Актуальная ревизия №1' });
+  await expect(current).toBeVisible();
+  await page.screenshot({ path: info.outputPath('archived-dependencies.png') });
+  await current.getByRole('button', { name: new RegExp('Физическое окончание · ' + portName) }).click();
+  await expect(page).toHaveURL(new RegExp('/port-types\\?id=' + port + '$'));
+  const properties = page.getByRole('dialog');
+  await expect(properties.getByRole('textbox', { name: 'UUID' })).toHaveValue(port);
+  await properties.getByRole('button', { name: 'Где используется' }).click();
+  await properties.getByRole('button', { name: new RegExp(name + '.*Актуальная ревизия №1.*В архиве') }).click();
+  await expect(page).toHaveURL(new RegExp(library + '/' + id + '\\?revision=' + revision + '$'));
+  await expect(page.getByRole('heading', { name: 'Актуальная ревизия №1' })).toBeVisible();
+  await button(page, 'Закрыть историю').click();
+  await button(page, 'Разархивировать шаблон').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Разархивировать', exact: true }).click();
+  await expect(page.getByText('Шаблон разархивирован.')).toBeVisible();
+  expect(await server.get('/' + id)).toMatchObject({ active: true, draft: row.draft, current_revision_id: revision });
+});
+
+test('C AC-07/10 · a lost deletion reply is resolved after reload and closes the target tab', async ({ page }) => {
+  const { id, name, revision } = await publishFixture(page);
+  let submissions = 0;
+  await page.route('**/transceiver-templates/operations', async (route) => {
+    if (route.request().postDataJSON().action !== 'delete') { await route.continue(); return; }
+    submissions++;
+    const result = await route.fetch();
+    expect(await result.json()).toMatchObject({ status: 'applied', id });
+    await route.abort();
+  });
+  await button(page, 'К трансиверам').click();
+  await page.getByRole('searchbox', { name: 'Поиск трансиверов' }).fill(name);
+  await button(page, 'Удалить шаблон · ' + name).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Удалить', exact: true }).click();
+  await expect(page.getByText(/исход.*неизвестен/i)).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(library + '$'));
+  await expect(page.getByText('Шаблон удалён.')).toBeVisible();
+  await expect(page.getByRole('tab', { name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('table')).not.toContainText(name);
+  expect(submissions).toBe(1);
+  const auth = await page.request.get('/api/auth/protected');
+  const { settings_context: context } = await auth.json();
+  const missing = await page.request.get(endpoint + '/' + id + '/revisions/' + revision,
+    { headers: { 'X-NetMap-Settings-Context': context } });
+  expect(missing.status()).toBe(404);
 });

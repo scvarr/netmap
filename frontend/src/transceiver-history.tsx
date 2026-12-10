@@ -8,8 +8,9 @@ import {
 import { ConstructionValues, constructionFields } from './transceiver-construction';
 import { transceiverMessages } from './transceiver-i18n';
 
-export function TransceiverHistory({ access, locale, id, visible, revision, select, close }: {
+export function TransceiverHistory({ access, locale, id, visible, current, revision, select, close }: {
   access: TransceiverAccess; locale: Locale; id: string; visible: boolean; revision: string | null;
+  current?: string;
   select: (id: string | null) => void; close: () => void;
 }) {
   const copy = transceiverMessages[locale];
@@ -68,7 +69,7 @@ export function TransceiverHistory({ access, locale, id, visible, revision, sele
       <button type="button" onClick={() => setRetry(retry + 1)}>{common.retry}</button>
     </div>}
     {revision && detail?.id === revision && !failed && <>
-      <h2>{copy.historical} №{detail.number}</h2>
+      <h2>{copy[revision === current ? 'current' : 'historical']} №{detail.number}</h2>
       <ConstructionValues fields={constructionFields(detail.construction, detail.definitions, locale)} locale={locale} />
     </>}
     {!revision && <>

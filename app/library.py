@@ -21,8 +21,10 @@ from app.mount_type_query import MountOptionsQuery, MountRowsQuery, mount_option
 from app.port_type_query import NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, query_options, query_rows
 from app.transceiver_models import TransceiverDraft, TransceiverRevision, TransceiverTemplate
 from app.transceiver_query import (
-    RowsQuery as TransceiverRowsQuery, TransceiverOptionsPage, TransceiverOptionsQuery, TransceiverPage,
-    latest_revisions, port_display_identifier, template_display_identifier, transceiver_options, transceiver_rows,
+    DefinitionKind, RowsQuery as TransceiverRowsQuery, TransceiverDependenciesPage, TransceiverOptionsPage,
+    TransceiverOptionsQuery, TransceiverPage, TransceiverUsesPage,
+    latest_revisions, port_display_identifier, template_display_identifier, transceiver_dependency_page,
+    transceiver_options, transceiver_rows, transceiver_use_page,
 )
 from app.transceivers import (
     ConstructionDocument, RevisionDocument, RevisionPage, RevisionReference, TemplateDocument, TransceiverChange,
@@ -876,7 +878,8 @@ def read_transceiver(request: Request, source: Source, template_id: UUID) -> Tra
                    duplicate_name_identifier(TransceiverTemplate.__table__).is_not(None),
                    template_display_identifier()).select_from(TransceiverTemplate)
             .outerjoin(latest, true()).outerjoin(TransceiverDraft, TransceiverDraft.template_id == TransceiverTemplate.id)
-            .where(TransceiverTemplate.id == template_id),
+            .where(TransceiverTemplate.id == template_id)
+            .with_for_update(read=True, of=TransceiverTemplate),
         ).one_or_none()
         if row is None:
             raise Denied("transceiver_template_missing", 404, actor)
@@ -897,7 +900,7 @@ def list_transceiver_revisions(
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        if db.get(TransceiverTemplate, template_id) is None:
+        if db.get(TransceiverTemplate, template_id, with_for_update={"read": True}) is None:
             raise Denied("transceiver_template_missing", 404, actor)
         query = revisions_for(template_id).with_only_columns(TransceiverRevision.id, TransceiverRevision.number)
         if cursor is not None:
@@ -915,6 +918,9 @@ def read_transceiver_revision(
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
+        # Keep the aggregate present while reading its immutable construction and labels.
+        if db.get(TransceiverTemplate, template_id, with_for_update={"read": True}) is None:
+            raise Denied("transceiver_revision_missing", 404, actor)
         revision = db.get(TransceiverRevision, revision_id)
         if revision is None or revision.template_id != template_id:
             raise Denied("transceiver_revision_missing", 404, actor)
@@ -926,6 +932,46 @@ def read_transceiver_revision(
 @router.post("/transceiver-templates/operations")
 def change_transceiver(request: Request, source: Source, change: TransceiverChange) -> TransceiverOutcome:
     return record_library_change(request, change, TRANSCEIVER_CATALOG)
+
+
+ReferenceCursor = Annotated[str | None, Query(max_length=38)]
+
+
+def construction_cursor(cursor: str | None, actor: SignedIn) -> tuple[bool, UUID] | None:
+    if cursor is None:
+        return None
+    try:
+        source, identifier = cursor.split(":", 1)
+        if source in ("0", "1"):
+            return source == "1", UUID(identifier)
+    except ValueError:
+        pass
+    raise Denied("invalid_request", 422, actor)
+
+
+@router.get("/transceiver-templates/{template_id}/dependencies")
+def read_transceiver_dependencies(
+    request: Request, source: Source, template_id: UUID, cursor: ReferenceCursor = None,
+) -> TransceiverDependenciesPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        if db.get(TransceiverTemplate, template_id, with_for_update={"read": True}) is None:
+            raise Denied("transceiver_template_missing", 404, actor)
+        return transceiver_dependency_page(db, template_id, construction_cursor(cursor, actor))
+
+
+@router.get("/{kind}/{definition_id}/transceiver-uses")
+def read_definition_transceivers(
+    request: Request, source: Source, kind: DefinitionKind, definition_id: UUID, cursor: ReferenceCursor = None,
+) -> TransceiverUsesPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        model = PortType if kind == "port-types" else ModulePortType
+        if db.get(model, definition_id, with_for_update={"read": True, "key_share": True}) is None:
+            raise Denied("record_missing", 404, actor)
+        return transceiver_use_page(db, kind, definition_id, construction_cursor(cursor, actor))
 
 
 @router.post("/{catalog}/query")

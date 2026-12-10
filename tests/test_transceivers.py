@@ -43,6 +43,8 @@ def engine(transceiver_db, monkeypatch):
 
 
 def command_json(client, action, *, operation=None, **fields):
+    if "id" in fields and "expected_lifecycle_revision" not in fields:
+        fields["expected_lifecycle_revision"] = read(client, fields["id"])["lifecycle_revision"]
     return client.post(TEMPLATES + "/operations", json={
         "action": action, "operation_id": str(operation or uuid4()), "confirmed": True, **fields,
     })
@@ -95,9 +97,10 @@ def catalog_change(client, identifier, action, *, mount=False, **fields):
 
 
 def check(client, template, draft):
-    result = outcome(command_json(client, "check_draft", **target(template, draft)))
+    intent = target(template, draft) | {"expected_lifecycle_revision": read(client, template)["lifecycle_revision"]}
+    result = outcome(command_json(client, "check_draft", **intent))
     assert result["check_id"] is not None
-    return target(template, draft) | {"check_id": result["check_id"]}
+    return intent | {"check_id": result["check_id"]}
 
 
 def spec(port, mount):
@@ -288,6 +291,27 @@ def test_transceiver_revision_history_is_bounded_and_reads_exact_immutable_id(en
         historical = read(client, template, f"/revisions/{first['id']}")
         assert historical["number"] == 1 and historical["construction"]["notes"] is None
         assert read(client, template)["current"]["construction"]["notes"] == "revision 27"
+        for path in (f"{TEMPLATES}/{template}/dependencies", f"{PORT_LIST}/{port}/transceiver-uses"):
+            queries = []
+
+            def capture(_conn, _cursor, statement, _parameters, _context, _executemany):
+                queries.append(statement)
+
+            observed = client.app.state.auth_engine
+            event.listen(observed, "before_cursor_execute", capture)
+            try:
+                first_refs = client.get(path).json()
+                count = len(queries)
+                queries.clear()
+                last_refs = client.get(path, params={"cursor": first_refs["next_cursor"]}).json()
+                assert len(queries) == count
+                assert sum("reference_page" in query for query in queries) == 1
+            finally:
+                event.remove(observed, "before_cursor_execute", capture)
+            assert len(first_refs["items"]) == 25 and len(last_refs["items"]) == 2
+            assert last_refs["next_cursor"] is None
+            combined = first_refs["items"] + last_refs["items"]
+            assert sorted(row["number"] for row in combined) == list(range(1, 28))
 
 
 def parallel(*operations):
@@ -681,12 +705,358 @@ def test_transceiver_g2_0017_migration(transceiver_db, upgrade):
                         'Preserve this on upgrade', '#112233', false, gen_random_uuid())
             """)
             original = catalog_snapshot(isolated, tables)
-        result = command("alembic", "upgrade", "head", changes=changes)
+        result = command("alembic", "upgrade", "g2_0017", changes=changes)
         assert result.returncode == 0, result.stderr
         assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0017"
         assert scalar(isolated, "SELECT count(*) FROM transceiver_templates") == 0
         assert scalar(isolated, "SELECT count(*) FROM port_types WHERE structure_id IS NULL") == 0
+        if upgrade:
+            assert catalog_snapshot(isolated, tables) == original
+
+
+def lifecycle_target(row):
+    return {"id": row["id"], "expected_lifecycle_revision": row["lifecycle_revision"]}
+
+
+def discard_target(row):
+    return lifecycle_target(row) | target(row["id"], row["draft"]) | {
+        "expected_source_revision": row["current_revision_id"],
+    }
+
+
+def delete_target(row):
+    return lifecycle_target(row) | {
+        "expected_metadata_revision": row["metadata_revision"],
+        "expected_current_revision": row["current_revision_id"],
+        "expected_draft": {key: row["draft"][key] for key in ("id", "generation")} if row["draft"] else None,
+    }
+
+
+def publish_and_reopen(client, template, draft, **construction):
+    draft = save(client, template, draft, **construction)
+    revision = outcome(command_json(client, "publish", **check(client, template, draft)))["revision"]
+    row = read(client, template)
+    outcome(command_json(client, "open_draft", **lifecycle_target(row), expected_revision=revision["id"]))
+    return read(client, template)
+
+
+def test_discard_targets_exact_shared_draft_and_preserves_metadata(engine):
+    with browser() as admin, browser("127.0.0.154") as operator:
+        library_administrator(admin)
+        writer = local_workspace_user(admin, operator, "r0203c-discard")
+        outcome(assign_library(admin, writer["group_id"], "operator"))
+        template, first = create_draft(operator)
+        row = read(operator, template)
+        first_discard = discard_target(row) | {"expected_source_revision": str(uuid4())}
+        outcome(command_json(operator, "discard_draft", **first_discard), "revision_conflict")
+        assert command_json(operator, "delete", **delete_target(row)).status_code == 403
+        assert read(operator, template)["draft"] == first
+        port, _ = port_type(admin)
+        mount = mount_type(admin)
+        row = publish_and_reopen(operator, template, first, **spec(port, mount))
+        stale = discard_target(row)
+        save(admin, template, row["draft"], **spec(port, mount), notes="Concurrent draft")
+        outcome(command_json(operator, "discard_draft", **stale), "draft_conflict")
+        row = read(operator, template)
+        intent = discard_target(row)
+        outcome(command_json(admin, "edit_metadata", **lifecycle_target(row),
+                             expected_revision=row["metadata_revision"], data={"name": "Renamed independently"}))
+        outcome(command_json(operator, "discard_draft", **(intent | {"expected_source_revision": str(uuid4())})),
+                "revision_conflict")
+        discarded = uuid4()
+        answer = outcome(command_json(operator, "discard_draft", operation=discarded, **intent))
+        row = read(operator, template)
+        assert row["name"] == "Renamed independently" and row["draft"] is None
+        assert row["current_revision_id"] == stale["expected_source_revision"]
+        outcome(command_json(admin, "open_draft", **lifecycle_target(row), expected_revision=row["current_revision_id"]))
+        assert outcome(command_json(operator, "discard_draft", operation=discarded, **intent)) == answer
+        outcome(command_json(operator, "discard_draft", **intent), "draft_conflict")
+        assert read(operator, template)["draft"]["id"] != intent["draft_id"]
+        assert outcome(operator.get(f"{LIBRARY}/operations/{discarded}")) == answer
+
+
+def test_archive_is_independent_and_versions_every_write_intent(engine):
+    with browser() as client:
+        library_administrator(client)
+        port, _ = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client, "R02-03C archive fixture")
+        row = publish_and_reopen(client, template, draft, **spec(port, mount))
+        candidate = check(client, template, row["draft"])
+        row = read(client, template)
+        original_revisions = read(client, template, "/revisions")
+        commands = (
+            ("edit_metadata", {"expected_revision": row["metadata_revision"], "data": {"name": "Lost edit"}}),
+            ("open_draft", {"expected_revision": row["current_revision_id"]}),
+            ("save_draft", target(template, row["draft"]) | {"data": spec(port, mount)}),
+            ("check_draft", target(template, row["draft"])),
+            ("publish", candidate),
+            ("discard_draft", discard_target(row)),
+        )
+        original_target = lifecycle_target(row)
+        outcome(command_json(client, "archive", **original_target))
+        archived = read(client, template)
+        assert not archived["active"] and archived["lifecycle_revision"] != row["lifecycle_revision"]
+        for action, command in commands:
+            outcome(command_json(client, action, **(command | lifecycle_target(archived))), "invalid_state")
+        filtered = client.post(TEMPLATES + "/query", json={
+            "q": archived["name"], "filters": {"state": {"mode": "include", "values": ["archived"]}},
+        }).json()
+        assert filtered["total"] == 1 and filtered["items"][0]["has_draft"]
+        outcome(command_json(client, "restore", **original_target), "lifecycle_conflict")
+        outcome(command_json(client, "restore", **lifecycle_target(archived)))
+        restored = read(client, template)
+        assert restored["active"] and restored["lifecycle_revision"] not in (archived["lifecycle_revision"], row["lifecycle_revision"])
+        for action, command in commands:
+            outcome(command_json(client, action, **(command | original_target)), "lifecycle_conflict")
+        assert {k: v for k, v in restored.items() if k != "lifecycle_revision"} == {
+            k: v for k, v in row.items() if k != "lifecycle_revision"
+        }
+        assert read(client, template, "/revisions") == original_revisions
+
+
+def test_aggregate_deletion_db_guards_receipt_and_physical_fk(engine):
+    with browser() as client:
+        library_administrator(client)
+        port, data = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client)
+        first = publish_and_reopen(client, template, draft, **spec(port, mount))
+        row = publish_and_reopen(client, template, first["draft"], **spec(port, mount), notes="Second")
+        id_params = {"id": UUID(template), "historical": UUID(first["current_revision_id"]),
+                     "current": UUID(row["current_revision_id"])}
+        for sql in (
+            "DELETE FROM transceiver_revisions WHERE id = :historical",
+            "DELETE FROM transceiver_revisions WHERE id = :current",
+            "DELETE FROM transceiver_revisions WHERE template_id = :id",
+            "UPDATE transceiver_revisions SET speed_mbps = 10 WHERE id = :historical",
+            "TRUNCATE transceiver_revisions CASCADE",
+        ):
+            with pytest.raises(IntegrityError, match="immutable"):
+                execute(engine, sql, **id_params)
+        with engine.connect() as conn, conn.begin() as tx:
+            conn.execute(text("DELETE FROM transceiver_templates WHERE id = :id"), id_params)
+            for table, field in (("templates", "id"), ("drafts", "template_id"), ("revisions", "template_id")):
+                assert conn.execute(text(f"SELECT count(*) FROM transceiver_{table} WHERE {field} = :id"), id_params).scalar_one() == 0
+            tx.rollback()
+        assert read(client, template) == row
+        assert len(read(client, template, "/revisions")["items"]) == 2
+        outcome(catalog_change(client, port, "edit", data=data | {"members": ["Z"]}), "definition_in_use")
+
+        # A storage-only fixture proves an inbound restricted physical FK wins over the aggregate cascade.
+        execute(engine, """
+            CREATE TABLE r0203c_protected_reference (
+                revision_id uuid REFERENCES transceiver_revisions (id) ON DELETE RESTRICT
+            )
+        """)
+        execute(engine, """
+            INSERT INTO r0203c_protected_reference (revision_id)
+            SELECT id FROM transceiver_revisions WHERE id = :historical
+        """, **id_params)
+        try:
+            outcome(command_json(client, "delete", **delete_target(row)), "definition_in_use")
+            assert read(client, template) == row
+        finally:
+            execute(engine, "DROP TABLE r0203c_protected_reference")
+
+        old = delete_target(row)
+        outcome(command_json(client, "archive", **lifecycle_target(row)))
+        outcome(command_json(client, "delete", **old), "lifecycle_conflict")
+        row = read(client, template)
+        intent = delete_target(row)
+        for stale in (
+            {"expected_metadata_revision": str(uuid4())}, {"expected_current_revision": first["current_revision_id"]},
+            {"expected_draft": None}, {"expected_draft": {"id": str(uuid4()), "generation": row["draft"]["generation"]}},
+            {"expected_draft": {"id": row["draft"]["id"], "generation": row["draft"]["generation"] + 1}},
+        ):
+            outcome(command_json(client, "delete", **(intent | stale)), "revision_conflict")
+        receipt = uuid4()
+        with failing_audit(engine, "library_change"):
+            assert command_json(client, "delete", operation=receipt, **intent).status_code == 503
+        assert read(client, template) == row
+        outcome(client.get(f"{LIBRARY}/operations/{receipt}"), "unknown")
+        answer = outcome(command_json(client, "delete", operation=receipt, **intent))
+        assert outcome(client.get(f"{LIBRARY}/operations/{receipt}")) == answer
+        assert outcome(command_json(client, "delete", operation=receipt, **intent)) == answer
+        assert command_json(client, "delete", operation=receipt, **(intent | {"expected_draft": None})).status_code == 409
+        assert client.get(f"{TEMPLATES}/{template}").status_code == 404
+        for table, field in (("templates", "id"), ("drafts", "template_id"), ("revisions", "template_id")):
+            assert scalar(engine, f"SELECT count(*) FROM transceiver_{table} WHERE {field} = :id", **id_params) == 0
+        assert scalar(engine, "SELECT count(*) FROM security_audit WHERE library_operation_id = :id", id=receipt) == 1
+        outcome(catalog_change(client, port, "edit", data=data | {"members": ["Z"]}))
+        outcome(catalog_change(client, port, "delete"))
+        outcome(catalog_change(client, mount, "delete", mount=True))
+        draft_only, _ = create_draft(client)
+        outcome(command_json(client, "delete", **delete_target(read(client, draft_only))))
+        assert client.get(f"{TEMPLATES}/{draft_only}").status_code == 404
+
+
+@pytest.mark.parametrize("op", ["save_draft", "check_draft", "publish", "archive", "definition"])
+def test_delete_serializes_against_other_writes(engine, op):
+    with browser() as client:
+        library_administrator(client)
+        port, _ = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client)
+        draft = save(client, template, draft, **spec(port, mount))
+        row = read(client, template)
+        latest = lifecycle_target(row)
+        competitor = latest | target(template, draft)
+        if op == "save_draft":
+            competitor["data"] = spec(port, mount) | {"notes": "Concurrent save"}
+        elif op == "publish":
+            competitor = check(client, template, draft)
+        elif op == "archive":
+            competitor = latest
+
+        def compete():
+            return catalog_change(client, port, "delete") if op == "definition" else command_json(client, op, **competitor)
+
+        deletion, operation = parallel(lambda: command_json(client, "delete", **delete_target(row)), compete)
+        status = (deletion.json()["status"], operation.json()["status"])
+        possible = {("applied", "missing_target"), ("revision_conflict", "applied")}
+        if op == "archive":
+            possible = {("applied", "missing_target"), ("lifecycle_conflict", "applied")}
+        elif op == "check_draft":
+            possible = {("applied", "missing_target"), ("applied", "applied")}
+        elif op == "definition":
+            possible = {("applied", "definition_in_use"), ("applied", "applied")}
+        assert status in possible
+        if status[0] == "applied":
+            assert client.get(f"{TEMPLATES}/{template}").status_code == 404
+        else:
+            surviving = read(client, template)
+            if op == "publish":
+                assert surviving["draft"] is None and surviving["current_revision_id"]
+            elif op == "archive":
+                assert not surviving["active"] and surviving["draft"]["id"] == draft["id"]
+            else:
+                assert surviving["draft"]["generation"] == draft["generation"] + 1
+
+
+@pytest.mark.parametrize("action", ["archive", "delete", "discard_draft"])
+def test_lifecycle_rechecks_permissions_after_confirmation(engine, action, monkeypatch):
+    with browser() as admin, browser("127.0.0.155") as member:
+        library_administrator(admin)
+        writer = local_workspace_user(admin, member, "r0203c-revoked-" + action)
+        role = "administrator" if action == "delete" else "operator"
+        grant = outcome(assign_library(admin, writer["group_id"], role))
+        template, draft = create_draft(admin)
+        mount = mount_type(admin)
+        port, _ = port_type(admin)
+        row = publish_and_reopen(admin, template, draft, **spec(port, mount))
+        intent = {"archive": lifecycle_target, "delete": delete_target, "discard_draft": discard_target}[action](row)
+        assert read(member, template) == row
+        revision = scalar(engine, "SELECT revision FROM library_assignments WHERE group_id = :id", id=UUID(grant["id"]))
+        old_receipt = uuid4()
+        outcome(command_json(member, action, operation=old_receipt, **(intent | {
+            "expected_lifecycle_revision": str(uuid4()),
+        })), "lifecycle_conflict")
+        entered, release, submitting = Event(), Event(), Event()
+        assign = library.apply_assignment
+        authenticate = library.context_actor
+
+        def delayed_assignment(db, change):
+            result = assign(db, change)
+            entered.set()
+            assert release.wait(5)
+            return result
+
+        def watch_operation(db, request, **options):
+            if request.url.path == TEMPLATES + "/operations":
+                submitting.set()
+            return authenticate(db, request, **options)
+
+        monkeypatch.setattr(library, "apply_assignment", delayed_assignment)
+        monkeypatch.setattr(library, "context_actor", watch_operation)
+        receipt = uuid4()
+        new_role = "operator" if action == "delete" else "auditor"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            revoke = pool.submit(assign_library, admin, writer["group_id"], new_role, str(revision))
+            try:
+                assert entered.wait(5)
+                operation = pool.submit(command_json, member, action, operation=receipt, **intent)
+                assert submitting.wait(5)
+            finally:
+                release.set()
+            outcome(revoke.result(timeout=10))
+            assert operation.result(timeout=10).status_code == 403
+        assert member.get(f"{LIBRARY}/operations/{old_receipt}").status_code == 403
+        assert read(admin, template) == row
+        assert scalar(engine, "SELECT count(*) FROM security_audit WHERE library_operation_id = :id", id=receipt) == 0
+
+
+def test_lifecycle_dependency_pages_include_draft_current_and_archived_history(engine):
+    with browser() as client:
+        library_administrator(client)
+        port, _ = port_type(client)
+        new_port, _ = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client)
+        first = publish_and_reopen(client, template, draft, **spec(port, mount))
+        second = publish_and_reopen(client, template, first["draft"], **spec(new_port, mount))
+        save(client, template, second["draft"], **spec(port, mount))
+        outcome(command_json(client, "archive", **lifecycle_target(second)))
+        page = read(client, template, "/dependencies")
+        refs = {entry["kind"]: entry for entry in page["items"]}
+        assert {kind: row["port"]["id"] for kind, row in refs.items()} == {
+            "draft": port, "current": new_port, "historical": port,
+        }
+        assert {row["mount"]["id"] for row in refs.values()} == {mount}
+        assert page["next_cursor"] is None
+        for path, kinds in ((PORT_LIST + f"/{port}", {"draft", "historical"}),
+                            (PORT_LIST + f"/{new_port}", {"current"}),
+                            (f"{LIBRARY}/{MOUNTS}/{mount}", set(refs))):
+            page = client.get(path + "/transceiver-uses").json()
+            assert {item["kind"] for item in page["items"]} == kinds
+            for item in page["items"]:
+                assert item["template_id"] == template and not item["active"]
+                assert item["construction_id"] == refs[item["kind"]]["construction_id"]
+        assert client.get(TEMPLATES + f"/{template}/dependencies?cursor=invalid").status_code == 422
+        assert client.get(f"{PORT_LIST}/{uuid4()}/transceiver-uses").status_code == 404
+
+
+@pytest.mark.parametrize("upgrade", [False, True], ids=["clean", "from-g2_0017"])
+def test_transceiver_g2_0018_migration(transceiver_db, upgrade):
+    with corrective_database(transceiver_db[0]) as (isolated, changes):
+        template, revision = uuid4(), uuid4()
+        values = {"template": template, "revision": revision}
+        if upgrade:
+            result = command("alembic", "upgrade", "g2_0017", changes=changes)
+            assert result.returncode == 0, result.stderr
+            execute(isolated, """
+                INSERT INTO transceiver_templates (id, name, metadata_revision)
+                VALUES (:template, 'Pre-C fixture', gen_random_uuid())
+            """, **values)
+            execute(isolated, """
+                INSERT INTO transceiver_drafts (id, template_id, generation, check_id, port_type_id, port_structure_id,
+                                                endpoint_id, module_port_type_id)
+                SELECT gen_random_uuid(), :template, 1, gen_random_uuid(), id, structure_id, gen_random_uuid(),
+                       (SELECT id FROM module_port_types WHERE active LIMIT 1)
+                FROM port_types WHERE active AND medium = 'COPPER' LIMIT 1
+            """, **values)
+            execute(isolated, """
+                INSERT INTO transceiver_revisions (id, template_id, number, port_type_id, port_structure_id,
+                                                   endpoint_id, module_port_type_id)
+                SELECT :revision, template_id, 1, port_type_id, port_structure_id, endpoint_id, module_port_type_id
+                FROM transceiver_drafts WHERE template_id = :template
+            """, **values)
+            execute(isolated, "DELETE FROM transceiver_drafts WHERE template_id = :template", **values)
+            execute(isolated, """
+                INSERT INTO transceiver_drafts (id, template_id, source_revision_id, generation, port_type_id,
+                                                port_structure_id, endpoint_id, module_port_type_id)
+                SELECT gen_random_uuid(), template_id, id, 1, port_type_id, port_structure_id, endpoint_id, module_port_type_id
+                FROM transceiver_revisions WHERE id = :revision
+            """, **values)
+            before = catalog_snapshot(isolated, ("transceiver_drafts", "transceiver_revisions"))
+        result = command("alembic", "upgrade", "head", changes=changes)
+        assert result.returncode == 0, result.stderr
+        assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0018"
         result = command("alembic", "check", changes=changes)
         assert result.returncode == 0, result.stderr
         if upgrade:
-            assert catalog_snapshot(isolated, tables) == original
+            assert scalar(isolated, "SELECT active AND lifecycle_revision IS NOT NULL FROM transceiver_templates WHERE id = :template",
+                          **values)
+            assert catalog_snapshot(isolated, ("transceiver_drafts", "transceiver_revisions")) == before
+            execute(isolated, "DELETE FROM transceiver_templates WHERE id = :template", **values)
+            assert scalar(isolated, "SELECT count(*) FROM transceiver_revisions WHERE id = :revision", **values) == 0
