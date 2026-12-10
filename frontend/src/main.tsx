@@ -7,6 +7,11 @@ import { messages, type Copy, type Locale, type Theme } from './i18n';
 import { SettingsFeedback, SettingsSurface } from './settings-surface';
 import { catalogForPath, catalogs, catalogRoutes, pendingLibrary, useLibraryAuthority, type Catalog, type CatalogRoute } from './library-api';
 import { catalogMessages, libraryMessages } from './library-i18n';
+import { pendingTransceiver, transceiverForPath, transceiverPath, transceiverRoute, type TransceiverRoute } from './transceiver-api';
+import { TransceiverConfirm } from './transceiver-controls';
+import { TransceiverEditor } from './transceiver-editor';
+import { transceiverMessages } from './transceiver-i18n';
+import { forgetTransceiverQuery, TransceiverLibrary } from './transceiver-library';
 import { LibrarySurface } from './library-surface';
 import { forgetCatalogQueries } from './port-type-query';
 import { pendingPolicyIntent } from './security-settings';
@@ -38,7 +43,7 @@ type Failure = 'invalid_credentials' | 'rate_limited' | 'current_password_invali
   | 'password_unchanged' | 'no_session' | 'access_denied' | 'invalid_request' | 'required' | 'mismatch';
 type Action = 'login' | 'password' | 'logout';
 const administrationRoutes = { users: '/administration/users', groups: '/administration/groups' } as const;
-type ApplicationRoute = '/start' | '/settings' | '/workspaces' | CatalogRoute | typeof administrationRoutes[AdministrationSection];
+type ApplicationRoute = '/start' | '/settings' | '/workspaces' | CatalogRoute | TransceiverRoute | typeof administrationRoutes[AdministrationSection];
 type Route = '/login' | '/password' | ApplicationRoute | WorkspaceRoute;
 type WorkspaceRoot = { data: SystemMap; tabs: WorkspaceSurface[]; surface: WorkspaceSurface | null };
 type WorkspaceRead = { id?: string; batchResult?: Workspace | null };
@@ -124,6 +129,13 @@ function App() {
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState<Catalog[]>([]);
   const requestedLibrary = useRef<{ catalog: Catalog; search: string } | null>(null);
+  const requestedTransceiver = useRef<TransceiverRoute | undefined>(undefined);
+  const [transceiverTabs, setTransceiverTabs] = useState<TransceiverRoute[]>([]);
+  const [transceiverNames, setTransceiverNames] = useState<Record<string, string>>({});
+  const [createdTransceivers, setCreatedTransceivers] = useState<Record<string, { duplicate: boolean }>>({});
+  const [transceiverVersion, setTransceiverVersion] = useState(0);
+  const [closeTransceiver, setCloseTransceiver] = useState<{ route: TransceiverRoute; focus: HTMLElement | null }>();
+  const transceiverDirty = useRef(new Set<TransceiverRoute>());
   const [directoryFilter, setDirectoryFilter] = useState('');
   const [directoryState, setDirectoryState] = useState<WorkspaceStateFilter>('active');
   const [directoryVersion, setDirectoryVersion] = useState(0);
@@ -175,6 +187,7 @@ function App() {
   const administrationCopy = administrationMessages[locale];
   const workspaceCopy = workspaceMessages[locale];
   const libraryCopy = libraryMessages[locale];
+  const transceiverCopy = transceiverMessages[locale];
   const library = useLibraryAuthority(authenticated ? identity.settings_context : undefined, invalidateSession);
   const workspaceOperation = useWorkspaceOperation(refreshAppliedWorkspace, workspaceDenied);
 
@@ -193,9 +206,11 @@ function App() {
   function applyIdentity(value: Identity, goToStart = false, checked: CheckedWorkspace | null = null) {
     const path = window.location.pathname;
     const pathCatalog = catalogForPath(path);
+    const pathTransceiver = transceiverForPath(path);
     if (value.state !== 'authenticated' && pathCatalog) {
       requestedLibrary.current = { catalog: pathCatalog, search: window.location.search };
     }
+    if (value.state !== 'authenticated' && pathTransceiver) requestedTransceiver.current = pathTransceiver;
     if (value.state !== 'authenticated' && workspaceLocation(path)) requestedWorkspace.current = path as WorkspaceRoute;
     const permitted = value.state === 'authenticated' ? availableAdministration(value) : [];
     const requested = permitted.find((section) => administrationRoutes[section] === path);
@@ -203,7 +218,11 @@ function App() {
     const sameContext = context !== null && context === sessionContext.current;
     if (!sameContext) {
       clearWorkspaceContext();
-      if (sessionContext.current || value.state !== 'authenticated') forgetCatalogQueries();
+      clearTransceiverContext();
+      if (sessionContext.current || value.state !== 'authenticated') {
+        forgetCatalogQueries();
+        forgetTransceiverQuery();
+      }
     }
     const recoverySection = !sameContext && value.state === 'authenticated' && hasPendingAdministration(value.login)
       ? permitted[0] : undefined;
@@ -212,12 +231,15 @@ function App() {
     const recoverWorkspace = !sameContext && value.state === 'authenticated' && hasPendingWorkspace(value.login);
     const recoverLibrary = value.state === 'authenticated' ? pathCatalog ?? requestedLibrary.current?.catalog ??
       (!sameContext ? pendingLibrary(value.login) : undefined) : undefined;
+    const recoverTransceiver = value.state === 'authenticated' ? pathTransceiver ?? requestedTransceiver.current ??
+      (!sameContext && !pathCatalog ? pendingTransceiver(value.login) : undefined) : undefined;
     const destination: Route = value.state === 'anonymous' ? '/login'
       : value.state === 'password_change_required' ? '/password'
         : checked ? (checked.data ? checked.route : '/workspaces')
         : recoverPolicy ? '/settings'
         : requested ? administrationRoutes[requested]
         : recoverySection ? administrationRoutes[recoverySection]
+        : recoverTransceiver ? recoverTransceiver
         : recoverLibrary ? catalogRoutes[recoverLibrary]
         : path === '/workspaces' || recoverWorkspace ? '/workspaces'
         : !goToStart && (path === '/password' || path === '/settings') ? path : '/start';
@@ -230,6 +252,7 @@ function App() {
     if (value.state === 'authenticated') {
       requestedWorkspace.current = null;
       requestedLibrary.current = null;
+      requestedTransceiver.current = undefined;
       setWorkspaceNotice(checked?.error);
       if (checked?.data) {
         if (!checked.data.workspace.can_manage_access && context) forgetAccessOutcome(context, checked.id);
@@ -243,6 +266,7 @@ function App() {
           destination === '/administration/users' || destination === '/administration/groups') {
         applicationRoute.current = destination;
       } else if (destinationCatalog) applicationRoute.current = catalogRoutes[destinationCatalog];
+      else if (recoverTransceiver === destination) applicationRoute.current = recoverTransceiver;
     }
     const keepSettingsOpen = sameContext && !closingSettings.current;
     const closed = closingAdministration.current;
@@ -566,6 +590,8 @@ function App() {
     endPolicyDraft();
     clearWorkspaceContext();
     forgetCatalogQueries();
+    forgetTransceiverQuery();
+    clearTransceiverContext();
     setLibraryOpen([]);
     sessionContext.current = null;
     workspaceOperation.activate(null);
@@ -669,7 +695,8 @@ function App() {
       if (event.persisted) document.body.hidden = true;
     }
     function beforeUnload(event: BeforeUnloadEvent) {
-      if (!policyDraft.current && !directoryDirty.current && Object.keys(workspaceDrafts.current).length === 0) return;
+      if (!policyDraft.current && !directoryDirty.current && Object.keys(workspaceDrafts.current).length === 0 &&
+          transceiverDirty.current.size === 0) return;
       event.preventDefault();
       event.returnValue = '';
     }
@@ -718,17 +745,57 @@ function App() {
     if (!authenticated) return;
     if (library.authority.status === 'denied') {
       forgetCatalogQueries();
+      forgetTransceiverQuery();
+      clearTransceiverContext();
       setLibraryOpen([]);
       if (catalogForPath(applicationRoute.current)) applicationRoute.current = '/start';
+      if (transceiverForPath(applicationRoute.current)) applicationRoute.current = '/start';
       if (catalogForPath(window.location.pathname)) history.replaceState(null, '', window.location.pathname);
+      if (transceiverForPath(window.location.pathname)) history.replaceState(null, '', window.location.pathname);
     } else if (library.authority.status === 'ready') {
       const catalog = catalogForPath(route);
       if (catalog) {
         setLibraryOpen((open) => open.includes(catalog) ? open : [...open, catalog]);
         applicationRoute.current = catalogRoutes[catalog];
       }
+      const current = transceiverForPath(route);
+      if (current) {
+        setTransceiverTabs((open) => {
+          const next: TransceiverRoute[] = open.includes(transceiverRoute) ? open : [transceiverRoute, ...open];
+          return next.includes(current) ? next : [...next, current];
+        });
+        applicationRoute.current = current;
+      }
     }
   }, [library.authority.status, route, authenticated]);
+
+  function clearTransceiverContext() {
+    setTransceiverTabs([]);
+    setTransceiverNames({});
+    setCreatedTransceivers({});
+    setCloseTransceiver(undefined);
+    transceiverDirty.current.clear();
+  }
+
+  function closeTransceiverTab(target: TransceiverRoute, confirmed = false) {
+    if (busy.current) return;
+    if (!confirmed && transceiverDirty.current.has(target)) {
+      setCloseTransceiver({ route: target, focus: document.activeElement as HTMLElement | null });
+      return;
+    }
+    setCloseTransceiver(undefined);
+    setTransceiverTabs((open) => open.filter((item) => item !== target));
+    const fallback = target !== transceiverRoute && transceiverTabs.includes(transceiverRoute) ? transceiverRoute : '/start';
+    if (applicationRoute.current === target) applicationRoute.current = fallback;
+    if (route === target) navigate(fallback, true);
+  }
+
+  function openTransceiver(id: string, name?: string, created?: { duplicate: boolean }) {
+    const target = transceiverPath(id);
+    if (name) setTransceiverNames((names) => names[target] === name ? names : { ...names, [target]: name });
+    if (created) setCreatedTransceivers((values) => ({ ...values, [target]: created }));
+    navigate(target);
+  }
 
   function closeSettings() {
     if (busy.current || !allowDiscardPolicyDraft()) return;
@@ -898,6 +965,11 @@ function App() {
   const atSettings = authenticated && route === '/settings';
   const atDirectory = authenticated && route === '/workspaces';
   const activeCatalog = authenticated ? catalogForPath(route) : undefined;
+  const activeTransceiver = authenticated ? transceiverForPath(route) : undefined;
+  const transceiverAccess = authenticated && library.role && identity.settings_context ? {
+    role: library.role, context: identity.settings_context, login: identity.login,
+    onSessionChanged: invalidateSession, onDenied: library.recheck,
+  } : undefined;
   const workspacePage = authenticated ? workspaceLocation(route) : null;
   const activeWorkspace = workspacePage
     ? workspaceRoots.find((root) => root.data.workspace.id === workspacePage.id) : undefined;
@@ -914,6 +986,8 @@ function App() {
     authenticated: activeWorkspace ? (activeWorkspaceTab ? workspaceCopy[activeWorkspaceTab] : activeWorkspace.data.workspace.name)
       : atDirectory ? workspaceCopy.networks
       : activeCatalog ? catalogMessages[locale][activeCatalog].title
+      : activeTransceiver ? activeTransceiver === transceiverRoute ? transceiverCopy.title
+        : transceiverNames[activeTransceiver] ?? transceiverCopy.editor
       : start || workspacePage ? copy.start : atSettings ? copy.settings : adminSection ? administrationCopy[adminSection] : copy.change,
     unavailable: copy.unavailable,
   };
@@ -932,6 +1006,16 @@ function App() {
         if (activeCatalog === catalog) navigate('/start', true);
       },
     })) : []),
+    ...(transceiverAccess ? transceiverTabs.map((target) => {
+      const id = target === transceiverRoute ? '' : target.slice(transceiverRoute.length + 1);
+      const label = id ? transceiverNames[target] ?? transceiverCopy.editor : transceiverCopy.title;
+      return {
+        id: 'transceiver-tab-' + id, panel: 'transceiver-panel-' + id, label,
+        identifier: id ? id.slice(0, 8) : undefined, workspaceId: id || undefined,
+        closeLabel: workspaceCopy.close(id ? label + ' · ' + id.slice(0, 8) : label),
+        active: activeTransceiver === target, open: () => navigate(target), close: () => closeTransceiverTab(target),
+      };
+    }) : []),
     ...administrationOpen.map((section) => ({
       id: `administration-${section}-tab`, panel: `administration-${section}-panel`, label: administrationCopy[section],
       closeLabel: section === 'users' ? administrationCopy.closeUsers : administrationCopy.closeGroups,
@@ -972,6 +1056,7 @@ function App() {
         catalogs: library.role ? { menu: libraryCopy.menu, items: catalogs.map((catalog) => ({
           label: catalogMessages[locale][catalog].title, open: () => navigate(catalogRoutes[catalog]),
         })) } : undefined,
+        libraries: library.role ? { menu: transceiverCopy.menu, category: transceiverCopy.title, open: () => navigate(transceiverRoute) } : undefined,
         administration: administration.map((section) => ({
           label: administrationCopy[section], open: () => navigate(administrationRoutes[section]),
         })),
@@ -996,9 +1081,9 @@ function App() {
         {authenticated && <WorkTabs tabs={tabs} name={copy.windows} busy={navigationBusy} />}
         {authenticated && !atSettings && <div className="settings-feedback"><SettingsFeedback settings={settings} copy={copy} /></div>}
         <section key={authenticated ? identity.settings_context : view}
-          className={start ? 'start-center' : atSettings || adminSection || activeCatalog || atDirectory || workspacePage ? 'settings-page' : 'panel'}
+          className={start ? 'start-center' : atSettings || adminSection || activeCatalog || activeTransceiver || atDirectory || workspacePage ? 'settings-page' : 'panel'}
           aria-labelledby="page-title">
-          <h1 id="page-title" className={start || atSettings || adminSection || activeCatalog || atDirectory || workspacePage ? 'sr-only' : undefined}
+          <h1 id="page-title" className={start || atSettings || adminSection || activeCatalog || activeTransceiver || atDirectory || workspacePage ? 'sr-only' : undefined}
             tabIndex={-1} ref={heading}>
             {titles[view]}
           </h1>
@@ -1151,9 +1236,31 @@ function App() {
             <LibrarySurface catalog={catalog} context={identity.settings_context!} login={identity.login} role={library.role!}
               locale={locale} visible={activeCatalog === catalog} onSessionChanged={invalidateSession} onDenied={library.recheck} />
           </div>)}
-          {activeCatalog && library.authority.status === 'loading' && <p role="status">{libraryCopy.authorityLoading}</p>}
-          {activeCatalog && library.authority.status === 'denied' && <p role="status">{libraryCopy.authorityDenied}</p>}
-          {activeCatalog && library.authority.status === 'unavailable' && <div className="workspace-notice notice error">
+          {transceiverAccess && transceiverTabs.map((target) => {
+            const id = target === transceiverRoute ? '' : target.slice(transceiverRoute.length + 1);
+            const visible = activeTransceiver === target;
+            const onChanged = () => setTransceiverVersion((value) => value + 1);
+            return <div key={target} id={'transceiver-panel-' + id} role="tabpanel"
+              aria-labelledby={'transceiver-tab-' + id} hidden={!visible}>
+              {id ? <TransceiverEditor id={id} access={transceiverAccess} visible={visible} locale={locale}
+                created={createdTransceivers[target]} onChanged={onChanged}
+                onDirty={(dirty) => { if (dirty) transceiverDirty.current.add(target); else transceiverDirty.current.delete(target); }}
+                onTitle={(name) => setTransceiverNames((names) => names[target] === name ? names : { ...names, [target]: name })}
+                openCatalog={(kind) => navigate(catalogRoutes[kind === 'mount' ? 'module-port-types' : 'port-types'])}
+                back={() => navigate(transceiverRoute)} />
+                : <TransceiverLibrary access={transceiverAccess} visible={visible} locale={locale} version={transceiverVersion}
+                  open={openTransceiver} onChanged={onChanged} />}
+            </div>;
+          })}
+          {closeTransceiver && <TransceiverConfirm title={transceiverCopy.closeInput} description={transceiverCopy.draftKept}
+            cancel={libraryCopy.cancel} confirm={transceiverCopy.discardInput}
+            close={() => setCloseTransceiver(undefined)} apply={() => closeTransceiverTab(closeTransceiver.route, true)}
+            restoreFocus={() => requestAnimationFrame(() => {
+              if (closeTransceiver.focus?.isConnected) closeTransceiver.focus.focus();
+            })} />}
+          {(activeCatalog || activeTransceiver) && library.authority.status === 'loading' && <p role="status">{libraryCopy.authorityLoading}</p>}
+          {(activeCatalog || activeTransceiver) && library.authority.status === 'denied' && <p role="status">{libraryCopy.authorityDenied}</p>}
+          {(activeCatalog || activeTransceiver) && library.authority.status === 'unavailable' && <div className="workspace-notice notice error">
             <p role="alert">{libraryCopy.authorityUnavailable}</p>
             <button type="button" onClick={library.retry}>{libraryCopy.authorityRetry}</button>
           </div>}

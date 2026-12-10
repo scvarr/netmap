@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readTrackedIntent } from './operation-receipt';
 import type { PortOptionsQuery, PortQuery } from './port-type-query';
+import type { TransceiverCommand, TransceiverOptionsQuery, TransceiverQuery } from './transceiver-api';
 
 export type LibraryRole = 'auditor' | 'operator' | 'administrator';
 export const libraryRoute = '/catalogs/port-types';
@@ -58,7 +59,8 @@ export function librarySessionDenied(error: unknown) {
 }
 
 export async function libraryRequest<T>(context: string, suffix: string, signal?: AbortSignal,
-  body?: Change & { operation_id: string; confirmed: true } | PortQuery | PortOptionsQuery) {
+  body?: (Change | TransceiverCommand) & { operation_id: string; confirmed: true } |
+    PortQuery | PortOptionsQuery | TransceiverQuery | TransceiverOptionsQuery) {
   const timeout = AbortSignal.timeout(6000);
   const response = await fetch('/api/auth/library' + suffix, {
     method: body ? 'POST' : 'GET', cache: 'no-store',

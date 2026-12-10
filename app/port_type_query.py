@@ -5,6 +5,7 @@ from sqlalchemy import Integer, String, case, cast, func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app.library_models import FormFactor, LocationType, ModuleBayType, ModulePortType, MountFamily, PortType
+from app.transceiver_models import TransceiverTemplate
 
 NAME_LIMIT = 255
 PAGE_SIZES = (25, 50, 100)
@@ -26,7 +27,7 @@ NamedCatalog = (
 )
 
 
-def natural_name(model: NamedCatalog):
+def natural_name(model: NamedCatalog | type[TransceiverTemplate]):
     # Only the mapped table name is interpolated. Equal digit runs, including
     # leading zeroes, compare equally without converting to bounded integers.
     return literal_column(f"""

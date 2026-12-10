@@ -1,16 +1,17 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from threading import Barrier, Event
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app import library
 from app.database import make_auth_engine
 from test_local_auth import (
-    LIBRARY, PORT_DATA, PORT_LIST, admin, assign_library, browser, catalog_snapshot, command, corrective_database,
+    COOKIE, LIBRARY, PORT_DATA, PORT_LIST, admin, assign_library, browser, catalog_snapshot, command, corrective_database,
     execute, failing_audit, library_administrator, library_change, local_workspace_user,
     mount_change, pytestmark, scalar,
 )
@@ -104,6 +105,134 @@ def spec(port, mount):
             "speed_mbps": 10000, "reach_m": 5000, "tx_wavelength_nm": 1310, "rx_wavelength_nm": 1490}
 
 
+def test_transceiver_library_pages_facets_and_effective_construction(engine):
+    with browser() as client:
+        library_administrator(client)
+        name = "R02-03B page duplicate"
+        mount = mount_type(client)
+        optical, _ = port_type(client)
+        copper = scalar(engine, "SELECT id FROM port_types WHERE name = 'RJ45'")
+        published, draft = create_draft(client, name)
+        draft = save(client, published, draft, **spec(optical, mount))
+        revision = outcome(command_json(client, "publish", **check(client, published, draft)))["revision"]
+        outcome(command_json(client, "open_draft", id=published, expected_revision=revision["id"]))
+        draft = read(client, published)["draft"]
+        save(client, published, draft, module_port_type_id=mount, port_type_id=str(copper))
+        unpublished, initial = create_draft(client, name)
+        save(client, unpublished, initial, module_port_type_id=mount, port_type_id=str(copper))
+        execute(engine, """
+            WITH templates AS (
+                INSERT INTO transceiver_templates (id, name, model, metadata_revision)
+                SELECT gen_random_uuid(), :name, 'SFP', gen_random_uuid() FROM generate_series(1, 103)
+                RETURNING id
+            )
+            INSERT INTO transceiver_drafts (id, template_id, generation)
+            SELECT gen_random_uuid(), id, 1 FROM templates
+        """, name=name)
+
+        def query(**criteria):
+            response = client.post(TEMPLATES + "/query", json={"q": name, **criteria})
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        statements = []
+
+        def capture(_conn, _cursor, statement, _parameters, _context, _executemany):
+            statements.append(statement)
+
+        observed_engine = client.app.state.auth_engine
+        event.listen(observed_engine, "before_cursor_execute", capture)
+        try:
+            first = query(size=25)
+            count = len(statements)
+            assert sum("transceiver_templates" in statement for statement in statements) == 1
+            statements.clear()
+            large = query(size=100)
+            assert len(statements) == count
+        finally:
+            event.remove(observed_engine, "before_cursor_execute", capture)
+        assert first["total"] == large["total"] == 105
+        assert first["page_sizes"] == [25, 50, 100]
+        assert len(first["items"]) == 25 and len(large["items"]) == 100
+        last = query(page=9, size=50)
+        assert last["page"] == 3 and len(last["items"]) == 5
+        all_ids = [item["id"] for item in large["items"] + last["items"]]
+        assert sorted(set(all_ids)) == all_ids
+        assert query(q="", size=100)["items"] == large["items"]
+        assert query(direction="desc")["items"][0]["id"] == all_ids[-1]
+        assert query(q=unpublished)["items"][0]["id"] == unpublished
+
+        def includes(*values):
+            return {"mode": "include", "values": values}
+
+        filters = {"state": includes("published_with_draft", "draft"), "mount": includes(mount)}
+        by_id = {row["id"]: row for row in query(filters=filters)["items"]}
+        assert set(by_id) == {published, unpublished}
+        assert (by_id[published]["state"], by_id[published]["medium"], by_id[published]["fiber_type"],
+                by_id[published]["revision"]) == ("published_with_draft", "FIBER", "SM", 1)
+        assert by_id[unpublished]["medium"] == "COPPER" and by_id[unpublished]["cardinality"] == 1
+        assert by_id[unpublished]["revision"] is None and by_id[unpublished]["fiber_type"] is None
+        filters["medium"] = includes("COPPER")
+        assert [row["id"] for row in query(filters=filters)["items"]] == [unpublished]
+        options = client.post(TEMPLATES + "/options", json={"q": name, "filters": filters, "column": "medium"})
+        assert options.json() == {"values": ["COPPER", "FIBER"], "labels": {}, "next_cursor": None}
+        references = client.post(TEMPLATES + "/options", json={"q": name, "filters": filters, "column": "port"})
+        assert references.json()["labels"] == {str(copper): "RJ45"}
+        assert query(filters={"revision": includes("")})["total"] == 104
+        assert query(q=name + "%")["total"] == 0
+
+
+def test_transceiver_selector_pages_archive_and_detail(engine):
+    with browser() as client:
+        library_administrator(client)
+        template, draft = create_draft(client)
+        mount = mount_type(client)
+        port, _ = port_type(client)
+        save(client, template, draft, **spec(port, mount))
+        outcome(catalog_change(client, port, "archive"))
+        activity = "SELECT last_seen_at FROM local_sessions WHERE token_hash = :digest"
+        digest = sha256(client.cookies.get(COOKIE).encode("ascii")).digest()
+        before = scalar(engine, activity, digest=digest)
+        detail = read(client, template)
+        assert detail["definitions"]["ports"][port]["active"] is False
+        assert detail["definitions"]["mounts"][mount]["name"] == "R02-03A mount type"
+        first = client.get(TEMPLATES + "/selectors/port-types").json()
+        second = client.get(TEMPLATES + "/selectors/port-types", params={"cursor": first["next_cursor"]}).json()
+        first_ids = {row["id"] for row in first["items"]}
+        second_ids = {row["id"] for row in second["items"]}
+        assert len(first_ids) == 25 and not first_ids & second_ids and port not in first_ids | second_ids
+        rj45 = client.get(TEMPLATES + "/selectors/port-types", params={"q": "RJ45"}).json()["items"][0]
+        assert rj45["name"] == "RJ45" and len(rj45["members"]) == 1 and rj45["medium"] == "COPPER"
+        sfp = client.get(TEMPLATES + "/selectors/module-port-types", params={"q": "SFP"}).json()["items"]
+        assert any(row["name"] == "SFP" for row in sfp)
+        assert scalar(engine, activity, digest=digest) == before
+
+
+def test_transceiver_revision_history_is_bounded_and_reads_exact_immutable_id(engine):
+    with browser() as client:
+        library_administrator(client)
+        template, draft = create_draft(client)
+        port, _ = port_type(client)
+        mount = mount_type(client)
+        draft = save(client, template, draft, **spec(port, mount))
+        first = outcome(command_json(client, "publish", **check(client, template, draft)))["revision"]
+        newest = first
+        for number in range(2, 28):
+            outcome(command_json(client, "open_draft", id=template, expected_revision=newest["id"]))
+            draft = read(client, template)["draft"]
+            draft = save(client, template, draft, **spec(port, mount), notes=f"revision {number}")
+            newest = outcome(command_json(client, "publish", **check(client, template, draft)))["revision"]
+        first_page = read(client, template, "/revisions")
+        assert [item["number"] for item in first_page["items"]] == list(range(27, 2, -1))
+        assert first_page["next_cursor"] == 3
+        last_page = read(client, template, "/revisions?cursor=3")
+        assert [item["number"] for item in last_page["items"]] == [2, 1]
+        assert last_page["next_cursor"] is None
+        historical = read(client, template, f"/revisions/{first['id']}")
+        assert historical["number"] == 1 and historical["construction"]["notes"] is None
+        assert read(client, template)["current"]["construction"]["notes"] == "revision 27"
+
+
 def parallel(*operations):
     ready = Barrier(len(operations))
 
@@ -167,7 +296,7 @@ def test_transceiver_lifecycle_and_physical_identity(engine):
         assert first_doc["construction"] == draft["construction"]
         row = read(client, template)
         assert row["draft"] is None and row["current_revision_id"] == first["id"]
-        assert {item["id"]: item["current_revision_id"] for item in client.get(TEMPLATES).json()["items"]}[
+        assert {item["id"]: item["current_revision_id"] for item in client.post(TEMPLATES + "/query", json={}).json()["items"]}[
             template] == first["id"]
         assert client.get(f"{TEMPLATES}/{same_name['id']}/revisions/{first['id']}").status_code == 404
 
@@ -290,7 +419,12 @@ def test_transceiver_dependency_and_storage_guards(engine):
                 execute(engine, sql, id=UUID(first["id"]))
         outcome(catalog_change(client, port, "archive"))
         outcome(catalog_change(client, mount, "archive", mount=True))
-        assert read(client, template, f"/revisions/{first['id']}") == original
+        archived = read(client, template, f"/revisions/{first['id']}")
+        assert {key: value for key, value in archived.items() if key != "definitions"} == {
+            key: value for key, value in original.items() if key != "definitions"
+        }
+        assert not archived["definitions"]["ports"][port]["active"]
+        assert not archived["definitions"]["mounts"][mount]["active"]
         outcome(command_json(client, "open_draft", id=template, expected_revision=first["id"]))
         opened = read(client, template)["draft"]
         assert opened["construction"] == original["construction"]

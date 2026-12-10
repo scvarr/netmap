@@ -306,6 +306,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .tab-close { width: var(--command-height); justify-content: center; padding: 0; }
 .root-tabs .work-tab { max-inline-size: min(100%, 17rem); }
 .root-tabs [role="tab"] { min-inline-size: 0; }
+.work-tabs:not(.root-tabs) .work-tab:has(.workspace-identifier) { max-inline-size: min(100%, 22rem); }
+.work-tab:has(.workspace-identifier) [role="tab"] { min-inline-size: 0; }
+.work-tab:has(.workspace-identifier) .tab-close { flex: none; }
 .root-tab-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-identifier { color: var(--muted); flex: none; white-space: nowrap; }
 .root-tabs .tab-close { flex: none; }
@@ -348,7 +351,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .workspace-lifecycle-confirmation { display: grid; gap: var(--space); }
 .workspace-properties fieldset, .workspace-editor fieldset { gap: var(--space); }
 .workspace-properties label { display: grid; gap: var(--gap); }
-.workspace-properties textarea, .workspace-editor textarea {
+.workspace-properties textarea, .workspace-editor textarea, .transceiver-form textarea {
   width: 100%;
   padding: var(--gap) var(--space);
   border: 1px solid var(--control-border);
@@ -358,7 +361,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   font: inherit;
   resize: vertical;
 }
-.workspace-properties textarea:focus-visible, .workspace-editor textarea:focus-visible { outline: 2px solid var(--focus); }
+.workspace-properties textarea:focus-visible, .workspace-editor textarea:focus-visible,
+.transceiver-form textarea:focus-visible { outline: 2px solid var(--focus); }
 .workspace-actions, .workspace-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
 .workspace-conflict { display: grid; gap: var(--gap); }
 .workspace-current-metadata { padding: var(--space); border: 1px solid var(--border); overflow-wrap: anywhere; }
@@ -395,6 +399,38 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .library-filters input { width: auto; flex: 1 1 auto; }
 :is(.port-type-table, .mount-type-table) tbody :is(td, th) { padding-block: 0; height: var(--control); }
 :is(.port-type-table, .mount-type-table) tr[data-selected="true"] { background: var(--over); }
+.transceiver-table tbody :is(td, th) { padding-block: 0; height: var(--control); }
+.transceiver-form {
+  --transceiver-form-width: 46rem;
+  --transceiver-field-width: 15rem;
+  --control: var(--command-height);
+  --radius: var(--desktop-radius);
+  display: grid;
+  gap: var(--space);
+  max-inline-size: var(--transceiver-form-width);
+  padding: var(--space);
+}
+.transceiver-form :is(h2, h3, p, dl, ol) { margin: 0; }
+.transceiver-form :is(h2, dd, .transceiver-definition) { overflow-wrap: anywhere; }
+.transceiver-section, .transceiver-conflict, .transceiver-reference { display: grid; gap: var(--gap); }
+.transceiver-section { border-block-start: 1px solid var(--border); padding-block-start: var(--space); }
+.transceiver-fields, .transceiver-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--transceiver-field-width)), 1fr));
+  gap: var(--gap) var(--space);
+  min-inline-size: 0;
+}
+.transceiver-fields > :is(label, .transceiver-field) { display: grid; gap: var(--gap); align-content: start; }
+.transceiver-fields :is(input, select) { inline-size: 100%; }
+.transceiver-wide { grid-column: 1 / -1; }
+.transceiver-values dt { color: var(--muted); }
+.transceiver-values dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.transceiver-history { display: flex; flex-wrap: wrap; gap: var(--gap); padding: 0; list-style: none; }
+.workspace-editor .transceiver-form { padding: 0; }
+.workspace-editor > .transceiver-values { --transceiver-field-width: 10rem; }
+@media (max-width: 28rem) {
+  .transceiver-library .library-filters { flex-basis: 100%; }
+}
 .column-filter-trigger {
   display: flex;
   align-items: center;

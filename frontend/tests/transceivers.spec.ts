@@ -1,0 +1,397 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+
+const library = '/libraries/transceivers';
+const endpoint = '/api/auth/library/transceiver-templates';
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const templateName = () => 'R02-03B ' + randomUUID();
+
+test.beforeEach(async ({ page, baseURL }) => {
+  const login = process.env.NETMAP_R0203B_TEST_LOGIN;
+  const password = process.env.NETMAP_R0203B_TEST_PASSWORD;
+  test.skip(!login || !password, 'Supply an active library administrator on the isolated browser project.');
+  const response = await page.request.post('/api/auth/login', {
+    headers: { origin: baseURL!, 'X-NetMap-CSRF': '1' }, data: { login, password },
+  });
+  expect((await response.json()).state).toBe('authenticated');
+});
+
+async function createThroughLibrary(page: Page, name: string) {
+  await button(page, 'Создать трансивер').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Название', { exact: true }).fill(name);
+  await dialog.getByRole('button', { name: 'Создать трансивер' }).click();
+  await expect(page).toHaveURL(new RegExp(library + '/[0-9a-f-]{36}$'));
+  await expect(page.getByRole('heading', { name, exact: true }).last()).toBeVisible();
+}
+
+async function choose(page: Page, label: string, search: string, value: string) {
+  await button(page, label).click();
+  const combo = page.getByRole('combobox', { name: search });
+  await expect(combo).toBeFocused();
+  await combo.fill(value);
+  await page.getByRole('option', { name: new RegExp('^' + value + ' · ') }).click();
+  await expect(button(page, label)).toBeFocused();
+}
+
+async function api(page: Page) {
+  const origin = new URL(page.url()).origin;
+  const response = await page.request.get('/api/auth/protected');
+  const { settings_context: context } = await response.json();
+  const headers = { origin, 'X-NetMap-Settings-Context': context, 'X-NetMap-CSRF': '1' };
+  async function get(suffix: string) {
+    const result = await page.request.get(endpoint + suffix, { headers });
+    expect(result.ok()).toBeTruthy();
+    return result.json();
+  }
+  async function mutate(action: string, fields: object) {
+    const response = await page.request.post(endpoint + '/operations', {
+      headers, data: { operation_id: randomUUID(), confirmed: true, action, ...fields },
+    });
+    expect(response.ok()).toBeTruthy();
+    const result = await response.json();
+    expect(result.status).toBe('applied');
+    return result;
+  }
+  return { get, mutate };
+}
+
+async function fixture(page: Page, filled = false) {
+  await page.goto(library);
+  const server = await api(page);
+  const name = templateName();
+  const created = await server.mutate('create', { data: { name, model: 'Fixture SFP56' } });
+  const id = created.id as string;
+  if (filled) {
+    const { items: mounts } = await server.get('/selectors/module-port-types?q=SFP');
+    const { items: ports } = await server.get('/selectors/port-types?q=RJ45');
+    await server.mutate('save_draft', {
+      id, draft_id: created.draft_id, expected_generation: created.generation,
+      data: { module_port_type_id: mounts.find((mount: { name: string }) => mount.name === 'SFP').id, port_type_id: ports[0].id },
+    });
+  }
+  await page.goto(library + '/' + id);
+  await expect(page.getByRole('heading', { name, exact: true }).last()).toBeVisible();
+  return { server, id, name };
+}
+
+test('AC-01–09 · Workbench, exact definitions, publish, and immutable history', async ({ page }, info) => {
+  await page.goto('/start');
+  const menu = button(page, 'Библиотеки');
+  await expect(menu).toBeVisible();
+  const commands = await page.locator('.app-navigation > *').allTextContents();
+  expect(commands.findIndex((text) => text.includes('Справочники'))).toBeLessThan(commands.findIndex((text) => text.includes('Библиотеки')));
+  expect(commands.findIndex((text) => text.includes('Библиотеки'))).toBeLessThan(commands.findIndex((text) => text.includes('Администрирование')));
+  await menu.press('Enter');
+  await button(page, 'Трансиверы').press('Enter');
+  await expect(page).toHaveURL(library);
+  const name = templateName();
+  await createThroughLibrary(page, name);
+  const editorPath = page.url();
+  const model = page.getByLabel('Модель', { exact: true });
+  const tech = page.getByLabel('Техническое примечание', { exact: true });
+  await model.fill('SFP28 fixture');
+  await tech.fill('Незавершённый состав');
+  await button(page, 'Сохранить метаданные').click();
+  await expect(page.getByText('Метаданные сохранены.', { exact: true })).toBeVisible();
+  await expect(tech).toHaveValue('Незавершённый состав');
+  await button(page, 'Сохранить черновик').click();
+  await expect(page.getByText('Черновик сохранён.', { exact: true })).toBeVisible();
+  await button(page, 'Проверить конструкцию').click();
+  await expect(page.getByText('Для публикации выберите физическое окончание.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await choose(page, 'Выбрать тип места', 'Поиск типов места', 'SFP');
+  await choose(page, 'Выбрать физическое окончание', 'Поиск физических окончаний', 'LC Duplex');
+  await page.locator('select[name="fiber_type"]').selectOption('SM');
+  await choose(page, 'Выбрать физическое окончание', 'Поиск физических окончаний', 'RJ45');
+  await expect(page.locator('select[name="fiber_type"]')).toBeDisabled();
+  await expect(page.locator('select[name="fiber_type"]')).toHaveValue('');
+  await expect(page.locator('dl').filter({ hasText: 'Каналы' })).toContainText('1');
+  await page.getByLabel('Скорость, Мбит/с').fill('1000,5');
+  await button(page, 'Справочник типов окончаний').click();
+  await expect(page).toHaveURL(/\/catalogs\/port-types$/);
+  await page.goBack();
+  await expect(page).toHaveURL(editorPath);
+  await expect(page.getByLabel('Скорость, Мбит/с')).toHaveValue('1000,5');
+  await page.goForward();
+  await expect(page).toHaveURL(/\/catalogs\/port-types$/);
+  await page.getByRole('tab', { name: new RegExp(name) }).click();
+  await expect(page.getByRole('tab', { name: new RegExp(name) })).toHaveCount(1);
+
+  await button(page, 'Опубликовать').click();
+  const confirmation = page.getByRole('dialog', { name: 'Подтверждение публикации' });
+  await expect(confirmation).toContainText('Черновик сохранён.');
+  await expect(confirmation).toContainText('1000,5');
+  await expect(confirmation.getByRole('button', { name: 'Отмена' })).toBeFocused();
+  await page.screenshot({ path: info.outputPath('publish-confirmation.png') });
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Опубликовать')).toBeFocused();
+  const server = await api(page);
+  const id = editorPath.split('/').at(-1)!;
+  let state = await server.get('/' + id);
+  expect(state.current).toBeNull();
+  expect(state.draft.construction.speed_mbps).toBe(1000.5);
+  expect(state.draft.construction.rx_wavelength_nm).toBeNull();
+  await button(page, 'Опубликовать').click();
+  await confirmation.getByRole('button', { name: 'Опубликовать' }).click();
+  await expect(page.getByRole('heading', { name: 'Актуальная ревизия №1' })).toBeVisible();
+  await expect(page).toHaveURL(editorPath);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Актуальная ревизия №1' })).toBeVisible();
+
+  await button(page, 'Изменить').click();
+  await expect(tech).toBeVisible();
+  await expect(button(page, 'Выбрать тип места')).toHaveCount(0);
+  await tech.fill('Вторая конструкция');
+  await button(page, 'Опубликовать').click();
+  await confirmation.getByRole('button', { name: 'Опубликовать' }).click();
+  await expect(page.getByRole('heading', { name: 'Актуальная ревизия №2' })).toBeVisible();
+  await button(page, 'История ревизий').click();
+  await button(page, 'Ревизия №1').click();
+  await expect(page.getByRole('heading', { name: 'Историческая ревизия №1' })).toBeVisible();
+  await expect(page.getByText('Незавершённый состав')).toBeVisible();
+  await expect(button(page, 'Опубликовать')).toHaveCount(0);
+  await button(page, 'Закрыть историю').click();
+  await expect(button(page, 'История ревизий')).toBeFocused();
+  state = await server.get('/' + id);
+  expect(state.current.number).toBe(2);
+  expect(state.draft).toBeNull();
+  await button(page, 'К трансиверам').click();
+  await page.getByRole('searchbox', { name: 'Поиск трансиверов' }).fill(name);
+  await expect(page.getByRole('table')).toContainText('Опубликован');
+  await expect(page.getByRole('table')).toContainText('SFP28 fixture');
+  await page.screenshot({ path: info.outputPath('library.png') });
+});
+
+test('AC-10 · revision conflict preserves both inputs and needs an explicit resolution', async ({ page }, info) => {
+  const { id, server } = await fixture(page, true);
+  const notes = page.getByLabel('Техническое примечание', { exact: true });
+  await notes.fill('Локальный ввод');
+  await page.getByLabel('Описание', { exact: true }).fill('Локальные метаданные');
+  const { draft } = await server.get('/' + id);
+  await server.mutate('save_draft', { id, draft_id: draft.id, expected_generation: draft.generation,
+    data: { module_port_type_id: draft.construction.module_port_type_id, port_type_id: draft.construction.port_type_id,
+      notes: 'Чужой сохранённый состав' } });
+  const mutations: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith(endpoint + '/operations')) mutations.push(request.postDataJSON().action); });
+  await button(page, 'Опубликовать').click();
+  await expect(page.getByText('Чужой сохранённый состав')).toBeVisible();
+  expect(mutations).toEqual(['save_draft']);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(notes).toHaveValue('Локальный ввод');
+  await button(page, 'Сохранить мой ввод для правки').click();
+  await expect(page.getByText('Чужой сохранённый состав')).toHaveCount(0);
+  expect(mutations).toEqual(['save_draft']);
+  await button(page, 'Сохранить черновик').click();
+  await expect(page.getByText('Черновик сохранён.', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Описание', { exact: true })).toHaveValue('Локальные метаданные');
+  await page.getByRole('button', { name: /^Закрыть «R02-03B/ }).click();
+  const close = page.getByRole('dialog', { name: 'Закрыть вкладку с несохранённым вводом?' });
+  await expect(close.getByRole('button', { name: 'Отмена' })).toBeFocused();
+  await page.screenshot({ path: info.outputPath('dirty-close.png') });
+  await close.getByRole('button', { name: 'Закрыть вкладку' }).click();
+  await expect(page).toHaveURL(library);
+  expect((await server.get('/' + id)).draft.construction.notes).toBe('Локальный ввод');
+});
+
+test('AC-07/10 · lost save reply restores its receipt across reload without continuing publication', async ({ page }) => {
+  const { id, server } = await fixture(page, true);
+  let intent = '';
+  const commands: string[] = [];
+  await page.route('**' + endpoint + '/operations', async (route) => {
+    const data = route.request().postDataJSON();
+    commands.push(data.action);
+    if (data.action !== 'save_draft') { await route.continue(); return; }
+    intent = data.operation_id;
+    expect((await route.fetch()).ok()).toBeTruthy();
+    await route.abort('failed');
+  });
+  await page.getByLabel('Техническое примечание', { exact: true }).fill('Восстановленный исход');
+  await button(page, 'Опубликовать').click();
+  await expect(page.getByText(/Исход пока неизвестен/)).toBeVisible();
+  expect(commands).toEqual(['save_draft']);
+  const receipt = page.waitForRequest((request) => request.url().endsWith('/operations/' + intent));
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.reload();
+  expect((await receipt).method()).toBe('GET');
+  await expect(page.getByText('Черновик сохранён.', { exact: true })).toBeVisible();
+  expect(commands).toEqual(['save_draft']);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await server.get('/' + id)).current).toBeNull();
+  await expect(page.getByLabel('Техническое примечание', { exact: true })).toHaveValue('Восстановленный исход');
+});
+
+test('AC-08/10 · applied publication survives a failed refresh and retries only the read', async ({ page }) => {
+  const { id } = await fixture(page, true);
+  const commands: string[] = [];
+  let fail = false;
+  await page.route('**' + endpoint + '/' + id, async (route) => {
+    if (fail) { fail = false; await route.fulfill({ status: 503, json: { code: 'unavailable' } }); }
+    else await route.continue();
+  });
+  await page.route('**' + endpoint + '/operations', async (route) => {
+    const action = route.request().postDataJSON().action;
+    commands.push(action);
+    if (action === 'publish') {
+      const response = await route.fetch();
+      expect(response.ok()).toBeTruthy();
+      fail = true;
+      await route.fulfill({ response });
+    } else await route.continue();
+  });
+  await button(page, 'Опубликовать').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Опубликовать' }).click();
+  await expect(page.getByText('Ревизия опубликована.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Не удалось прочитать актуальные данные.');
+  await button(page, 'Обновить').click();
+  await expect(page.getByRole('heading', { name: 'Актуальная ревизия №1' })).toBeVisible();
+  expect(commands).toEqual(['check_draft', 'publish']);
+});
+
+test('AC-07 · a changed generation after the check cannot reach confirmation', async ({ page }) => {
+  const { id, server } = await fixture(page, true);
+  const commands: string[] = [];
+  await page.route('**' + endpoint + '/operations', async (route) => {
+    const action = route.request().postDataJSON().action;
+    commands.push(action);
+    if (action !== 'check_draft') { await route.continue(); return; }
+    const response = await route.fetch();
+    expect((await response.json()).status).toBe('applied');
+    const { draft } = await server.get('/' + id);
+    await server.mutate('save_draft', { id, draft_id: draft.id, expected_generation: draft.generation,
+      data: { module_port_type_id: draft.construction.module_port_type_id, port_type_id: draft.construction.port_type_id,
+        notes: 'Следующее поколение' } });
+    await route.fulfill({ response });
+  });
+  await button(page, 'Опубликовать').click();
+  await expect(page.getByText('Проверенный состав изменился. Проверьте его заново.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(commands).toEqual(['check_draft']);
+  expect((await server.get('/' + id)).current).toBeNull();
+});
+
+test('AC-11 · write and full revocation stop the chain and close protected tabs', async ({ page }) => {
+  const { name } = await fixture(page, true);
+  let role: 'administrator' | 'auditor' | null = 'administrator';
+  await page.route('**/api/auth/library/authority', (route) => route.fulfill({
+    body: JSON.stringify(role), contentType: 'application/json',
+  }));
+  const commands: string[] = [];
+  await page.route('**' + endpoint + '/operations', async (route) => {
+    const action = route.request().postDataJSON().action;
+    commands.push(action);
+    if (action === 'check_draft') {
+      role = 'auditor';
+      await route.fulfill({ status: 403, json: { code: 'library_access_denied' } });
+    } else await route.continue();
+  });
+  await page.getByLabel('Техническое примечание', { exact: true }).fill('Сохранено до отзыва');
+  await button(page, 'Опубликовать').click();
+  await expect(page.getByText('У вас есть доступ только для чтения.', { exact: false })).toBeVisible();
+  expect(commands).toEqual(['save_draft', 'check_draft']);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(button(page, 'Опубликовать')).toHaveCount(0);
+  await expect(page.getByText('Сохранено до отзыва')).toBeVisible();
+  role = null;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('tab', { name: new RegExp(name) })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Трансиверы' })).toHaveCount(0);
+  await expect(page.getByText('Сохранено до отзыва')).toHaveCount(0);
+  await expect(button(page, 'Библиотеки')).toHaveCount(0);
+});
+
+test('AC-02/12 · table retains controls during search and uses server filter options', async ({ page }) => {
+  const { name } = await fixture(page, true);
+  await button(page, 'К трансиверам').click();
+  const search = page.getByRole('searchbox', { name: 'Поиск трансиверов' });
+  await search.fill(name);
+  const table = page.getByRole('table');
+  await expect(table).toContainText(name);
+  await page.getByRole('button', { name: /^Среда · Фильтр по значениям/ }).click();
+  const popup = page.getByRole('dialog', { name: 'Среда', exact: true });
+  await expect(popup.getByRole('checkbox', { name: 'Медь' })).toBeVisible();
+  await expect(popup.getByRole('checkbox', { name: 'Оптика' })).toHaveCount(0);
+  await popup.getByRole('checkbox', { name: 'Выбрать все значения' }).uncheck();
+  await popup.getByRole('checkbox', { name: 'Медь' }).check();
+  await popup.getByRole('button', { name: 'По убыванию' }).click();
+  const query = page.waitForRequest((request) => request.url().endsWith(endpoint + '/query') &&
+    request.postDataJSON().direction === 'desc');
+  await popup.getByRole('button', { name: 'Применить' }).click();
+  expect((await query).postDataJSON().filters.medium).toEqual({ mode: 'include', values: ['COPPER'] });
+  await expect(table.getByRole('columnheader').filter({ hasText: 'Среда' })).toHaveAttribute('aria-sort', 'descending');
+
+  let release!: () => void;
+  const delay = new Promise<void>((done) => { release = done; });
+  await page.route('**' + endpoint + '/query', async (route) => {
+    await delay;
+    await route.continue();
+  });
+  try {
+    await search.fill(name + ' absent');
+    await expect(search).toBeFocused();
+    await expect(table).toContainText(name);
+    await expect(table.getByRole('columnheader')).toHaveCount(10);
+  } finally { release(); }
+  await expect(page.getByText('Нет записей, соответствующих поиску и фильтрам.')).toBeVisible();
+  await expect(table.getByRole('columnheader')).toHaveCount(10);
+  await search.fill(name);
+  const row = table.getByRole('button', { name: new RegExp('^' + name) });
+  await row.click();
+  await page.goBack();
+  await expect(search).toHaveValue(name);
+  await expect(row).toBeFocused();
+  await page.reload();
+  await expect(search).toHaveValue(name);
+  await expect(row).toBeVisible();
+});
+
+test('AC-11 · replacement session keeps authorized reads and isolates unsaved input', async ({ page, request, baseURL }) => {
+  const { name } = await fixture(page, true);
+  const notes = page.getByLabel('Техническое примечание', { exact: true });
+  await notes.fill('Only in the previous session');
+  const before = (await (await page.request.get('/api/auth/protected')).json()).settings_context;
+  const response = await request.post('/api/auth/login', {
+    headers: { origin: baseURL!, 'X-NetMap-CSRF': '1' },
+    data: { login: process.env.NETMAP_R0203B_TEST_LOGIN, password: process.env.NETMAP_R0203B_TEST_PASSWORD },
+  });
+  expect((await response.json()).state).toBe('authenticated');
+  await page.context().addCookies((await request.storageState()).cookies);
+  const after = (await (await page.request.get('/api/auth/protected')).json()).settings_context;
+  expect(after).not.toBe(before);
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('netmap.auth');
+    channel.postMessage(null);
+    channel.close();
+  });
+  await expect(page.getByRole('heading', { name, exact: true }).last()).toBeVisible();
+  await expect(notes).toHaveValue('');
+});
+
+test('AC-12 · English, dark theme and constrained viewport', async ({ page }, info) => {
+  const { name } = await fixture(page, true);
+  await button(page, 'Настройки').click();
+  const theme = page.locator('[id="setting-ui.theme"]');
+  const locale = page.locator('[id="setting-ui.locale"]');
+  try {
+    await theme.selectOption('dark');
+    await locale.selectOption('en');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(button(page, 'Libraries')).toBeVisible();
+    await page.getByRole('tab', { name: new RegExp(name) }).click();
+    await expect(page.getByRole('heading', { name: 'Editing draft' })).toBeVisible();
+    await expect(page.getByLabel('Technical note')).toBeVisible();
+    const width = await page.evaluate(() => ({
+      content: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth,
+    }));
+    expect(width.content).toBeLessThanOrEqual(width.viewport);
+    await page.screenshot({ path: info.outputPath('editor-en-dark.png') });
+  } finally {
+    await page.getByRole('button', { name: /^(Settings|Настройки)$/ }).click();
+    await locale.selectOption('ru');
+    await theme.selectOption('system');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+    await expect(page.getByText(/Сохраняем личные настройки|Saving personal settings/)).toHaveCount(0);
+  }
+});

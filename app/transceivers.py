@@ -91,11 +91,6 @@ class TemplateDocument(TemplateSummary):
     draft: DraftDocument | None
 
 
-class TransceiverPage(BaseModel):
-    items: list[TemplateSummary]
-    next_cursor: UUID | None
-
-
 class RevisionPage(BaseModel):
     items: list[RevisionReference]
     next_cursor: int | None

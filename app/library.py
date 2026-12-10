@@ -3,8 +3,8 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
-from sqlalchemy import func, select, tuple_
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select, true, tuple_
+from sqlalchemy.orm import Session, aliased
 
 from app.auth_models import ADMIN_GROUP_ID, AppGroup, LocalUser, SecurityEvent
 from app.auth_routes import Confirmation, Denied, Source, context_actor
@@ -19,10 +19,14 @@ from app.library_models import (
 )
 from app.mount_type_query import MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
 from app.port_type_query import NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, query_options, query_rows
-from app.transceiver_models import TransceiverRevision, TransceiverTemplate
+from app.transceiver_models import TransceiverDraft, TransceiverRevision, TransceiverTemplate
+from app.transceiver_query import (
+    RowsQuery as TransceiverRowsQuery, TransceiverOptionsPage, TransceiverOptionsQuery, TransceiverPage,
+    latest_revisions, transceiver_options, transceiver_rows,
+)
 from app.transceivers import (
-    RevisionDocument, RevisionPage, RevisionReference, TemplateDocument, TransceiverChange, TransceiverOutcome,
-    TransceiverPage, apply_transceiver_change, current_revision, definition_in_use, draft_document, draft_for,
+    ConstructionDocument, RevisionDocument, RevisionPage, RevisionReference, TemplateDocument, TransceiverChange,
+    TransceiverOutcome, apply_transceiver_change, definition_in_use, draft_document,
     revision_document, revisions_for, template_summary,
 )
 
@@ -760,34 +764,113 @@ def change_location_type(request: Request, source: Source, change: MountChange) 
     return record_library_change(request, change, "location-types")
 
 
-@router.get("/transceiver-templates")
-def list_transceivers(request: Request, source: Source, cursor: UUID | None = None) -> TransceiverPage:
+@router.post("/transceiver-templates/query")
+def list_transceivers(request: Request, source: Source, query: TransceiverRowsQuery) -> TransceiverPage:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        latest_id = select(TransceiverRevision.id).where(
-            TransceiverRevision.template_id == TransceiverTemplate.id,
-        ).order_by(TransceiverRevision.number.desc()).limit(1).scalar_subquery()
-        query = select(TransceiverTemplate, latest_id).order_by(TransceiverTemplate.id)
-        if cursor is not None:
-            query = query.where(TransceiverTemplate.id > cursor)
-        rows = db.execute(query.limit(PAGE_LIMIT + 1)).all()
-        return TransceiverPage(items=[template_summary(row, revision_id) for row, revision_id in rows[:PAGE_LIMIT]],
-                               next_cursor=rows[PAGE_LIMIT - 1][0].id if len(rows) > PAGE_LIMIT else None)
+        return transceiver_rows(db, query)
+
+
+@router.post("/transceiver-templates/options")
+def list_transceiver_options(request: Request, source: Source, query: TransceiverOptionsQuery) -> TransceiverOptionsPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        return transceiver_options(db, query)
+
+
+class TransceiverDefinition(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    active: bool
+
+
+class TransceiverPortDefinition(TransceiverDefinition):
+    medium: Literal["COPPER", "FIBER"]
+    members: list[str]
+
+
+class TransceiverSelectorPage(BaseModel):
+    items: list[TransceiverPortDefinition | TransceiverDefinition]
+    next_cursor: str | None
+
+
+@router.get("/transceiver-templates/selectors/{kind}")
+def select_transceiver_definition(
+    request: Request, source: Source, kind: Literal["port-types", "module-port-types"],
+    q: Annotated[str, Query(max_length=NAME_LIMIT)] = "",
+    cursor: Annotated[str | None, Query(max_length=NAME_LIMIT + 37)] = None,
+) -> TransceiverSelectorPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        model, document = ((PortType, TransceiverPortDefinition) if kind == "port-types"
+                           else (ModulePortType, TransceiverDefinition))
+        after = page_cursor(cursor, actor)
+        if "\x00" in q or (after and "\x00" in after[0]):
+            raise Denied("invalid_request", 422, actor)
+        statement = select(model).where(model.active)
+        if q.strip():
+            statement = statement.where(model.name.icontains(q.strip(), autoescape=True))
+        if after:
+            statement = statement.where(tuple_(model.name, model.id) > after)
+        size = PAGE_SIZES[0]
+        rows = db.scalars(statement.order_by(model.name, model.id).limit(size + 1)).all()
+        last = rows[size - 1] if len(rows) > size else None
+        return TransceiverSelectorPage(items=[document.model_validate(row) for row in rows[:size]],
+                                       next_cursor=f"{last.id}:{last.name}" if last else None)
+
+
+class TransceiverDefinitions(BaseModel):
+    mounts: dict[UUID, TransceiverDefinition] = Field(default_factory=dict)
+    ports: dict[UUID, TransceiverPortDefinition] = Field(default_factory=dict)
+
+
+class TransceiverDetails(TemplateDocument):
+    current: RevisionDocument | None
+    definitions: TransceiverDefinitions
+
+
+class TransceiverRevisionDetails(RevisionDocument):
+    definitions: TransceiverDefinitions
+
+
+def transceiver_definitions(db: Session, *constructions: ConstructionDocument) -> TransceiverDefinitions:
+    result = TransceiverDefinitions()
+    for data in constructions:
+        if data.module_port_type_id and data.module_port_type_id not in result.mounts:
+            result.mounts[data.module_port_type_id] = TransceiverDefinition.model_validate(
+                db.get(ModulePortType, data.module_port_type_id),
+            )
+        if data.port_type_id and data.port_type_id not in result.ports:
+            result.ports[data.port_type_id] = TransceiverPortDefinition.model_validate(db.get(PortType, data.port_type_id))
+    return result
 
 
 @router.get("/transceiver-templates/{template_id}")
-def read_transceiver(request: Request, source: Source, template_id: UUID) -> TemplateDocument:
+def read_transceiver(request: Request, source: Source, template_id: UUID) -> TransceiverDetails:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        template = db.get(TransceiverTemplate, template_id)
-        if template is None:
+        latest = latest_revisions()
+        revision = aliased(TransceiverRevision, latest)
+        row = db.execute(
+            select(TransceiverTemplate, revision, TransceiverDraft).select_from(TransceiverTemplate)
+            .outerjoin(latest, true()).outerjoin(TransceiverDraft, TransceiverDraft.template_id == TransceiverTemplate.id)
+            .where(TransceiverTemplate.id == template_id),
+        ).one_or_none()
+        if row is None:
             raise Denied("transceiver_template_missing", 404, actor)
-        current = current_revision(db, template_id)
-        draft = draft_for(db, template_id)
-        return TemplateDocument(**template_summary(template, current.id if current else None).model_dump(),
-                                draft=draft_document(db, draft) if draft else None)
+        template, current_row, draft_row = row
+        current = revision_document(db, current_row) if current_row else None
+        draft = draft_document(db, draft_row) if draft_row else None
+        return TransceiverDetails(**template_summary(template, current.id if current else None).model_dump(),
+                                  current=current, draft=draft, definitions=transceiver_definitions(
+                                      db, *(item.construction for item in (current, draft) if item),
+                                  ))
 
 
 @router.get("/transceiver-templates/{template_id}/revisions")
@@ -799,25 +882,28 @@ def list_transceiver_revisions(
         require_role(db, actor)
         if db.get(TransceiverTemplate, template_id) is None:
             raise Denied("transceiver_template_missing", 404, actor)
-        query = revisions_for(template_id)
+        query = revisions_for(template_id).with_only_columns(TransceiverRevision.id, TransceiverRevision.number)
         if cursor is not None:
             query = query.where(TransceiverRevision.number < cursor)
-        rows = db.scalars(query.limit(PAGE_LIMIT + 1)).all()
-        return RevisionPage(items=[RevisionReference.model_validate(row) for row in rows[:PAGE_LIMIT]],
-                            next_cursor=rows[PAGE_LIMIT - 1].number if len(rows) > PAGE_LIMIT else None)
+        size = PAGE_SIZES[0]
+        rows = db.execute(query.limit(size + 1)).all()
+        return RevisionPage(items=[RevisionReference.model_validate(row) for row in rows[:size]],
+                            next_cursor=rows[size - 1].number if len(rows) > size else None)
 
 
 @router.get("/transceiver-templates/{template_id}/revisions/{revision_id}")
 def read_transceiver_revision(
     request: Request, source: Source, template_id: UUID, revision_id: UUID,
-) -> RevisionDocument:
+) -> TransceiverRevisionDetails:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
         revision = db.get(TransceiverRevision, revision_id)
         if revision is None or revision.template_id != template_id:
             raise Denied("transceiver_revision_missing", 404, actor)
-        return revision_document(db, revision)
+        document = revision_document(db, revision)
+        return TransceiverRevisionDetails(**document.model_dump(),
+                                          definitions=transceiver_definitions(db, document.construction))
 
 
 @router.post("/transceiver-templates/operations")

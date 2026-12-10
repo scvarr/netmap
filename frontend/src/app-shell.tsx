@@ -20,6 +20,7 @@ type Account = {
   login: string; busy: boolean; atStart: boolean; tabs: WorkTab[];
   administration: { label: string; open: () => void }[];
   catalogs?: { menu: string; items: { label: string; open: () => void }[] };
+  libraries?: { menu: string; category: string; open: () => void };
   networks: { label: string; open: () => void };
   start: () => void; settings: () => void; change: () => void; logout: () => void;
 };
@@ -148,7 +149,7 @@ export function WorkTabs({ tabs, name, busy, roots = false }: { tabs: WorkTab[];
       <button type="button" className="command" role="tab" id={tab.id} aria-selected={tab.active}
         aria-controls={tab.panel} title={tab.workspaceId ? `${tab.label} (${tab.workspaceId})` : tab.label}
         aria-description={tab.workspaceId} aria-disabled={busy || undefined} onClick={tab.open}>
-        <span className={roots ? 'root-tab-label' : undefined}>{tab.label}</span>
+        <span className={roots || tab.identifier ? 'root-tab-label' : undefined}>{tab.label}</span>
         {tab.identifier && <> <span className="workspace-identifier">[{tab.identifier}]</span></>}
       </button>
       {tab.close && <TabCloseButton label={tab.closeLabel} busy={busy} onClick={tab.close} />}
@@ -181,6 +182,9 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
               {(run) => account.catalogs?.items.map(({ label, open }) =>
                 <button key={label} type="button" onClick={() => run(open)}>{label}</button>)}
             </CommandPopup>}
+            {account.libraries && <CommandPopup id="library-actions" label={account.libraries.menu} busy={account.busy}>
+              {(run) => <button type="button" onClick={() => run(account.libraries!.open)}>{account.libraries!.category}</button>}
+            </CommandPopup>}
             {account.administration.length > 0 && <CommandPopup id="administration-actions"
               label={administrationMessages[locale].menu} busy={account.busy}>
               {(run) => account.administration.map((entry) => <button type="button" key={entry.label}
@@ -190,7 +194,9 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
               {(run) => account.tabs.length ? account.tabs.map((tab) => <div className="window-actions-row"
                 data-active={tab.active} key={tab.id}>
                 <button type="button" className="command window-activate" aria-current={tab.active || undefined}
-                  aria-disabled={account.busy || undefined} onClick={() => run(tab.open)}>{tab.label}</button>
+                  aria-disabled={account.busy || undefined} onClick={() => run(tab.open)}>{tab.label}
+                  {tab.identifier && <> <span className="workspace-identifier">[{tab.identifier}]</span></>}
+                </button>
                 {tab.close && <TabCloseButton label={tab.closeLabel} busy={account.busy} onClick={() => run(tab.close!)} />}
               </div>) : <p className="popup-note" tabIndex={-1}>{copy.noWindows}</p>}
             </CommandPopup>
