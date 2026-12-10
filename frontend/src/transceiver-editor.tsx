@@ -12,7 +12,7 @@ import {
   type ConstructionFields,
 } from './transceiver-construction';
 import { MetadataFields, TransceiverConfirm, definitionLabel, normalizeMetadata, portLabel, templateLabel } from './transceiver-controls';
-import { referenceLabel, TransceiverReferenceList } from './transceiver-dependencies';
+import { ReferenceLabel, TransceiverReferenceList } from './transceiver-dependencies';
 import { TransceiverHistory } from './transceiver-history';
 import { transceiverMessages, type TransceiverCopy } from './transceiver-i18n';
 import { WorkspaceDialog } from './workspace-surfaces';
@@ -21,9 +21,18 @@ type MetadataEdit = { base: string; lifecycle: string; value: Metadata };
 type DraftEdit = { base: DraftTarget; value: ConstructionFields };
 type CheckedDraft = { target: DraftTarget; checkId: string; fields: ConstructionFields; saved: boolean };
 type Conflict = 'metadata' | 'draft';
-type CancelIntent = { command?: Extract<TransceiverCommand, { action: 'discard_draft' }>; first: boolean };
+type DeleteCommand = Extract<LifecycleCommand, { action: 'delete' }>;
+type CancelIntent = { command?: Extract<TransceiverCommand, { action: 'discard_draft' }> | DeleteCommand; first: boolean };
 type LifecycleIntent = { command: LifecycleCommand; name: string; model: string | null;
   active: boolean; number: number | null; hasDraft: boolean };
+
+function deleteCommand(record: Transceiver): DeleteCommand {
+  return {
+    ...lifecycleTarget(record), action: 'delete', expected_metadata_revision: record.metadata_revision,
+    expected_current_revision: record.current?.id ?? null,
+    expected_draft: record.draft && { id: record.draft.id, generation: record.draft.generation },
+  };
+}
 
 function editorView(context: string, id: string) {
   const saved = history.state?.transceiver;
@@ -414,9 +423,14 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
   function beginCancel(trigger: HTMLElement) {
     if (!record || locked) return;
     actionFocus.current = trigger;
-    const command: CancelIntent['command'] = record.active && !draftConflict && record.current && target
-      ? { action: 'discard_draft', ...target, expected_source_revision: record.current.id } : undefined;
-    setCancelIntent({ command, first: !record.current });
+    const first = !record.current;
+    let command: CancelIntent['command'];
+    if (first && record.draft && access.role === 'administrator') {
+      command = deleteCommand(record);
+    } else if (record.active && !draftConflict && record.current && target) {
+      command = { action: 'discard_draft', ...target, expected_source_revision: record.current.id };
+    }
+    setCancelIntent({ command, first });
   }
 
   function beginLifecycle(action: LifecycleCommand['action'], trigger: HTMLElement | null) {
@@ -426,12 +440,7 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
       return;
     }
     actionFocus.current = trigger;
-    const target = lifecycleTarget(record);
-    const command: LifecycleCommand = action === 'delete' ? {
-      ...target, action, expected_metadata_revision: record.metadata_revision,
-      expected_current_revision: record.current?.id ?? null,
-      expected_draft: record.draft && { id: record.draft.id, generation: record.draft.generation },
-    } : { ...target, action };
+    const command: LifecycleCommand = action === 'delete' ? deleteCommand(record) : { ...lifecycleTarget(record), action };
     setLifecycleIntent({ command, name: record.name, model: record.model, active: record.active,
       number: record.current?.number ?? null, hasDraft: !!record.draft });
   }
@@ -463,6 +472,9 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
     if (latest.current.visible) (actionFocus.current?.isConnected ? actionFocus.current : heading.current)?.focus();
   };
   const lifecycleAction = lifecycleIntent?.command.action;
+  const cancelCommand = cancelIntent?.command?.action === 'delete' && access.role !== 'administrator'
+    ? undefined : cancelIntent?.command;
+  const cancelDeletesTemplate = cancelCommand?.action === 'delete';
   return <div className="transceiver-form">
     <div className="workspace-actions transceiver-navigation">
       <button type="button" onClick={back}>{copy.back}</button>
@@ -598,18 +610,19 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
       <ConstructionValues fields={checked.fields} locale={locale} />
     </TransceiverConfirm>}
     {visible && canWrite && cancelIntent && <TransceiverConfirm title={copy.cancelEditing}
-      description={cancelIntent.command ? copy.cancelShared : copy.cancelLocal + (cancelIntent.first ? ' ' + copy.draftKept : '')}
-      cancel={copy.continueEditing} confirm={cancelIntent.command ? copy.removeDraft : copy.keepDraft}
+      description={cancelDeletesTemplate ? copy.cancelFirstDelete
+        : cancelCommand ? copy.cancelShared : copy.cancelLocal + (cancelIntent.first ? ' ' + copy.draftKept : '')}
+      cancel={copy.continueEditing} confirm={cancelDeletesTemplate ? copy.deleteTemplate : cancelCommand ? copy.removeDraft : copy.keepDraft}
       close={() => setCancelIntent(undefined)} restoreFocus={restoreAction}
-      destructive={!!cancelIntent.command} blocked={locked || (!!cancelIntent.command && !canEdit)}
-      alternative={cancelIntent.command ? {
-        label: copy.keepDraft, apply: () => void run(() => finishCancel(false, 'cancelled')),
+      destructive={!!cancelCommand} blocked={locked || (cancelCommand?.action === 'discard_draft' && !canEdit)}
+      alternative={cancelCommand ? {
+        label: copy.keepDraft, apply: () => void run(() => finishCancel(cancelIntent.first, 'cancelled')),
       } : undefined}
       apply={() => {
-        if (cancelIntent.command) submitShared(cancelIntent.command);
+        if (cancelCommand) submitShared(cancelCommand);
         else void run(() => finishCancel(cancelIntent.first, 'cancelled'));
       }}>
-      {metaDirty && <p>{copy.cancelMeta}</p>}
+      {metaDirty && <p>{cancelDeletesTemplate ? copy.cancelFirstMeta : copy.cancelMeta}</p>}
     </TransceiverConfirm>}
     {visible && canWrite && lifecycleIntent && lifecycleAction &&
       (lifecycleAction !== 'delete' || access.role === 'administrator') && <TransceiverConfirm
@@ -628,7 +641,7 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
       <h2>{copy.dependencies}</h2>
       <TransceiverReferenceList<TransceiverDependency> path={transceiverEndpoint + '/' + id + '/dependencies'}
         access={access} locale={locale} render={(entry) => <>
-          <span>{referenceLabel(entry, locale)}</span>
+          <span><ReferenceLabel reference={entry} locale={locale} /></span>
           <div className="workspace-actions">
             {entry.mount && <button type="button" title={entry.mount.id}
               onClick={() => openCatalog('module-port-types', entry.mount!.id)}>{copy.mount} · {definitionLabel(entry.mount)}

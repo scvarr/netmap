@@ -145,6 +145,7 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
   const table = useRef<HTMLDivElement>(null);
   const returnRow = useRef<string | null>(loadRowFocus(access.context));
   const selectedRow = useRef(returnRow.current);
+  const focusedRemovals = useRef(0);
   const read = useRef<AbortController | null>(null);
   const lastSearch = useRef(query.q);
   const operation = useTransceiverOperation(access, 'create');
@@ -198,15 +199,26 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
   }, [visible]);
 
   useEffect(() => {
-    if (!visible || !returnRow.current || (!page && !readFailed)) return;
+    if (!visible) return;
+    const deleted = removed.size > focusedRemovals.current;
+    if (!deleted && (!returnRow.current || (!page && !readFailed))) return;
     const id = returnRow.current;
     const frame = requestAnimationFrame(() => {
+      focusedRemovals.current = removed.size;
       returnRow.current = null;
-      (table.current?.querySelector<HTMLElement>('[data-template="' + CSS.escape(id) + '"]') ??
-        search.current)?.focus({ preventScroll: true });
+      if (deleted) {
+        if (selectedRow.current && removed.has(selectedRow.current)) {
+          selectedRow.current = null;
+          storeQuery(scope.current.context, scope.current.query, null);
+        }
+        search.current?.focus({ preventScroll: true });
+      } else {
+        (id && table.current?.querySelector<HTMLElement>('[data-template="' + CSS.escape(id) + '"]') ||
+          search.current)?.focus({ preventScroll: true });
+      }
     });
     return () => cancelAnimationFrame(frame);
-  }, [visible, page, readFailed]);
+  }, [visible, page, readFailed, removed]);
 
   function finish(result?: OperationResult) {
     if (!result) return;

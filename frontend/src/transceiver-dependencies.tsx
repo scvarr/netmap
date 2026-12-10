@@ -6,12 +6,17 @@ import {
   reportTransceiverAccess, type ConstructionReference, type TransceiverAccess,
 } from './transceiver-api';
 import { transceiverMessages } from './transceiver-i18n';
+import { CurrentRevisionBadge } from './transceiver-controls';
 
 type ReferencePage<T> = { items: T[]; next_cursor: string | null };
 
-export function referenceLabel(reference: ConstructionReference, locale: Locale) {
+export function ReferenceLabel({ reference, locale }: { reference: ConstructionReference; locale: Locale }) {
   const copy = transceiverMessages[locale];
-  return reference.number === null ? copy.draft : copy[reference.kind] + ' №' + reference.number;
+  if (reference.number === null) return <>{copy.draft}</>;
+  if (reference.kind === 'current') return <>
+    {copy.revision} №{reference.number} <CurrentRevisionBadge locale={locale} />
+  </>;
+  return <>{copy.historical} №{reference.number}</>;
 }
 
 export function TransceiverReferenceList<T extends ConstructionReference>({ path, access, locale, render }: {

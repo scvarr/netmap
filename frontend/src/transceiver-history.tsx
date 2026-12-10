@@ -6,6 +6,7 @@ import {
   reportTransceiverAccess, transceiverEndpoint, type RevisionDetails, type RevisionPage, type TransceiverAccess,
 } from './transceiver-api';
 import { ConstructionValues, constructionFields } from './transceiver-construction';
+import { CurrentRevisionBadge } from './transceiver-controls';
 import { transceiverMessages } from './transceiver-i18n';
 
 export function TransceiverHistory({ access, locale, id, visible, current, revision, select, close }: {
@@ -77,7 +78,7 @@ export function TransceiverHistory({ access, locale, id, visible, current, revis
       {!loading && !failed && page?.items.length === 0 && <p>{copy.noRevisions}</p>}
       <ol className="transceiver-history">
         {page?.items.map((item) => <li key={item.id}><button type="button" onClick={() => select(item.id)}>
-          {copy.revision} №{item.number}
+          {copy.revision} №{item.number}{item.id === current && <> <CurrentRevisionBadge locale={locale} /></>}
         </button></li>)}
       </ol>
       <div className="workspace-actions">

@@ -160,6 +160,9 @@ test('AC-01–09 · Workbench, exact definitions, publish, and immutable history
   await confirmation.getByRole('button', { name: 'Опубликовать' }).click();
   await expect(page.getByRole('heading', { name: 'Актуальная ревизия №2' })).toBeVisible();
   await button(page, 'История ревизий').click();
+  await expect(button(page, 'Ревизия №2 Актуальная').locator('.transceiver-current-badge')).toBeVisible();
+  await expect(button(page, 'Ревизия №1').locator('.transceiver-current-badge')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('current-history-ru.png') });
   await button(page, 'Ревизия №1').click();
   await expect(page.getByRole('heading', { name: 'Историческая ревизия №1' })).toBeVisible();
   await expect(page.getByText('Незавершённый состав')).toBeVisible();
@@ -432,7 +435,7 @@ test('REV-01 · readable labels preserve exact saved references', async ({ page 
 });
 
 test('AC-12 · English, dark theme and constrained viewport', async ({ page }, info) => {
-  const { name } = await fixture(page, true);
+  const { name, server, id } = await fixture(page, true);
   await button(page, 'Настройки').click();
   const theme = page.locator('[id="setting-ui.theme"]');
   const locale = page.locator('[id="setting-ui.locale"]');
@@ -461,6 +464,24 @@ test('AC-12 · English, dark theme and constrained viewport', async ({ page }, i
     await page.screenshot({ path: info.outputPath('archive-en-dark.png') });
     await page.keyboard.press('Escape');
     await expect(button(page, 'Archive template')).toBeFocused();
+    await button(page, 'Cancel').click();
+    const cancel = page.getByRole('dialog', { name: 'Cancel editing?' });
+    await expect(cancel.getByRole('button', { name: 'Continue editing' })).toBeFocused();
+    await expect(cancel.getByRole('button', { name: 'Keep draft' })).toBeVisible();
+    await expect(cancel.getByRole('button', { name: 'Delete template' })).toBeVisible();
+    expect(await cancel.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(width.viewport);
+    await page.screenshot({ path: info.outputPath('cancel-first-en-dark.png') });
+    await page.keyboard.press('Escape');
+    await expect(button(page, 'Cancel')).toBeFocused();
+    const row = await server.get('/' + id);
+    const target = { id, draft_id: row.draft.id, expected_generation: row.draft.generation,
+      expected_lifecycle_revision: row.lifecycle_revision };
+    const checked = await server.mutate('check_draft', target);
+    await server.mutate('publish', { ...target, check_id: checked.check_id });
+    await page.reload();
+    await button(page, 'Revision history').click();
+    await expect(button(page, 'Revision №1 Current').locator('.transceiver-current-badge')).toBeVisible();
+    await page.screenshot({ path: info.outputPath('current-history-en-dark.png') });
   } finally {
     await page.getByRole('button', { name: /^(Settings|Настройки)$/ }).click();
     await locale.selectOption('ru');
@@ -549,15 +570,18 @@ test('C AC-05/11–13 · archived references navigate to the exact definition an
   await expect(button(page, 'Изменить')).toHaveCount(0);
   await button(page, 'Зависимости').click();
   const dependencies = page.getByRole('dialog', { name: 'Зависимости' });
-  const current = dependencies.getByRole('listitem').filter({ hasText: 'Актуальная ревизия №1' });
+  const current = dependencies.getByRole('listitem').filter({ hasText: 'Ревизия №1 Актуальная' });
   await expect(current).toBeVisible();
+  await expect(current.locator('.transceiver-current-badge')).toHaveText('Актуальная');
   await page.screenshot({ path: info.outputPath('archived-dependencies.png') });
   await current.getByRole('button', { name: new RegExp('Физическое окончание · ' + portName) }).click();
   await expect(page).toHaveURL(new RegExp('/port-types\\?id=' + port + '$'));
   const properties = page.getByRole('dialog');
   await expect(properties.getByRole('textbox', { name: 'UUID' })).toHaveValue(port);
   await properties.getByRole('button', { name: 'Где используется' }).click();
-  await properties.getByRole('button', { name: new RegExp(name + '.*Актуальная ревизия №1.*В архиве') }).click();
+  const usage = properties.getByRole('button', { name: new RegExp(name + '.*Ревизия №1 Актуальная.*В архиве') });
+  await expect(usage.locator('.transceiver-current-badge')).toHaveText('Актуальная');
+  await usage.click();
   await expect(page).toHaveURL(new RegExp(library + '/' + id + '\\?revision=' + revision + '$'));
   await expect(page.getByRole('heading', { name: 'Актуальная ревизия №1' })).toBeVisible();
   await button(page, 'Закрыть историю').click();
@@ -593,4 +617,80 @@ test('C AC-07/10 · a lost deletion reply is resolved after reload and closes th
   const missing = await page.request.get(endpoint + '/' + id + '/revisions/' + revision,
     { headers: { 'X-NetMap-Settings-Context': context } });
   expect(missing.status()).toBe(404);
+});
+
+test('Corrective REV-02 · first draft deletes in place and restores library focus', async ({ page }) => {
+  const { server, id, name } = await fixture(page);
+  await button(page, 'Настройки').click();
+  const other = page.getByRole('tab', { name: 'Настройки', exact: true });
+  await expect(other).toBeVisible();
+  await page.getByRole('tab', { name, exact: true }).click();
+  await expect(page).toHaveURL(library + '/' + id);
+  const source = await server.get('/' + id);
+  const input = page.getByLabel('Техническое примечание');
+  await expect(input).toBeEditable();
+  await input.fill('Unsaved construction');
+  await expect(input).toHaveValue('Unsaved construction');
+  await button(page, 'Отмена').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Продолжить редактирование' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Отмена')).toBeFocused();
+  await expect(input).toHaveValue('Unsaved construction');
+  await button(page, 'Отмена').click();
+  const commands: unknown[] = [];
+  await page.route('**/transceiver-templates/operations', async (route) => {
+    expect(page.url()).toContain(library + '/' + id);
+    commands.push(route.request().postDataJSON());
+    await route.continue();
+  });
+  await dialog.getByRole('button', { name: 'Удалить шаблон' }).click();
+  await expect(page).toHaveURL(library);
+  await expect(page.getByText('Шаблон удалён.')).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Поиск трансиверов' })).toBeFocused();
+  await expect(page.getByRole('tab', { name, exact: true })).toHaveCount(0);
+  await expect(other).toBeVisible();
+  expect(commands).toEqual([expect.objectContaining({
+    action: 'delete', id, confirmed: true, expected_current_revision: null,
+    expected_lifecycle_revision: source.lifecycle_revision, expected_metadata_revision: source.metadata_revision,
+    expected_draft: { id: source.draft.id, generation: source.draft.generation },
+  })]);
+});
+
+for (const change of ['draft', 'publication'] as const) {
+  test('Corrective REV-02 · first draft rejects concurrent ' + change, async ({ page }) => {
+    const { server, id } = await fixture(page, true);
+    const source = await server.get('/' + id);
+    const target = { id, draft_id: source.draft.id, expected_generation: source.draft.generation,
+      expected_lifecycle_revision: source.lifecycle_revision };
+    const input = page.getByLabel('Техническое примечание');
+    await input.fill('Local input');
+    await button(page, 'Отмена').click();
+    if (change === 'draft') {
+      await server.mutate('save_draft', { ...target,
+        data: { ...source.draft.construction, endpoint: undefined, notes: 'Concurrent input' } });
+    } else {
+      const checked = await server.mutate('check_draft', target);
+      await server.mutate('publish', { ...target, check_id: checked.check_id });
+    }
+    await page.getByRole('dialog').getByRole('button', { name: 'Удалить шаблон' }).click();
+    await expect(page.getByText(/Состояние шаблона изменилось/)).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(input).toHaveValue('Local input');
+    await expect(page).toHaveURL(library + '/' + id);
+    const current = await server.get('/' + id);
+    if (change === 'draft') expect(current.draft.generation).toBe(source.draft.generation + 1);
+    else expect(current.current_revision_id).toBeTruthy();
+  });
+}
+
+test('Corrective REV-02 · operator keeps the first shared draft', async ({ page }) => {
+  await page.route('**/api/auth/library/authority', (route) => route.fulfill({ json: 'operator' }));
+  const { server, id } = await fixture(page);
+  await button(page, 'Отмена').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button')).toHaveCount(2);
+  await dialog.getByRole('button', { name: 'Оставить черновик' }).click();
+  await expect(page).toHaveURL(library);
+  expect((await server.get('/' + id)).draft).toBeTruthy();
 });

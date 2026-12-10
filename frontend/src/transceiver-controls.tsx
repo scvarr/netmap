@@ -22,6 +22,10 @@ export const portLabel = (port: DefinitionLabel, medium: Medium, channels: numbe
   definitionLabel(port) + ' · ' + mediumLabel(medium, locale) + ' · ' +
   transceiverMessages[locale].cardinality + ' ' + channels;
 
+export function CurrentRevisionBadge({ locale }: { locale: Locale }) {
+  return <span className="transceiver-current-badge">{transceiverMessages[locale].currentBadge}</span>;
+}
+
 export function MetadataFields({ value, change, locale, locked }: {
   value: Metadata; change: (value: Metadata) => void; locale: Locale; locked: boolean;
 }) {

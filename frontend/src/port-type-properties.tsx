@@ -7,7 +7,7 @@ import { CatalogIcon } from './catalog-table-controls';
 import { WorkspaceDialog } from './workspace-surfaces';
 import type { ConstructionReference, DefinitionKind, TransceiverAccess, TransceiverUse } from './transceiver-api';
 import { templateLabel } from './transceiver-controls';
-import { referenceLabel, TransceiverReferenceList } from './transceiver-dependencies';
+import { ReferenceLabel, TransceiverReferenceList } from './transceiver-dependencies';
 import { transceiverMessages } from './transceiver-i18n';
 
 export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands, locale, usage }: {
@@ -79,7 +79,7 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
       {row && usage && usesOpen && <TransceiverReferenceList<TransceiverUse>
         path={'/' + usage.catalog + '/' + row.id + '/transceiver-uses'} access={usage.access} locale={locale}
         render={(entry) => <button type="button" title={entry.template_id} onClick={() => usage.open(entry.template_id, entry)}>
-          {templateLabel(entry)} · {referenceLabel(entry, locale)}{!entry.active && ' · ' + transceiverCopy.archived}
+          {templateLabel(entry)} · <ReferenceLabel reference={entry} locale={locale} />{!entry.active && ' · ' + transceiverCopy.archived}
         </button>} />}
       {row && commands?.canDelete && <div className="port-properties-delete">
         <button type="button" disabled={commands.blocked}

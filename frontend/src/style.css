@@ -426,6 +426,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .transceiver-values dt { color: var(--muted); }
 .transceiver-values dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .transceiver-history { display: flex; flex-wrap: wrap; gap: var(--gap); padding: 0; list-style: none; }
+.transceiver-current-badge {
+  display: inline-block;
+  padding-inline: var(--gap);
+  color: var(--success);
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  font-weight: 600;
+}
 .transceiver-reference-list {
   display: grid;
   gap: var(--gap);
