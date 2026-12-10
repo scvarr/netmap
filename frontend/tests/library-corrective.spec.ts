@@ -360,6 +360,50 @@ for (const locale of ['ru', 'en'] as const) {
   });
 }
 
+for (const locale of ['ru', 'en'] as const) {
+  test(`REV-04 clears the retired confirmation with a final message (${locale})`, async ({ page, baseURL }, info) => {
+    const ru = locale === 'ru';
+    const origin = baseURL!;
+    const login = process.env.NETMAP_R0201_TEST_LOGIN!;
+    const key = 'netmap.library.operation.' + login;
+    const operation = randomUUID();
+    const headers = { origin, 'X-NetMap-CSRF': '1',
+      'X-NetMap-Settings-Context': (await (await page.request.get('/api/auth/protected',
+        { headers: { origin } })).json()).settings_context };
+    const settings = '/api/auth/settings';
+    let { revision } = await (await page.request.get(settings, { headers })).json();
+    try {
+      const changed = await page.request.post(settings, { headers, data: { operation: 'set', id: 'ui.locale', value: locale, revision } });
+      expect(changed.ok()).toBe(true);
+      ({ revision } = await changed.json());
+      const requests: string[] = [];
+      await page.route(api + '/operations/' + operation, (route) => {
+        requests.push(route.request().method());
+        return route.fulfill({ json: { status: 'retired_operation', id: null, action: null } });
+      });
+      let writes = 0;
+      await page.route(api + '/operations', (route) => { writes++; return route.abort(); });
+      await page.goto('/start');
+      await page.evaluate(({ key, operation }) => sessionStorage.setItem(key, operation), { key, operation });
+      await page.goto(catalog);
+      await expect(page.getByRole('status').filter({ hasText: ru
+        ? 'Операция отменена. Действие больше недоступно, изменения не внесены.'
+        : 'Operation cancelled. This action is no longer available. No changes were made.' })).toBeVisible();
+      await expect(page.getByRole('button', { name: ru ? 'Проверить исход' : 'Check outcome', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: ru ? 'Создать' : 'Create', exact: true })).toBeEnabled();
+      expect(await page.evaluate((key) => sessionStorage.getItem(key), key)).toBeNull();
+      await page.screenshot({ path: info.outputPath('retired-outcome.png') });
+      await page.reload();
+      await expect(page.getByRole('button', { name: ru ? 'Создать' : 'Create', exact: true })).toBeEnabled();
+      expect(requests).toEqual(['GET']);
+      expect(writes).toBe(0);
+    } finally {
+      expect((await page.request.post(settings, { headers,
+        data: { operation: 'reset_category', category: 'appearance', revision } })).ok()).toBe(true);
+    }
+  });
+}
+
 test('REV-10 submits exact row revisions, preserves edit drafts and recovers the original lifecycle receipt', async ({ page }, info) => {
   let latest = sameName;
   const updatedRevision = randomUUID();

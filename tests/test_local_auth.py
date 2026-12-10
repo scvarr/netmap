@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -2094,6 +2095,49 @@ def test_library_presets_support_normal_lifecycle_and_do_not_reappear(engine):
         assert admin("bootstrap") == "ready"
         assert client.get(path).status_code == 404
         assert event_count(engine, "library_seeded") == 2
+
+
+@pytest.mark.parametrize("historical_status", ["applicability_review_required", "applicability_unavailable"])
+def test_library_rev04_recovers_final_historical_rejection(engine, historical_status):
+    with browser() as owner, browser("127.0.0.12") as member:
+        library_administrator(owner)
+        operator = local_workspace_user(owner, member, "rev04-" + uuid4().hex[:8])
+        group = operator["group_id"]
+        grant = assign_library(owner, group, "operator")
+        assert grant.json()["status"] == "applied"
+        row = port_rows(member, q="RJ45").json()["items"][0]
+        fields = {"id": row["id"], "expected_revision": row["revision"],
+                  "data": PORT_DATA | {"description": None, "color": "#A0B1C2", "members": ["A", "B", "C"]}}
+        intent = {"action": "edit", "confirmed": True, **fields}
+        if historical_status == "applicability_unavailable":
+            intent["applicability"] = [{"id": str(uuid4()), "revision": str(uuid4())}]
+        receipt = {"scope": "library", "intent": intent, "before": row, "after": row,
+                   "outcome": {"status": historical_status, "id": None, "action": None}}
+        operation = uuid4()
+        execute(engine, """
+            INSERT INTO security_audit (id, at, kind, actor_id, subject_id, library_operation_id, library_change)
+            VALUES (gen_random_uuid(), now(), 'library_change', :actor, :subject, :operation, CAST(:receipt AS jsonb))
+        """, actor=operator["user_id"], subject=row["id"], operation=operation, receipt=json.dumps(receipt))
+
+        path = f"{LIBRARY}/operations/{operation}"
+        terminal = {"status": "retired_operation", "id": None, "action": None}
+        assert owner.get(path).json()["status"] == "unknown"
+        assert member.get(path).json() == terminal
+        replay = library_change(member, "edit", operation=operation, **fields)
+        if historical_status == "applicability_review_required":
+            assert replay.status_code == 200 and replay.json() == terminal
+        else:
+            assert replay.status_code == 409
+        assert library_change(member, "edit", operation=operation,
+                              **(fields | {"data": PORT_DATA})).status_code == 409
+        assert member.get(f"{PORT_LIST}/{row['id']}").json() == row
+        assert scalar(engine, "SELECT library_change FROM security_audit WHERE library_operation_id = :operation",
+                      operation=operation) == receipt
+
+        revision = scalar(engine, "SELECT revision FROM library_assignments WHERE group_id = :group", group=group)
+        assert assign_library(owner, group, "auditor", str(revision)).json()["status"] == "applied"
+        assert member.get(path).status_code == 403
+        assert library_change(member, "edit", operation=operation, **fields).status_code == 403
 
 
 def test_library_port_types_identity_structure_lifecycle_and_receipts(engine):

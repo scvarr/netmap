@@ -242,7 +242,7 @@ MOUNT_MODELS: dict[MountCatalog, type[ModulePortType] | type[ModuleBayType]] = {
 class Outcome(BaseModel):
     status: Literal[
         "applied", "unknown", "revision_conflict", "missing_target", "invalid_state", "protected_target",
-        "family_in_use", "family_unavailable",
+        "family_in_use", "family_unavailable", "retired_operation",
     ]
     id: UUID | None = None
     action: Literal["create", "edit", "archive", "restore", "delete", "assign"] | None = None
@@ -339,6 +339,14 @@ def own_library_event(db: Session, actor: SignedIn, operation_id: UUID) -> Secur
     ))
 
 
+def recorded_outcome(event: SecurityEvent) -> Outcome:
+    outcome = event.library_change["outcome"]
+    # These final rejections survive in immutable audit records from before g2_0016.
+    if outcome["status"] in ("applicability_review_required", "applicability_unavailable"):
+        return Outcome(status="retired_operation")
+    return Outcome.model_validate(outcome)
+
+
 @router.get("/operations/{operation_id}")
 def read_outcome(request: Request, source: Source, operation_id: UUID) -> Outcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
@@ -348,7 +356,7 @@ def read_outcome(request: Request, source: Source, operation_id: UUID) -> Outcom
         if event is None:
             return Outcome(status="unknown")
         require_role(db, actor, required_role(event.library_change["intent"]["action"]))
-        return Outcome.model_validate(event.library_change["outcome"])
+        return recorded_outcome(event)
 
 
 def assignment_facts(row: LibraryAssignment | None) -> dict | None:
@@ -431,7 +439,7 @@ def record_library_change(
             require_role(db, actor, required_role(event.library_change["intent"]["action"]))
             if event.library_change["intent"] != intent:
                 raise Denied("intent_conflict", 409, actor)
-            return Outcome.model_validate(event.library_change["outcome"])
+            return recorded_outcome(event)
 
         if isinstance(change, Assign):
             outcome, before, after = apply_assignment(db, change)
