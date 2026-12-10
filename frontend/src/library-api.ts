@@ -44,7 +44,7 @@ export type Change = { action: 'create'; data: CatalogInput } |
   { action: 'assign'; group_id: string; expected_revision: string | null; role: LibraryRole | null };
 export type Outcome = {
   status: 'applied' | 'unknown' | 'revision_conflict' | 'missing_target' | 'invalid_state' | 'protected_target' |
-    'family_in_use' | 'family_unavailable' | 'retired_operation';
+    'family_in_use' | 'family_unavailable' | 'retired_operation' | 'definition_in_use';
   id: string | null; action: Change['action'] | null;
 };
 

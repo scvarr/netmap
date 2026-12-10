@@ -2,7 +2,7 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, Uuid, case, cast, func, select
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, Uuid, case, cast, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
@@ -35,6 +35,7 @@ class PortType(Base):
         CheckConstraint("medium IN ('COPPER', 'FIBER')", name="ck_port_type_medium"),
         CheckConstraint("cardinality(members) > 0", name="ck_port_type_members"),
         CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_port_type_color"),
+        UniqueConstraint("id", "structure_id", name="uq_port_type_structure"),
         Index("ix_port_type_name", "name", "id"),
         Index("ix_port_type_state_name", "active", "name", "id"),
     )
@@ -47,6 +48,7 @@ class PortType(Base):
     members: Mapped[list[str]] = mapped_column(ARRAY(String(255)))
     active: Mapped[bool] = mapped_column(default=True)
     revision: Mapped[UUID] = mapped_column(default=uuid4)
+    structure_id: Mapped[UUID] = mapped_column(server_default=func.gen_random_uuid())
 
     @property
     def cardinality(self) -> int:

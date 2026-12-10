@@ -10,6 +10,7 @@ const ru = {
   mount_family_missing: 'Монтажное семейство недоступно.', form_factor_missing: 'Форм-фактор недоступен.',
   family_in_use: 'Семейство используется. Удалите или измените ссылки в форм-факторах, включая архивные.',
   family_unavailable: 'Выбранное семейство удалено или архивировано. Выберите активное семейство или уберите ссылку.',
+  definition_in_use: 'Тип используется в конструкции трансивера. Доступны правка метаданных и архивирование.',
   menu: 'Справочники', title: 'Типы окончаний', close: 'Закрыть типы окончаний',
   create: 'Создать', edit: 'Изменить', archive: 'Архивировать', restore: 'Разархивировать', delete: 'Удалить',
   archiveImpact: 'Тип перестанет предлагаться для нового выбора. Запись и исторические ссылки сохранятся.',
@@ -50,7 +51,6 @@ const ru = {
   unknown: 'Исход пока неизвестен. Проверьте прежнее подтверждение.',
   retired_operation: 'Операция отменена. Действие больше недоступно, изменения не внесены.',
   forget: 'Скрыть ожидание исхода', applied: 'Изменение сохранено.',
-  noUsage: 'В этом выпуске типы окончаний ещё не используются конструкциями.',
   working: 'Ожидание исхода…',
 };
 export type LibraryCopy = Record<keyof typeof ru, string>;
@@ -63,6 +63,7 @@ const en: LibraryCopy = {
   mount_family_missing: 'Mount family unavailable.', form_factor_missing: 'Form factor unavailable.',
   family_in_use: 'This family is in use. Remove or change its references in form factors, including archived ones.',
   family_unavailable: 'The selected family was deleted or archived. Choose an active family or remove the reference.',
+  definition_in_use: 'This type is used by a transceiver construction. You can edit its metadata or archive it.',
   menu: 'Catalogs', title: 'Termination types', close: 'Close termination types',
   create: 'Create', edit: 'Edit', archive: 'Archive', restore: 'Restore', delete: 'Delete',
   archiveImpact: 'The type will no longer be offered for new selections. The record and historical references will remain.',
@@ -103,7 +104,6 @@ const en: LibraryCopy = {
   unknown: 'The outcome is still unknown. Check the original confirmation.',
   retired_operation: 'Operation cancelled. This action is no longer available. No changes were made.',
   forget: 'Dismiss pending outcome', applied: 'Change saved.',
-  noUsage: 'Termination types have no construction references in this release.',
   working: 'Waiting for outcome…',
 };
 export const libraryMessages: Record<Locale, LibraryCopy> = { ru, en };

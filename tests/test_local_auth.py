@@ -110,7 +110,7 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0016"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0017"
         assert scalar(engine, "SELECT count(*) FROM port_types") == 77
         assert event_count(engine, "library_seeded") == 2
         with engine.connect() as conn:
@@ -814,7 +814,7 @@ def test_policy_migrates_existing_initial_administrator(deployed):
         """, admin=ADMIN_ID, receipt=administration_id)
         result = command("alembic", "upgrade", "head", changes=env)
         assert result.returncode == 0, result.stderr
-        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0016"
+        assert scalar(historic, "SELECT version_num FROM alembic_version") == "g2_0017"
         assert admin("bootstrap", changes=env) == "ready"
         assert scalar(historic, "SELECT password_hash FROM local_users") == "existing-hash"
         assert scalar(historic, "SELECT count(*) FROM local_sessions") == 1
@@ -1927,7 +1927,10 @@ def corrective_database(deployed):
 
 def catalog_snapshot(engine, tables):
     with engine.connect() as conn:
-        return {table: conn.execute(text(f"SELECT * FROM {table} ORDER BY 1")).all() for table in tables}
+        # Compare the public catalog across heads, excluding the new internal structural key.
+        columns = {"port_types": "id, name, description, color, medium, members, active, revision"}
+        return {table: conn.execute(text(f"SELECT {columns.get(table, '*')} FROM {table} ORDER BY 1")).all()
+                for table in tables}
 
 
 @pytest.mark.parametrize("prior", ["g2_0014", "g2_0015"])
@@ -1949,7 +1952,7 @@ def test_corrective_c01_upgrade_preserves_catalogs_and_audit(deployed, prior):
         before = catalog_snapshot(isolated, tables)
         report = command("alembic", "upgrade", "head", changes=env)
         assert report.returncode == 0, report.stderr
-        assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0016"
+        assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0017"
         after = catalog_snapshot(isolated, tables)
         if prior == "g2_0014":
             seed = scalar(isolated, "SELECT library_change FROM security_audit WHERE library_change->>'migration' = 'g2_0015'")
@@ -2105,7 +2108,9 @@ def test_library_rev04_recovers_final_historical_rejection(engine, historical_st
         group = operator["group_id"]
         grant = assign_library(owner, group, "operator")
         assert grant.json()["status"] == "applied"
-        row = port_rows(member, q="RJ45").json()["items"][0]
+        created = library_change(member, "create", data=PORT_DATA | {"name": "Rev04 historical receipt fixture"})
+        assert created.json()["status"] == "applied"
+        row = member.get(f"{PORT_LIST}/{created.json()['id']}").json()
         fields = {"id": row["id"], "expected_revision": row["revision"],
                   "data": PORT_DATA | {"description": None, "color": "#A0B1C2", "members": ["A", "B", "C"]}}
         intent = {"action": "edit", "confirmed": True, **fields}
@@ -2586,7 +2591,7 @@ def test_mount_migration_clean_and_upgrade_seed_once(deployed):
                 """, id=identity, revision=revision)
             report = command("alembic", "upgrade", "head", changes=changes)
             assert report.returncode == 0, report.stderr
-            assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0016"
+            assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0017"
             assert command("alembic", "check", changes=changes).returncode == 0
             assert event_count(isolated, "library_seeded") == 2
             assert event_count(isolated, "library_change") == 0

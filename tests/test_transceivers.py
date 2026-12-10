@@ -1,0 +1,501 @@
+import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError, OperationalError
+
+from app import library
+from app.database import make_auth_engine
+from test_local_auth import (
+    LIBRARY, PORT_DATA, PORT_LIST, admin, assign_library, browser, catalog_snapshot, command, corrective_database,
+    execute, failing_audit, library_administrator, library_change, local_workspace_user,
+    mount_change, pytestmark, scalar,
+)
+
+TEMPLATES = LIBRARY + "/transceiver-templates"
+MOUNTS = "module-port-types"
+
+
+@pytest.fixture(scope="module")
+def transceiver_db():
+    assert os.environ["POSTGRES_DB"] == "netmap_auth_test"
+    server = make_auth_engine()
+    try:
+        with corrective_database(server) as (isolated, env):
+            result = command("alembic", "upgrade", "head", changes=env)
+            assert result.returncode == 0, result.stderr
+            assert admin("bootstrap", changes=env) == "ready"
+            yield isolated, env
+    finally:
+        server.dispose()
+
+
+@pytest.fixture
+def engine(transceiver_db, monkeypatch):
+    db, env = transceiver_db
+    monkeypatch.setenv("POSTGRES_DB", env["POSTGRES_DB"])
+    assert admin("reset-admin-password", admin("prepare-reset")) == "applied"
+    return db
+
+
+def command_json(client, action, *, operation=None, **fields):
+    return client.post(TEMPLATES + "/operations", json={
+        "action": action, "operation_id": str(operation or uuid4()), "confirmed": True, **fields,
+    })
+
+
+def outcome(response, expected="applied"):
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["status"] == expected, result
+    return result
+
+
+def read(client, identifier, suffix=""):
+    response = client.get(f"{TEMPLATES}/{identifier}{suffix}")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def target(template, draft):
+    return {"id": template, "draft_id": draft["id"], "expected_generation": draft["generation"]}
+
+
+def save(client, template, draft, **data):
+    outcome(command_json(client, "save_draft", **target(template, draft), data=data))
+    return read(client, template)["draft"]
+
+
+def create_draft(client, name="R02-03A transceiver"):
+    created = outcome(command_json(client, "create", data={"name": name, "model": "SFP"}))
+    return created["id"], read(client, created["id"])["draft"]
+
+
+def port_type(client, *, medium="FIBER"):
+    data = PORT_DATA | {"name": "R02-03A port type", "medium": medium}
+    return outcome(library_change(client, "create", data=data))["id"], data
+
+
+def mount_type(client):
+    data = {"name": "R02-03A mount type", "color": "#112233"}
+    return outcome(mount_change(client, MOUNTS, "create", data=data))["id"]
+
+
+def catalog_change(client, identifier, action, *, mount=False, **fields):
+    endpoint = f"{LIBRARY}/{MOUNTS}" if mount else PORT_LIST
+    row = client.get(f"{endpoint}/{identifier}").json()
+    expected = {"id": identifier, "expected_revision": row["revision"]}
+    if mount:
+        return mount_change(client, MOUNTS, action, **expected, **fields)
+    return library_change(client, action, **expected, **fields)
+
+
+def check(client, template, draft):
+    result = outcome(command_json(client, "check_draft", **target(template, draft)))
+    assert result["check_id"] is not None
+    return target(template, draft) | {"check_id": result["check_id"]}
+
+
+def spec(port, mount):
+    return {"module_port_type_id": mount, "port_type_id": port, "fiber_type": "SM",
+            "speed_mbps": 10000, "reach_m": 5000, "tx_wavelength_nm": 1310, "rx_wavelength_nm": 1490}
+
+
+def parallel(*operations):
+    ready = Barrier(len(operations))
+
+    def run(operation):
+        ready.wait(timeout=5)
+        return operation()
+
+    with ThreadPoolExecutor(max_workers=len(operations)) as pool:
+        return list(pool.map(run, operations))
+
+
+def test_transceiver_lifecycle_and_physical_identity(engine):
+    with browser() as client:
+        library_administrator(client)
+        for data in ({"name": "   "}, {"name": "SFP", "manufacturer": "legacy"}, {"name": "Bad\x00name"}):
+            assert command_json(client, "create", data=data).status_code == 422
+        template, draft = create_draft(client)
+        same_name = outcome(command_json(client, "create", data={"name": "R02-03A transceiver"}))
+        assert same_name["id"] != template and same_name["duplicate_name"]
+        row = read(client, template)
+        assert row["id"] == template and row["current_revision_id"] is None
+        assert read(client, template, "/revisions") == {"items": [], "next_cursor": None}
+        assert UUID(template) != UUID(draft["id"]) and draft["generation"] == 1
+        assert set(draft["construction"]) == {
+            "module_port_type_id", "port_type_id", "fiber_type", "speed_mbps", "reach_m", "tx_wavelength_nm",
+            "rx_wavelength_nm", "notes", "endpoint",
+        }
+        assert outcome(command_json(client, "check_draft", **target(template, draft)),
+                       "invalid_construction")["issues"] == ["module_port_type_required", "port_type_required"]
+        port, _ = port_type(client)
+        mount = mount_type(client)
+        for data in ({"geometry": {}}, {"members": ["A"]}, {"speed_mbps": 0}, {"reach_m": -1},
+                     {"tx_wavelength_nm": "1310"}, {"rx_wavelength_nm": True}, {"fiber_type": "OS2"}):
+            assert command_json(client, "save_draft", **target(template, draft), data=data).status_code == 422
+        nonfinite = ('{"action":"save_draft","confirmed":true,"id":"%s","draft_id":"%s",'
+                     '"operation_id":"%s","expected_generation":1,"data":{"reach_m":1e309}}') % (
+                         template, draft["id"], uuid4(),
+                     )
+        assert client.post(TEMPLATES + "/operations", content=nonfinite,
+                           headers={"Content-Type": "application/json"}).status_code == 422
+        assert outcome(command_json(client, "save_draft", **target(template, draft),
+                                    data={"port_type_id": str(uuid4())}),
+                       "invalid_construction")["issues"] == ["port_type_missing"]
+        assert read(client, template)["draft"] == draft
+        incomplete = save(client, template, draft, port_type_id=port)
+        assert incomplete["id"] == draft["id"] and incomplete["generation"] == 2
+        assert incomplete["construction"]["endpoint"]["kind"] == "CONNECTION_POINT"
+        draft = save(client, template, incomplete, module_port_type_id=mount, port_type_id=port)
+        assert outcome(command_json(client, "check_draft", **target(template, draft)),
+                       "invalid_construction")["issues"] == ["fiber_type_required"]
+        draft = save(client, template, draft, **spec(port, mount))
+        endpoint = draft["construction"]["endpoint"]
+        assert endpoint == {"id": incomplete["construction"]["endpoint"]["id"], "kind": "CONNECTION_POINT",
+                            "medium": "FIBER", "cardinality": 2, "members": ["A", "B"]}
+        verified = check(client, template, draft)
+        assert check(client, template, draft) == verified
+        assert read(client, template)["current_revision_id"] is None
+        first = outcome(command_json(client, "publish", **verified))["revision"]
+        assert first["number"] == 1 and len({UUID(template), UUID(draft["id"]), UUID(first["id"])}) == 3
+        first_doc = read(client, template, f"/revisions/{first['id']}")
+        assert first_doc["construction"] == draft["construction"]
+        row = read(client, template)
+        assert row["draft"] is None and row["current_revision_id"] == first["id"]
+        assert {item["id"]: item["current_revision_id"] for item in client.get(TEMPLATES).json()["items"]}[
+            template] == first["id"]
+        assert client.get(f"{TEMPLATES}/{same_name['id']}/revisions/{first['id']}").status_code == 404
+
+        renamed = outcome(command_json(client, "edit_metadata", id=template, expected_revision=row["metadata_revision"],
+                                       data={"name": "Revised SFP label", "model": "SFP-10G"}))
+        assert renamed["metadata_revision"] != row["metadata_revision"]
+        outcome(command_json(client, "edit_metadata", id=template, expected_revision=row["metadata_revision"],
+                             data={"name": "Stale edit"}), "revision_conflict")
+        assert read(client, template, "/revisions")["items"] == [first]
+        outcome(command_json(client, "open_draft", id=template, expected_revision=str(uuid4())), "revision_conflict")
+        opened = outcome(command_json(client, "open_draft", id=template, expected_revision=first["id"]))
+        assert outcome(command_json(client, "open_draft", id=template, expected_revision=first["id"])) == opened
+        draft = read(client, template)["draft"]
+        assert draft["id"] == opened["draft_id"] and draft["id"] != verified["draft_id"]
+        assert draft["source_revision_id"] == first["id"] and draft["construction"] == first_doc["construction"]
+        assert read(client, template)["current_revision_id"] == first["id"]
+        assert outcome(command_json(client, "save_draft", **target(template, draft),
+                                    data=spec(port, mount_type(client))),
+                       "invalid_construction")["issues"] == ["module_port_type_locked"]
+        draft = save(client, template, draft, **(spec(port, mount) | {
+            "fiber_type": "MM", "notes": "updated characteristics",
+        }))
+        second = outcome(command_json(client, "publish", **check(client, template, draft)))["revision"]
+        assert second["number"] == 2 and second["id"] != first["id"]
+        second_doc = read(client, template, f"/revisions/{second['id']}")
+        assert second_doc["construction"]["endpoint"] == endpoint
+        assert second_doc["construction"]["fiber_type"] == "MM"
+
+        replacement, _ = port_type(client)  # Identical medium, members and name, separate identity.
+        outcome(command_json(client, "open_draft", id=template, expected_revision=second["id"]))
+        draft = save(client, template, read(client, template)["draft"], **spec(replacement, mount))
+        assert draft["construction"]["endpoint"]["id"] != endpoint["id"]
+        reverted = save(client, template, draft, **spec(port, mount))
+        assert reverted["construction"]["endpoint"] == endpoint
+        draft = save(client, template, reverted, **spec(replacement, mount))
+        third = outcome(command_json(client, "publish", **check(client, template, draft)))["revision"]
+        assert third["number"] == 3 and read(client, template)["current_revision_id"] == third["id"]
+        assert read(client, template, "/revisions")["items"] == [third, second, first]
+        assert read(client, template, "/revisions?cursor=2")["items"] == [first]
+        assert read(client, template, f"/revisions/{first['id']}") == first_doc
+        assert read(client, template, f"/revisions/{second['id']}") == second_doc
+        outcome(catalog_change(client, port, "delete"), "definition_in_use")
+
+
+def test_transceiver_check_generation_and_archived_dependencies(engine):
+    with browser() as client:
+        library_administrator(client)
+        port, data = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client)
+        draft = save(client, template, draft, **spec(port, mount))
+        verified = check(client, template, draft)
+        no_change = save(client, template, draft, **spec(port, mount))
+        assert no_change["generation"] == draft["generation"] and no_change["check_id"] == verified["check_id"]
+        draft = save(client, template, draft, **spec(port, mount), notes="changed after check")
+        assert draft["check_id"] is None
+        outcome(command_json(client, "publish", **verified), "draft_conflict")
+        outcome(command_json(client, "publish", **target(template, draft), check_id=verified["check_id"]),
+                "check_conflict")
+        verified = check(client, template, draft)
+        other_port, _ = port_type(client, medium="COPPER")
+        outcome(catalog_change(client, other_port, "archive"))
+        row = read(client, template)
+        outcome(command_json(client, "edit_metadata", id=template, expected_revision=row["metadata_revision"],
+                             data={"name": "metadata after check"}))
+        outcome(catalog_change(client, port, "edit", data=data | {"name": "renamed", "color": "#112233"}))
+        outcome(catalog_change(client, mount, "edit", mount=True, data={"name": "renamed", "color": "#000000"}))
+        outcome(catalog_change(client, port, "archive"))
+        rejected = uuid4()
+        invalid = outcome(command_json(client, "publish", operation=rejected, **verified), "invalid_construction")
+        assert invalid["issues"] == ["port_type_archived"]
+        outcome(catalog_change(client, port, "restore"))
+        outcome(catalog_change(client, mount, "archive", mount=True))
+        assert outcome(command_json(client, "publish", **verified), "invalid_construction")["issues"] == [
+            "module_port_type_archived",
+        ]
+        other, empty = create_draft(client)
+        refused = command_json(client, "save_draft", **target(other, empty),
+                               data={"port_type_id": other_port, "module_port_type_id": mount})
+        assert outcome(refused, "invalid_construction")["issues"] == ["port_type_archived", "module_port_type_archived"]
+        assert read(client, other)["draft"] == empty
+        outcome(catalog_change(client, mount, "restore", mount=True))
+        outcome(catalog_change(client, other_port, "restore"))
+        refused = command_json(client, "save_draft", **target(other, empty), data=spec(other_port, mount))
+        assert outcome(refused, "invalid_construction")["issues"] == ["fiber_type_not_applicable"]
+        copper = save(client, other, empty, port_type_id=other_port, module_port_type_id=mount)
+        copper_revision = outcome(command_json(client, "publish", **check(client, other, copper)))["revision"]
+        assert read(client, other, f"/revisions/{copper_revision['id']}")["construction"]["fiber_type"] is None
+        assert outcome(command_json(client, "publish", operation=rejected, **verified), "invalid_construction") == invalid
+        assert outcome(command_json(client, "publish", **verified))["revision"]["number"] == 1
+
+
+def test_transceiver_dependency_and_storage_guards(engine):
+    with browser() as client:
+        library_administrator(client)
+        port, data = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client)
+        draft = save(client, template, draft, **spec(port, mount))
+        outcome(catalog_change(client, port, "edit", data=data | {"members": ["B", "A"]}), "definition_in_use")
+        outcome(catalog_change(client, port, "delete"), "definition_in_use")
+        outcome(catalog_change(client, mount, "delete", mount=True), "definition_in_use")
+        verified = check(client, template, draft)
+        for sql, identifier in (
+            ("UPDATE port_types SET members = ARRAY['B', 'A'] WHERE id = :id", port),
+            ("UPDATE port_types SET medium = 'COPPER' WHERE id = :id", port),
+            ("DELETE FROM port_types WHERE id = :id", port),
+            ("DELETE FROM module_port_types WHERE id = :id", mount),
+            ("UPDATE transceiver_drafts SET notes = 'changed without a new generation' WHERE id = :id", draft["id"]),
+            ("UPDATE transceiver_drafts SET generation = generation + 1 WHERE id = :id", draft["id"]),
+        ):
+            with pytest.raises(IntegrityError):
+                execute(engine, sql, id=UUID(identifier))
+        first = outcome(command_json(client, "publish", **verified))["revision"]
+        original = read(client, template, f"/revisions/{first['id']}")
+        for sql in ("UPDATE transceiver_revisions SET speed_mbps = 10 WHERE id = :id",
+                    "DELETE FROM transceiver_revisions WHERE id = :id",
+                    "TRUNCATE transceiver_revisions CASCADE"):
+            with pytest.raises(IntegrityError, match="immutable"):
+                execute(engine, sql, id=UUID(first["id"]))
+        outcome(catalog_change(client, port, "archive"))
+        outcome(catalog_change(client, mount, "archive", mount=True))
+        assert read(client, template, f"/revisions/{first['id']}") == original
+        outcome(command_json(client, "open_draft", id=template, expected_revision=first["id"]))
+        opened = read(client, template)["draft"]
+        assert opened["construction"] == original["construction"]
+        assert outcome(command_json(client, "check_draft", **target(template, opened)),
+                       "invalid_construction")["issues"] == ["module_port_type_archived", "port_type_archived"]
+
+        free_port, free_data = port_type(client)
+        free_mount = mount_type(client)
+        other, empty = create_draft(client)
+        populated = save(client, other, empty, **spec(free_port, free_mount))
+        check(client, other, populated)
+        save(client, other, populated)
+        outcome(catalog_change(client, free_port, "edit", data=free_data | {"members": ["B", "A"]}))
+        outcome(catalog_change(client, free_port, "delete"))
+        outcome(catalog_change(client, free_mount, "delete", mount=True))
+
+
+def test_transceiver_publication_receipt_rollback_and_replay(engine):
+    with browser() as client:
+        library_administrator(client)
+        port, _ = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client)
+        draft = save(client, template, draft, **spec(port, mount))
+        verified = check(client, template, draft)
+        unchanged = read(client, template)
+        operation = uuid4()
+        receipt = f"{LIBRARY}/operations/{operation}"
+        with failing_audit(engine, "library_change"):
+            assert command_json(client, "publish", operation=operation, **verified).status_code == 503
+        assert read(client, template) == unchanged
+        assert read(client, template, "/revisions")["items"] == []
+        outcome(client.get(receipt), "unknown")
+        first, replay = parallel(
+            lambda: outcome(command_json(client, "publish", operation=operation, **verified)),
+            lambda: outcome(command_json(client, "publish", operation=operation, **verified)),
+        )
+        assert first == replay == outcome(client.get(receipt))
+        assert command_json(client, "publish", operation=operation,
+                            **(verified | {"check_id": str(uuid4())})).status_code == 409
+        assert read(client, template, "/revisions")["items"] == [first["revision"]]
+        audit = scalar(engine, "SELECT library_change FROM security_audit WHERE library_operation_id = :id", id=operation)
+        assert audit["scope"] == "library" and audit["intent"]["catalog"] == "transceiver-templates"
+        assert audit["before"] == {"current_revision_id": None, "draft": unchanged["draft"]}
+        assert audit["outcome"] == first
+        assert audit["after"]["template"]["current_revision_id"] == first["revision"]["id"]
+        assert audit["after"]["revision"]["id"] == first["revision"]["id"] and audit["after"]["draft"] is None
+
+
+def test_transceiver_storage_protects_concurrent_first_references(engine):
+    with browser() as client:
+        library_administrator(client)
+        port, _ = port_type(client)
+        mount = mount_type(client)
+        _, draft = create_draft(client)
+
+    with engine.begin() as writer:
+        writer.execute(text("""
+            UPDATE transceiver_drafts SET port_type_id = :port, module_port_type_id = :mount,
+                port_structure_id = (SELECT structure_id FROM port_types WHERE id = :port),
+                endpoint_id = gen_random_uuid(), generation = generation + 1
+            WHERE id = :draft
+        """), {"port": UUID(port), "mount": UUID(mount), "draft": UUID(draft["id"])})
+        for sql, identifier in (("UPDATE port_types SET members = ARRAY['Z'] WHERE id = :id", port),
+                                ("DELETE FROM module_port_types WHERE id = :id", mount)):
+            with pytest.raises(OperationalError, match="lock timeout"):
+                with engine.begin() as competing:
+                    competing.execute(text("SET LOCAL lock_timeout = '250ms'"))
+                    competing.execute(text(sql), {"id": UUID(identifier)})
+    for sql, identifier in (("UPDATE port_types SET members = ARRAY['Z'] WHERE id = :id", port),
+                            ("DELETE FROM module_port_types WHERE id = :id", mount)):
+        with pytest.raises(IntegrityError):
+            execute(engine, sql, id=UUID(identifier))
+
+
+def test_transceiver_concurrent_saves_publications_and_catalog_changes(engine):
+    with browser() as client:
+        library_administrator(client)
+        port, data = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client)
+        saves = parallel(*(lambda note=note: command_json(client, "save_draft", **target(template, draft),
+                                                         data=spec(port, mount) | {"notes": note})
+                           for note in ("first edit", "second edit")))
+        assert sorted(response.json()["status"] for response in saves) == ["applied", "draft_conflict"]
+        draft = read(client, template)["draft"]
+        assert draft["generation"] == 2 and draft["construction"]["notes"] in ("first edit", "second edit")
+        verified = check(client, template, draft)
+        publications = parallel(*(lambda: command_json(client, "publish", **verified) for _ in range(2)))
+        assert sorted(response.json()["status"] for response in publications) == ["applied", "draft_conflict"]
+        assert len(read(client, template, "/revisions")["items"]) == 1
+
+        for field in ("port_type_id", "module_port_type_id"):
+            is_mount = field == "module_port_type_id"
+            dependency = mount_type(client) if is_mount else port_type(client)[0]
+            other, empty = create_draft(client)
+            saved, deleted = parallel(
+                lambda: command_json(client, "save_draft", **target(other, empty), data={field: dependency}),
+                lambda: catalog_change(client, dependency, "delete", mount=is_mount),
+            )
+            result = (saved.json()["status"], deleted.json()["status"])
+            assert result in {("applied", "definition_in_use"), ("invalid_construction", "applied")}
+            assert read(client, other)["draft"]["construction"][field] == (dependency if result[0] == "applied" else None)
+
+        free_port, _ = port_type(client)
+        other, empty = create_draft(client)
+        saved, edited = parallel(
+            lambda: command_json(client, "save_draft", **target(other, empty), data=spec(free_port, mount)),
+            lambda: catalog_change(client, free_port, "edit", data=data | {"members": ["B", "A"]}),
+        )
+        outcome(saved)
+        edit_result = edited.json()["status"]
+        assert edit_result in ("applied", "definition_in_use")
+        draft = read(client, other)["draft"]
+        assert draft["construction"]["endpoint"]["members"] == (["B", "A"] if edit_result == "applied" else ["A", "B"])
+        verified = check(client, other, draft)
+        publication, archive = parallel(
+            lambda: command_json(client, "publish", **verified),
+            lambda: catalog_change(client, free_port, "archive"),
+        )
+        outcome(archive)
+        if publication.json()["status"] == "applied":
+            assert read(client, other)["current_revision_id"] == publication.json()["revision"]["id"]
+        else:
+            assert outcome(publication, "invalid_construction")["issues"] == ["port_type_archived"]
+            assert read(client, other)["current_revision_id"] is None
+
+
+def test_transceiver_role_revocation_serializes_with_publication(engine, monkeypatch):
+    with browser() as admin, browser("127.0.0.53") as operator, browser("127.0.0.54") as auditor:
+        library_administrator(admin)
+        writer = local_workspace_user(admin, operator, "r0203a-writer")
+        reader = local_workspace_user(admin, auditor, "r0203a-reader")
+        grant = outcome(assign_library(admin, writer["group_id"], "operator"))
+        outcome(assign_library(admin, reader["group_id"], "auditor"))
+        port, _ = port_type(admin)
+        mount = mount_type(admin)
+        template, draft = create_draft(operator)
+        assert read(auditor, template)["id"] == template
+        assert command_json(auditor, "open_draft", id=template, expected_revision=str(uuid4())).status_code == 403
+        draft = save(operator, template, draft, **spec(port, mount))
+        verified = check(operator, template, draft)
+        prior_operation = uuid4()
+        outcome(command_json(operator, "check_draft", operation=prior_operation, **target(template, draft)))
+        assert outcome(admin.get(f"{LIBRARY}/operations/{prior_operation}"), "unknown")["id"] is None
+
+        entered, release, publishing = Event(), Event(), Event()
+        assign = library.apply_assignment
+        authenticate = library.context_actor
+
+        def delayed_assignment(db, change):
+            result = assign(db, change)
+            entered.set()
+            assert release.wait(5)
+            return result
+
+        def watch_publish(db, request, **options):
+            if request.url.path == TEMPLATES + "/operations":
+                publishing.set()
+            return authenticate(db, request, **options)
+
+        monkeypatch.setattr(library, "apply_assignment", delayed_assignment)
+        monkeypatch.setattr(library, "context_actor", watch_publish)
+        revision = scalar(engine, "SELECT revision FROM library_assignments WHERE group_id = :id", id=UUID(grant["id"]))
+        operation = uuid4()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            revoke = pool.submit(assign_library, admin, writer["group_id"], "auditor", str(revision))
+            try:
+                assert entered.wait(5)
+                publish = pool.submit(command_json, operator, "publish", operation=operation, **verified)
+                assert publishing.wait(5)
+            finally:
+                release.set()
+            outcome(revoke.result(timeout=10))
+            assert publish.result(timeout=10).status_code == 403
+
+        assert operator.get(f"{LIBRARY}/operations/{prior_operation}").status_code == 403
+        assert read(operator, template)["current_revision_id"] is None
+        assert read(operator, template)["draft"]["check_id"] == verified["check_id"]
+        outcome(admin.get(f"{LIBRARY}/operations/{operation}"), "unknown")
+        publication = outcome(command_json(admin, "publish", **verified))
+        assert read(auditor, template, f"/revisions/{publication['revision']['id']}")["number"] == 1
+        assert auditor.get(f"{LIBRARY}/operations/{operation}").status_code == 403
+
+
+@pytest.mark.parametrize("upgrade", [False, True], ids=["clean", "from-g2_0016"])
+def test_transceiver_g2_0017_migration(transceiver_db, upgrade):
+    with corrective_database(transceiver_db[0]) as (isolated, changes):
+        original = None
+        tables = ("port_types", "module_port_types", "local_users", "library_assignments", "security_audit")
+        if upgrade:
+            result = command("alembic", "upgrade", "g2_0016", changes=changes)
+            assert result.returncode == 0, result.stderr
+            execute(isolated, """
+                INSERT INTO port_types (id, name, medium, members, description, color, active, revision)
+                VALUES (gen_random_uuid(), 'R02-03A upgrade fixture', 'FIBER', ARRAY['RX', 'TX'],
+                        'Preserve this on upgrade', '#112233', false, gen_random_uuid())
+            """)
+            original = catalog_snapshot(isolated, tables)
+        result = command("alembic", "upgrade", "head", changes=changes)
+        assert result.returncode == 0, result.stderr
+        assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0017"
+        assert scalar(isolated, "SELECT count(*) FROM transceiver_templates") == 0
+        assert scalar(isolated, "SELECT count(*) FROM port_types WHERE structure_id IS NULL") == 0
+        result = command("alembic", "check", changes=changes)
+        assert result.returncode == 0, result.stderr
+        if upgrade:
+            assert catalog_snapshot(isolated, tables) == original

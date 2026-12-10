@@ -19,6 +19,12 @@ from app.library_models import (
 )
 from app.mount_type_query import MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
 from app.port_type_query import NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, query_options, query_rows
+from app.transceiver_models import TransceiverRevision, TransceiverTemplate
+from app.transceivers import (
+    RevisionDocument, RevisionPage, RevisionReference, TemplateDocument, TransceiverChange, TransceiverOutcome,
+    TransceiverPage, apply_transceiver_change, current_revision, definition_in_use, draft_document, draft_for,
+    revision_document, revisions_for, template_summary,
+)
 
 router = APIRouter(prefix="/auth/library")
 AUDIT_KIND = "library_change"
@@ -233,6 +239,7 @@ FamilyChange = Annotated[FamilyCreate | FamilyEdit | Lifecycle, Body(discriminat
 FormChange = Annotated[FormCreate | FormEdit | Lifecycle, Body(discriminator="action")]
 MountCatalog = Literal["module-port-types", "module-bay-types"]
 PhysicalCatalog = Literal["mount-families", "form-factors", "location-types"]
+TRANSCEIVER_CATALOG = "transceiver-templates"
 MOUNT_MODELS: dict[MountCatalog, type[ModulePortType] | type[ModuleBayType]] = {
     "module-port-types": ModulePortType,
     "module-bay-types": ModuleBayType,
@@ -242,7 +249,7 @@ MOUNT_MODELS: dict[MountCatalog, type[ModulePortType] | type[ModuleBayType]] = {
 class Outcome(BaseModel):
     status: Literal[
         "applied", "unknown", "revision_conflict", "missing_target", "invalid_state", "protected_target",
-        "family_in_use", "family_unavailable", "retired_operation",
+        "family_in_use", "family_unavailable", "retired_operation", "definition_in_use",
     ]
     id: UUID | None = None
     action: Literal["create", "edit", "archive", "restore", "delete", "assign"] | None = None
@@ -339,8 +346,10 @@ def own_library_event(db: Session, actor: SignedIn, operation_id: UUID) -> Secur
     ))
 
 
-def recorded_outcome(event: SecurityEvent) -> Outcome:
+def recorded_outcome(event: SecurityEvent) -> Outcome | TransceiverOutcome:
     outcome = event.library_change["outcome"]
+    if event.library_change["intent"].get("catalog") == TRANSCEIVER_CATALOG:
+        return TransceiverOutcome.model_validate(outcome)
     # These final rejections survive in immutable audit records from before g2_0016.
     if outcome["status"] in ("applicability_review_required", "applicability_unavailable"):
         return Outcome(status="retired_operation")
@@ -348,7 +357,7 @@ def recorded_outcome(event: SecurityEvent) -> Outcome:
 
 
 @router.get("/operations/{operation_id}")
-def read_outcome(request: Request, source: Source, operation_id: UUID) -> Outcome:
+def read_outcome(request: Request, source: Source, operation_id: UUID) -> Outcome | TransceiverOutcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor, LibraryRole.OPERATOR)
@@ -402,8 +411,11 @@ def apply_port_change(db: Session, change: Create | Edit | Lifecycle) -> tuple[O
         return Outcome(status="revision_conflict"), before, before
     if (change.action == "archive" and not row.active) or (change.action == "restore" and row.active):
         return Outcome(status="invalid_state"), before, before
-    # R02-01 has no PortType consumers. The first consumer must coordinate its protected references
-    # with structural edits and deletion in the same transaction.
+    structural_edit = isinstance(change, Edit) and (
+        row.medium != change.data.medium or row.members != change.data.members
+    )
+    if (change.action == "delete" or structural_edit) and definition_in_use(db, row):
+        return Outcome(status="definition_in_use"), before, before
     outcome = Outcome(status="applied", id=row.id, action=change.action)
     if change.action == "delete":
         db.delete(row)
@@ -424,9 +436,9 @@ def change_library(request: Request, source: Source, change: Change) -> Outcome:
 
 def record_library_change(
     request: Request,
-    change: Change | MountChange | FamilyChange | FormChange,
-    catalog: MountCatalog | PhysicalCatalog | None = None,
-) -> Outcome:
+    change: Change | MountChange | FamilyChange | FormChange | TransceiverChange,
+    catalog: MountCatalog | PhysicalCatalog | Literal["transceiver-templates"] | None = None,
+) -> Outcome | TransceiverOutcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
         # Shared with membership, account and application admission writes, through audit commit.
         actor = context_actor(db, request, lock_access=True)
@@ -449,6 +461,8 @@ def record_library_change(
             outcome, before, after = apply_form_change(db, change)
         elif catalog == "location-types":
             outcome, before, after = apply_location_type_change(db, change)
+        elif catalog == TRANSCEIVER_CATALOG:
+            outcome, before, after = apply_transceiver_change(db, change)
         elif catalog is not None:
             outcome, before, after = apply_mount_change(db, MOUNT_MODELS[catalog], change)
         else:
@@ -478,7 +492,7 @@ def apply_mount_change(db: Session, model: type[ModulePortType] | type[ModuleBay
         row = model(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
         db.add(row)
         return Outcome(status="applied", id=row.id, action=change.action), None, mount_facts(row)
-    row = db.get(model, change.id)
+    row = db.get(model, change.id, with_for_update=True)
     if row is None:
         return Outcome(status="missing_target"), None, None
     before = mount_facts(row)
@@ -492,6 +506,8 @@ def apply_mount_change(db: Session, model: type[ModulePortType] | type[ModuleBay
         row.description = change.data.description
         row.color = change.data.color
     elif change.action == "delete":
+        if isinstance(row, ModulePortType) and definition_in_use(db, row):
+            return Outcome(status="definition_in_use"), before, before
         db.delete(row)
         return outcome, before, None
     else:
@@ -742,6 +758,71 @@ def read_location_type(request: Request, source: Source, location_type_id: UUID)
 @router.post("/location-types/operations")
 def change_location_type(request: Request, source: Source, change: MountChange) -> Outcome:
     return record_library_change(request, change, "location-types")
+
+
+@router.get("/transceiver-templates")
+def list_transceivers(request: Request, source: Source, cursor: UUID | None = None) -> TransceiverPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        latest_id = select(TransceiverRevision.id).where(
+            TransceiverRevision.template_id == TransceiverTemplate.id,
+        ).order_by(TransceiverRevision.number.desc()).limit(1).scalar_subquery()
+        query = select(TransceiverTemplate, latest_id).order_by(TransceiverTemplate.id)
+        if cursor is not None:
+            query = query.where(TransceiverTemplate.id > cursor)
+        rows = db.execute(query.limit(PAGE_LIMIT + 1)).all()
+        return TransceiverPage(items=[template_summary(row, revision_id) for row, revision_id in rows[:PAGE_LIMIT]],
+                               next_cursor=rows[PAGE_LIMIT - 1][0].id if len(rows) > PAGE_LIMIT else None)
+
+
+@router.get("/transceiver-templates/{template_id}")
+def read_transceiver(request: Request, source: Source, template_id: UUID) -> TemplateDocument:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        template = db.get(TransceiverTemplate, template_id)
+        if template is None:
+            raise Denied("transceiver_template_missing", 404, actor)
+        current = current_revision(db, template_id)
+        draft = draft_for(db, template_id)
+        return TemplateDocument(**template_summary(template, current.id if current else None).model_dump(),
+                                draft=draft_document(db, draft) if draft else None)
+
+
+@router.get("/transceiver-templates/{template_id}/revisions")
+def list_transceiver_revisions(
+    request: Request, source: Source, template_id: UUID, cursor: Annotated[int | None, Query(gt=0)] = None,
+) -> RevisionPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        if db.get(TransceiverTemplate, template_id) is None:
+            raise Denied("transceiver_template_missing", 404, actor)
+        query = revisions_for(template_id)
+        if cursor is not None:
+            query = query.where(TransceiverRevision.number < cursor)
+        rows = db.scalars(query.limit(PAGE_LIMIT + 1)).all()
+        return RevisionPage(items=[RevisionReference.model_validate(row) for row in rows[:PAGE_LIMIT]],
+                            next_cursor=rows[PAGE_LIMIT - 1].number if len(rows) > PAGE_LIMIT else None)
+
+
+@router.get("/transceiver-templates/{template_id}/revisions/{revision_id}")
+def read_transceiver_revision(
+    request: Request, source: Source, template_id: UUID, revision_id: UUID,
+) -> RevisionDocument:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        revision = db.get(TransceiverRevision, revision_id)
+        if revision is None or revision.template_id != template_id:
+            raise Denied("transceiver_revision_missing", 404, actor)
+        return revision_document(db, revision)
+
+
+@router.post("/transceiver-templates/operations")
+def change_transceiver(request: Request, source: Source, change: TransceiverChange) -> TransceiverOutcome:
+    return record_library_change(request, change, TRANSCEIVER_CATALOG)
 
 
 @router.post("/{catalog}/query")

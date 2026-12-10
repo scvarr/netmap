@@ -55,7 +55,6 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
           {clipboard && <p role="status">{copy[clipboard]}</p>}
         </dd>
       </dl> : <p role="status">{copy[error ? 'unavailable' : 'loading']}</p>}
-      {row && 'members' in row && <p>{copy.noUsage}</p>}
       <div className="workspace-actions">
         <button ref={closeButton} type="button" onClick={close}>{copy.closeProperties}</button>
         {error && <button type="button" onClick={retry}>{copy.retry}</button>}
