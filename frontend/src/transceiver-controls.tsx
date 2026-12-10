@@ -22,8 +22,13 @@ export const portLabel = (port: DefinitionLabel, medium: Medium, channels: numbe
   definitionLabel(port) + ' · ' + mediumLabel(medium, locale) + ' · ' +
   transceiverMessages[locale].cardinality + ' ' + channels;
 
-export function CurrentRevisionBadge({ locale }: { locale: Locale }) {
-  return <span className="transceiver-current-badge">{transceiverMessages[locale].currentBadge}</span>;
+export function RevisionTitle({ kind, number, locale }: {
+  kind: 'current' | 'historical' | 'draft'; number: number | null; locale: Locale;
+}) {
+  const copy = transceiverMessages[locale];
+  return <span className={kind === 'current' ? 'transceiver-current-title' : undefined}>
+    {copy[kind]}{number !== null && ' №' + number}
+  </span>;
 }
 
 export function MetadataFields({ value, change, locale, locked }: {

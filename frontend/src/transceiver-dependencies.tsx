@@ -1,22 +1,53 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Locale } from './i18n';
-import { LibraryError, libraryRequest } from './library-api';
+import { LibraryError, catalogRoutes, libraryRequest } from './library-api';
 import { libraryMessages } from './library-i18n';
 import {
-  reportTransceiverAccess, type ConstructionReference, type TransceiverAccess,
+  reportTransceiverAccess, transceiverEndpoint, type ConstructionReference, type Definition,
+  type DefinitionKind, type TransceiverAccess, type TransceiverDependency,
 } from './transceiver-api';
 import { transceiverMessages } from './transceiver-i18n';
-import { CurrentRevisionBadge } from './transceiver-controls';
+import { RevisionTitle, definitionLabel, mediumLabel } from './transceiver-controls';
+import { WorkspaceDialog } from './workspace-surfaces';
 
 type ReferencePage<T> = { items: T[]; next_cursor: string | null };
 
-export function ReferenceLabel({ reference, locale }: { reference: ConstructionReference; locale: Locale }) {
+export function TransceiverDependenciesDialog({ id, access, locale, openCatalog, close, restoreFocus }: {
+  id: string; access: TransceiverAccess; locale: Locale;
+  openCatalog: (kind: DefinitionKind, id: string) => void; close: () => void; restoreFocus: () => void;
+}) {
   const copy = transceiverMessages[locale];
-  if (reference.number === null) return <>{copy.draft}</>;
-  if (reference.kind === 'current') return <>
-    {copy.revision} №{reference.number} <CurrentRevisionBadge locale={locale} />
-  </>;
-  return <>{copy.historical} №{reference.number}</>;
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  function definitionLink(kind: DefinitionKind, definition: Definition | null) {
+    if (!definition) return '—';
+    const href = catalogRoutes[kind] + '?' + new URLSearchParams({ id: definition.id });
+    return <>
+      <a href={href} title={definition.id} onClick={(event) => {
+        if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        openCatalog(kind, definition.id);
+      }}>{definitionLabel(definition)}</a>
+      {!definition.active && ' · ' + copy.archived}
+    </>;
+  }
+
+  return <WorkspaceDialog title={copy.dependencies} initialFocus={closeButton} close={close} restoreFocus={restoreFocus}>
+    <h2>{copy.dependencies}</h2>
+    <TransceiverReferenceList<TransceiverDependency> path={transceiverEndpoint + '/' + id + '/dependencies'}
+      access={access} locale={locale} render={(entry) => <div className="transceiver-dependency">
+        <h3><RevisionTitle kind={entry.kind} number={entry.number} locale={locale} /></h3>
+        <dl>
+          <dt>{copy.mount}</dt><dd>{definitionLink('module-port-types', entry.mount)}</dd>
+          <dt>{copy.port}</dt><dd>{definitionLink('port-types', entry.port)}</dd>
+          <dt>{copy.medium}</dt><dd>{entry.port?.medium ? mediumLabel(entry.port.medium, locale) : '—'}</dd>
+          <dt>{copy.cardinality}</dt><dd>{entry.port?.cardinality ?? '—'}</dd>
+        </dl>
+      </div>} />
+    <div className="transceiver-dependency-footer">
+      <button ref={closeButton} type="button" onClick={close}>{copy.closeDependencies}</button>
+    </div>
+  </WorkspaceDialog>;
 }
 
 export function TransceiverReferenceList<T extends ConstructionReference>({ path, access, locale, render }: {

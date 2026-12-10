@@ -5,17 +5,16 @@ import { libraryMessages } from './library-i18n';
 import {
   draftTarget, lifecycleTarget, reportTransceiverAccess, transceiverEndpoint, useTransceiverOperation,
   type ConstructionIssue, type DefinitionKind, type DraftTarget, type LifecycleCommand, type Metadata,
-  type OperationResult, type Transceiver, type TransceiverAccess, type TransceiverCommand, type TransceiverDependency,
+  type OperationResult, type Transceiver, type TransceiverAccess, type TransceiverCommand,
 } from './transceiver-api';
 import {
   ConstructionInputs, ConstructionValues, constructionFields, normalizedConstruction, sameConstruction,
   type ConstructionFields,
 } from './transceiver-construction';
-import { MetadataFields, TransceiverConfirm, definitionLabel, normalizeMetadata, portLabel, templateLabel } from './transceiver-controls';
-import { ReferenceLabel, TransceiverReferenceList } from './transceiver-dependencies';
+import { MetadataFields, TransceiverConfirm, normalizeMetadata, templateLabel } from './transceiver-controls';
+import { TransceiverDependenciesDialog } from './transceiver-dependencies';
 import { TransceiverHistory } from './transceiver-history';
 import { transceiverMessages, type TransceiverCopy } from './transceiver-i18n';
-import { WorkspaceDialog } from './workspace-surfaces';
 
 type MetadataEdit = { base: string; lifecycle: string; value: Metadata };
 type DraftEdit = { base: DraftTarget; value: ConstructionFields };
@@ -91,7 +90,6 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
   const editButton = useRef<HTMLButtonElement>(null);
   const historyButton = useRef<HTMLButtonElement>(null);
   const dependencyButton = useRef<HTMLButtonElement>(null);
-  const dependencyClose = useRef<HTMLButtonElement>(null);
   const actionFocus = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const constructionHeading = useRef<HTMLHeadingElement>(null);
@@ -636,24 +634,8 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
       {lifecycleIntent.number !== null && <p>{copy.current} №{lifecycleIntent.number}</p>}
       {lifecycleIntent.hasDraft && <p>{copy.hasDraft}</p>}
     </TransceiverConfirm>}
-    {visible && dependenciesOpen && <WorkspaceDialog title={copy.dependencies} initialFocus={dependencyClose}
-      close={() => setDependenciesOpen(false)} restoreFocus={() => dependencyButton.current?.focus()}>
-      <h2>{copy.dependencies}</h2>
-      <TransceiverReferenceList<TransceiverDependency> path={transceiverEndpoint + '/' + id + '/dependencies'}
-        access={access} locale={locale} render={(entry) => <>
-          <span><ReferenceLabel reference={entry} locale={locale} /></span>
-          <div className="workspace-actions">
-            {entry.mount && <button type="button" title={entry.mount.id}
-              onClick={() => openCatalog('module-port-types', entry.mount!.id)}>{copy.mount} · {definitionLabel(entry.mount)}
-              {!entry.mount.active && ' · ' + copy.archived}</button>}
-            {entry.port && <button type="button" title={entry.port.id}
-              onClick={() => openCatalog('port-types', entry.port!.id)}>{copy.port} · {entry.port.medium &&
-                entry.port.cardinality !== null ? portLabel(entry.port, entry.port.medium, entry.port.cardinality, locale)
-                : definitionLabel(entry.port)}{!entry.port.active && ' · ' + copy.archived}</button>}
-          </div>
-        </>} />
-      <button ref={dependencyClose} type="button" onClick={() => setDependenciesOpen(false)}>{common.closeProperties}</button>
-    </WorkspaceDialog>}
+    {visible && dependenciesOpen && <TransceiverDependenciesDialog id={id} access={access} locale={locale}
+      openCatalog={openCatalog} close={() => setDependenciesOpen(false)} restoreFocus={() => dependencyButton.current?.focus()} />}
     {visible && canWrite && forget && <TransceiverConfirm title={copy.discardReceiptQuestion}
       description={copy.discardReceiptDescription} cancel={common.cancel} confirm={copy.discardReceipt}
       close={() => setForget(false)} restoreFocus={() => heading.current?.focus()} apply={() => {

@@ -6,7 +6,7 @@ import {
   reportTransceiverAccess, transceiverEndpoint, type RevisionDetails, type RevisionPage, type TransceiverAccess,
 } from './transceiver-api';
 import { ConstructionValues, constructionFields } from './transceiver-construction';
-import { CurrentRevisionBadge } from './transceiver-controls';
+import { RevisionTitle } from './transceiver-controls';
 import { transceiverMessages } from './transceiver-i18n';
 
 export function TransceiverHistory({ access, locale, id, visible, current, revision, select, close }: {
@@ -70,7 +70,7 @@ export function TransceiverHistory({ access, locale, id, visible, current, revis
       <button type="button" onClick={() => setRetry(retry + 1)}>{common.retry}</button>
     </div>}
     {revision && detail?.id === revision && !failed && <>
-      <h2>{copy[revision === current ? 'current' : 'historical']} №{detail.number}</h2>
+      <h2><RevisionTitle kind={revision === current ? 'current' : 'historical'} number={detail.number} locale={locale} /></h2>
       <ConstructionValues fields={constructionFields(detail.construction, detail.definitions, locale)} locale={locale} />
     </>}
     {!revision && <>
@@ -78,7 +78,7 @@ export function TransceiverHistory({ access, locale, id, visible, current, revis
       {!loading && !failed && page?.items.length === 0 && <p>{copy.noRevisions}</p>}
       <ol className="transceiver-history">
         {page?.items.map((item) => <li key={item.id}><button type="button" onClick={() => select(item.id)}>
-          {copy.revision} №{item.number}{item.id === current && <> <CurrentRevisionBadge locale={locale} /></>}
+          <RevisionTitle kind={item.id === current ? 'current' : 'historical'} number={item.number} locale={locale} />
         </button></li>)}
       </ol>
       <div className="workspace-actions">

@@ -426,14 +426,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .transceiver-values dt { color: var(--muted); }
 .transceiver-values dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .transceiver-history { display: flex; flex-wrap: wrap; gap: var(--gap); padding: 0; list-style: none; }
-.transceiver-current-badge {
-  display: inline-block;
-  padding-inline: var(--gap);
-  color: var(--success);
-  background: var(--success-bg);
-  border: 1px solid var(--success-border);
-  font-weight: 600;
-}
+.transceiver-current-title { color: var(--success); font-weight: 600; }
 .transceiver-reference-list {
   display: grid;
   gap: var(--gap);
@@ -442,6 +435,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   list-style: none;
 }
 .transceiver-reference-list button { white-space: normal; text-align: start; overflow-wrap: anywhere; }
+.transceiver-reference-list:has(.transceiver-dependency) { padding-inline-start: 0; gap: var(--space); }
+.transceiver-dependency {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: var(--space);
+}
+.transceiver-dependency h3 { margin: 0 0 var(--gap); font-size: inherit; }
+.transceiver-dependency dl {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--gap) var(--space);
+  margin: 0;
+}
+.transceiver-dependency dt { color: var(--muted); }
+.transceiver-dependency dd { margin: 0; }
+.transceiver-dependency a { color: var(--focus); text-decoration: underline; }
+.transceiver-dependency-footer { display: flex; justify-content: flex-end; margin-block-start: var(--space); }
 .transceiver-state { color: var(--muted); }
 button.danger { color: var(--error); border-color: var(--error-border); }
 button.danger:hover:not(:disabled) { background: var(--error-bg); }
