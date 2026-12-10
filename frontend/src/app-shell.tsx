@@ -149,7 +149,7 @@ export function WorkTabs({ tabs, name, busy, roots = false }: { tabs: WorkTab[];
       <button type="button" className="command" role="tab" id={tab.id} aria-selected={tab.active}
         aria-controls={tab.panel} title={tab.workspaceId ? `${tab.label} (${tab.workspaceId})` : tab.label}
         aria-description={tab.workspaceId} aria-disabled={busy || undefined} onClick={tab.open}>
-        <span className={roots || tab.identifier ? 'root-tab-label' : undefined}>{tab.label}</span>
+        <span className={roots || tab.workspaceId ? 'root-tab-label' : undefined}>{tab.label}</span>
         {tab.identifier && <> <span className="workspace-identifier">[{tab.identifier}]</span></>}
       </button>
       {tab.close && <TabCloseButton label={tab.closeLabel} busy={busy} onClick={tab.close} />}
@@ -194,6 +194,7 @@ export function AppShell({ account, copy, locale, theme, preferencesDisabled, se
               {(run) => account.tabs.length ? account.tabs.map((tab) => <div className="window-actions-row"
                 data-active={tab.active} key={tab.id}>
                 <button type="button" className="command window-activate" aria-current={tab.active || undefined}
+                  title={tab.workspaceId ? tab.label + ' (' + tab.workspaceId + ')' : undefined}
                   aria-disabled={account.busy || undefined} onClick={() => run(tab.open)}>{tab.label}
                   {tab.identifier && <> <span className="workspace-identifier">[{tab.identifier}]</span></>}
                 </button>

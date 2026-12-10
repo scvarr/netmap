@@ -30,7 +30,7 @@ async function choose(page: Page, label: string, search: string, value: string) 
   const combo = page.getByRole('combobox', { name: search });
   await expect(combo).toBeFocused();
   await combo.fill(value);
-  await page.getByRole('option', { name: new RegExp('^' + value + ' · ') }).click();
+  await page.getByRole('option', { name: new RegExp('^' + value + '(?:$| · )') }).click();
   await expect(button(page, label)).toBeFocused();
 }
 
@@ -368,6 +368,57 @@ test('AC-11 · replacement session keeps authorized reads and isolates unsaved i
   await expect(notes).toHaveValue('');
 });
 
+test('REV-01 · readable labels preserve exact saved references', async ({ page }, info) => {
+  const { server, id, name } = await fixture(page);
+  const { items: mounts } = await server.get('/selectors/module-port-types?q=SFP');
+  const mount = mounts.find((item: { name: string }) => item.name === 'SFP');
+  const { items: ports } = await server.get('/selectors/port-types?q=RJ45');
+  const port = ports.find((item: { name: string }) => item.name === 'RJ45');
+  await button(page, 'Выбрать тип места').click();
+  await page.getByRole('combobox', { name: 'Поиск типов места' }).fill('SFP');
+  await page.getByRole('option', { name: 'SFP', exact: true }).click();
+  await button(page, 'Выбрать физическое окончание').click();
+  await page.getByRole('combobox', { name: 'Поиск физических окончаний' }).fill('RJ45');
+  await expect(page.getByRole('option', { name: 'RJ45 · Медь · Каналы 1', exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('selector-ru.png') });
+  await page.getByRole('option', { name: 'RJ45 · Медь · Каналы 1', exact: true }).click();
+  await expect(page.getByText('RJ45', { exact: true })).toHaveAttribute('title', port.id);
+  await button(page, 'Опубликовать').click();
+  const confirm = page.getByRole('dialog', { name: 'Подтверждение публикации' });
+  await expect(confirm.getByText('SFP', { exact: true })).toHaveAttribute('title', mount.id);
+  await expect(confirm.getByText('RJ45', { exact: true })).toHaveAttribute('title', port.id);
+  await confirm.getByRole('button', { name: 'Опубликовать' }).click();
+  await expect(page.getByText('RJ45', { exact: true })).toHaveAttribute('title', port.id);
+  const record = await server.get('/' + id);
+  expect(record.current.construction.module_port_type_id).toBe(mount.id);
+  expect(record.current.construction.port_type_id).toBe(port.id);
+  await button(page, 'История ревизий').click();
+  await button(page, 'Ревизия №1').click();
+  await expect(page.getByText('RJ45', { exact: true })).toHaveAttribute('title', port.id);
+  const tab = page.getByRole('tab', { name, exact: true });
+  await expect(tab).toHaveAttribute('title', name + ' (' + id + ')');
+  await button(page, 'Окна').click();
+  await expect(button(page, name)).toHaveAttribute('title', name + ' (' + id + ')');
+  await page.keyboard.press('Escape');
+  await button(page, 'К трансиверам').click();
+  await page.getByRole('searchbox', { name: 'Поиск трансиверов' }).fill(name);
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row.getByRole('button', { name, exact: true })).toBeVisible();
+  await expect(row).not.toContainText(id.slice(0, 8));
+  await page.getByRole('button', { name: /^Физическое окончание · Фильтр/ }).click();
+  const filter = page.getByRole('dialog', { name: 'Физическое окончание' });
+  await expect(filter.getByRole('checkbox', { name: 'RJ45 · Медь · Каналы 1', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const duplicate = await server.mutate('create', { data: { name, model: record.model } });
+  await page.reload();
+  const label = name + ' · ' + record.model + ' · ' + duplicate.id.slice(0, 8);
+  const exact = page.getByRole('button', { name: label, exact: true });
+  await expect(exact).toBeVisible();
+  await exact.click();
+  await expect(page).toHaveURL(library + '/' + duplicate.id);
+  await expect(page.getByRole('tab', { name: label, exact: true })).toBeVisible();
+});
+
 test('AC-12 · English, dark theme and constrained viewport', async ({ page }, info) => {
   const { name } = await fixture(page, true);
   await button(page, 'Настройки').click();
@@ -381,6 +432,11 @@ test('AC-12 · English, dark theme and constrained viewport', async ({ page }, i
     await page.getByRole('tab', { name: new RegExp(name) }).click();
     await expect(page.getByRole('heading', { name: 'Editing draft' })).toBeVisible();
     await expect(page.getByLabel('Technical note')).toBeVisible();
+    await button(page, 'Choose a physical termination').click();
+    await page.getByRole('combobox', { name: 'Search physical terminations' }).fill('RJ45');
+    await expect(page.getByRole('option', { name: 'RJ45 · Copper · Channels 1', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     const width = await page.evaluate(() => ({
       content: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth,
     }));

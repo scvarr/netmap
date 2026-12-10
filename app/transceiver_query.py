@@ -5,8 +5,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import String, case, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.library_models import ModulePortType, PortType
-from app.port_type_query import Direction, OPTION_SIZE, PAGE_SIZES, OptionsPage, Selection, Value, natural_name
+from app.library_models import ModulePortType, PortType, duplicate_name_identifier
+from app.port_type_query import Direction, OPTION_SIZE, PAGE_SIZES, Selection, Value, natural_name
 from app.transceiver_models import TransceiverDraft as Draft, TransceiverRevision as Revision
 from app.transceiver_models import TransceiverTemplate as Template
 
@@ -21,10 +21,14 @@ class TransceiverRow(BaseModel):
     id: UUID
     name: str
     model: str | None
+    duplicate_name: bool
+    display_identifier: str | None
     mount_id: UUID | None
     mount: str | None
+    mount_identifier: str | None
     port_id: UUID | None
     port: str | None
+    port_identifier: str | None
     medium: str | None
     cardinality: int | None
     fiber_type: str | None
@@ -42,8 +46,28 @@ class TransceiverPage(BaseModel):
     page_sizes: tuple[int, ...] = PAGE_SIZES
 
 
-class TransceiverOptionsPage(OptionsPage):
-    labels: dict[str, str] = Field(default_factory=dict)
+class DefinitionLabel(BaseModel):
+    id: UUID
+    name: str
+    display_identifier: str | None
+    medium: Literal["COPPER", "FIBER"] | None = None
+    cardinality: int | None = None
+
+
+class TransceiverOptionsPage(BaseModel):
+    values: list[str]
+    next_cursor: str | None
+    references: dict[str, DefinitionLabel] = Field(default_factory=dict)
+
+
+def port_display_identifier():
+    return duplicate_name_identifier(PortType.__table__, facts=lambda table: (
+        table.c.medium, func.cardinality(table.c.members),
+    ))
+
+
+def template_display_identifier():
+    return duplicate_name_identifier(Template.__table__, facts=lambda table: (func.coalesce(table.c.model, ""),))
 
 
 class Criteria(BaseModel):
@@ -150,8 +174,15 @@ def transceiver_rows(db: Session, query: RowsQuery) -> TransceiverPage:
         sort_key = page.c.natural_name if query.sort == "name" else None
         page = construction_rows(page, latest_revisions(page.c.id), true(), sort_key=sort_key).subquery("page_rows")
     has_any = select(Template.id).exists().label("has_any")
-    result = db.execute(select(page, counts.c.total, page_number.label("page"), has_any)
-                        .select_from(counts).outerjoin(page, true()).order_by(*ordering(page.c))).mappings().all()
+    result = db.execute(select(
+        page, counts.c.total, page_number.label("page"), has_any,
+        duplicate_name_identifier(Template.__table__).is_not(None).label("duplicate_name"),
+        template_display_identifier().label("display_identifier"),
+        duplicate_name_identifier(ModulePortType.__table__).label("mount_identifier"),
+        port_display_identifier().label("port_identifier"),
+    ).select_from(counts).outerjoin(page, true()).outerjoin(Template, Template.id == page.c.id)
+        .outerjoin(ModulePortType, ModulePortType.id == page.c.mount_id).outerjoin(PortType, PortType.id == page.c.port_id)
+        .order_by(*ordering(page.c))).mappings().all()
     return TransceiverPage(items=[TransceiverRow.model_validate(row) for row in result if row["id"] is not None],
                            total=result[0]["total"], page=result[0]["page"], size=query.size,
                            has_any=result[0]["has_any"])
@@ -170,8 +201,22 @@ def transceiver_options(db: Session, query: TransceiverOptionsQuery) -> Transcei
         filters.append(value > query.after)
     found = db.execute(select(value, label).where(*filters).distinct().order_by(value).limit(OPTION_SIZE + 1)).all()
     page = found[:OPTION_SIZE]
-    return TransceiverOptionsPage(
-        values=[key for key, _ in page],
-        labels={key: name for key, name in page if reference and key},
-        next_cursor=page[-1][0] if len(found) > OPTION_SIZE else None,
-    )
+    values = [key for key, _ in page]
+    result = TransceiverOptionsPage(values=values, next_cursor=values[-1] if len(found) > OPTION_SIZE else None)
+    if reference:
+        selection = query.filters.get(query.column)
+        ids = set()
+        for value in [*values, *(selection.values if selection else [])]:
+            try:
+                ids.add(UUID(value))
+            except ValueError:
+                continue
+        if query.column == "port":
+            statement = select(PortType.id, PortType.name, port_display_identifier().label("display_identifier"),
+                               PortType.medium, func.cardinality(PortType.members).label("cardinality")).where(PortType.id.in_(ids))
+        else:
+            statement = select(ModulePortType.id, ModulePortType.name,
+                               duplicate_name_identifier(ModulePortType.__table__).label("display_identifier")
+                               ).where(ModulePortType.id.in_(ids))
+        result.references = {str(row.id): DefinitionLabel.model_validate(row._mapping) for row in db.execute(statement)}
+    return result

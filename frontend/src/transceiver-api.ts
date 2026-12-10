@@ -26,6 +26,8 @@ export type Medium = 'COPPER' | 'FIBER';
 export type Fiber = 'SM' | 'MM';
 export type TransceiverRow = {
   id: string; name: string; model: string | null; mount_id: string | null; mount: string | null;
+  duplicate_name: boolean; display_identifier: string | null;
+  mount_identifier: string | null; port_identifier: string | null;
   port_id: string | null; port: string | null; medium: Medium | null; cardinality: number | null;
   fiber_type: Fiber | null; revision: number | null; state: TransceiverState;
 };
@@ -38,7 +40,8 @@ export type Specification = (typeof specificationFields)[number];
 export type Construction = Record<Specification, number | null> & {
   module_port_type_id: string | null; port_type_id: string | null; fiber_type: Fiber | null; notes: string | null;
 };
-export type Definition = { id: string; name: string; active: boolean };
+export type DefinitionLabel = { id: string; name: string; display_identifier: string | null };
+export type Definition = DefinitionLabel & { active: boolean };
 export type PortDefinition = Definition & { medium: Medium; members: string[] };
 export type Definitions = {
   mounts: Record<string, Definition>; ports: Record<string, PortDefinition>;
@@ -51,6 +54,7 @@ export type Draft = {
   id: string; generation: number; source_revision_id: string | null; check_id: string | null; construction: Construction;
 };
 export type Transceiver = Metadata & {
+  duplicate_name: boolean; display_identifier: string | null;
   id: string; metadata_revision: string; current: Revision | null; draft: Draft | null; definitions: Definitions;
 };
 

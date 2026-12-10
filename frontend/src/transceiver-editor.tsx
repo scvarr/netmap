@@ -10,7 +10,7 @@ import {
   ConstructionInputs, ConstructionValues, constructionFields, normalizedConstruction, sameConstruction,
   type ConstructionFields,
 } from './transceiver-construction';
-import { MetadataFields, TransceiverConfirm, normalizeMetadata } from './transceiver-controls';
+import { MetadataFields, TransceiverConfirm, normalizeMetadata, templateLabel } from './transceiver-controls';
 import { TransceiverHistory } from './transceiver-history';
 import { transceiverMessages, type TransceiverCopy } from './transceiver-i18n';
 
@@ -89,7 +89,7 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
   function accept(value: Transceiver) {
     recordRef.current = value;
     setRecord(value);
-    latest.current.onTitle(value.name);
+    latest.current.onTitle(templateLabel(value));
   }
 
   async function refresh() {

@@ -6,10 +6,13 @@ import { libraryMessages } from './library-i18n';
 import { TablePagination } from './table-pagination';
 import {
   reportTransceiverAccess, transceiverColumns, transceiverEndpoint, useTransceiverOperation,
-  type Criteria, type OperationResult, type TransceiverAccess, type TransceiverColumn, type TransceiverPage,
-  type TransceiverQuery, type TransceiverRow,
+  type Criteria, type DefinitionLabel, type Medium, type OperationResult, type TransceiverAccess, type TransceiverColumn,
+  type TransceiverPage, type TransceiverQuery, type TransceiverRow,
 } from './transceiver-api';
-import { MetadataFields, TransceiverConfirm, blankMetadata, mediumLabel, normalizeMetadata } from './transceiver-controls';
+import {
+  MetadataFields, TransceiverConfirm, blankMetadata, definitionLabel, mediumLabel, nameWithIdentifier,
+  normalizeMetadata, portLabel, templateLabel,
+} from './transceiver-controls';
 import { transceiverMessages } from './transceiver-i18n';
 import { WorkspaceDialog } from './workspace-surfaces';
 
@@ -59,16 +62,17 @@ function TableHeader({ field, access, locale, criteria, direction, apply }: {
   const common = libraryMessages[locale];
   const { context } = access;
   const load = useCallback(async (search: string, after: string | null, signal: AbortSignal) => {
-    const page = await libraryRequest<OptionsPage>(context, transceiverEndpoint + '/options', signal,
-      { ...criteria, column: field, search, after });
-    if (!page.labels) return page;
-    return { ...page, labels: Object.fromEntries(Object.entries(page.labels).map(([id, name]) =>
-      [id, name + ' · ' + id.slice(0, 8)])) };
-  }, [context, criteria, field]);
+    const page = await libraryRequest<OptionsPage & {
+      references: Record<string, DefinitionLabel & { medium: Medium | null; cardinality: number | null }>;
+    }>(context, transceiverEndpoint + '/options', signal, { ...criteria, column: field, search, after });
+    return { ...page, labels: Object.fromEntries(Object.entries(page.references).map(([id, row]) =>
+      [id, row.medium && row.cardinality !== null ? portLabel(row, row.medium, row.cardinality, locale) : definitionLabel(row)])) };
+  }, [context, criteria, field, locale]);
   function valueLabel(value: string) {
     if (value === '') return copy.unassigned;
     if (field === 'medium' && (value === 'COPPER' || value === 'FIBER')) return mediumLabel(value, locale);
     if (field === 'state' && (value === 'draft' || value === 'published' || value === 'published_with_draft')) return copy[value];
+    if (field === 'mount' || field === 'port') return copy[field];
     return value;
   }
   return <th scope="col" aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined}>
@@ -84,22 +88,26 @@ const TableRows = memo(function TableRows({ rows, locale, open }: {
 }) {
   const copy = transceiverMessages[locale];
   return <tbody>{rows.map((row) => {
-    const title = row.name + ' · ' + (row.model ? row.model + ' · ' : '') + row.id;
+    const label = templateLabel(row);
     return <tr key={row.id}>
       <th scope="row"><div className="port-title">
-        <button type="button" className="port-name" data-template={row.id} aria-label={title} title={title}
+        <button type="button" className="port-name" data-template={row.id} aria-label={label} title={label + ' (' + row.id + ')'}
           onClick={() => open(row)}>{row.name}</button>
-        <small className="port-identifier" title={row.id}>{row.id.slice(0, 8)}</small>
+        {row.display_identifier && <small className="port-identifier" title={row.id}>{row.display_identifier}</small>}
       </div></th>
       <td><span className="compact-table-text">{row.model || '—'}</span></td>
-      <td><span className="compact-table-text" title={row.mount_id ?? undefined}>{row.mount ?? '—'}</span></td>
-      <td><span className="compact-table-text" title={row.port_id ?? undefined}>{row.port ?? '—'}</span></td>
+      <td><span className="compact-table-text" title={row.mount_id ?? undefined}>
+        {row.mount ? nameWithIdentifier(row.mount, row.mount_identifier) : '—'}
+      </span></td>
+      <td><span className="compact-table-text" title={row.port_id ?? undefined}>
+        {row.port ? nameWithIdentifier(row.port, row.port_identifier) : '—'}
+      </span></td>
       <td>{row.medium ? mediumLabel(row.medium, locale) : '—'}</td>
       <td>{row.cardinality ?? '—'}</td>
       <td>{row.fiber_type ?? '—'}</td>
       <td>{row.revision ?? '—'}</td>
       <td>{copy[row.state]}</td>
-      <td><button type="button" className="catalog-icon-button" aria-label={copy.open + ' · ' + title} title={copy.open}
+      <td><button type="button" className="catalog-icon-button" aria-label={copy.open + ' · ' + label} title={copy.open}
         onClick={() => open(row)}><span aria-hidden="true">↗</span></button></td>
     </tr>;
   })}</tbody>;
@@ -140,7 +148,7 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
     returnRow.current = row.id;
     selectedRow.current = row.id;
     storeQuery(scope.current.context, scope.current.query, row.id);
-    openRef.current(row.id, row.name);
+    openRef.current(row.id, templateLabel(row));
   }, []);
 
   useEffect(() => {

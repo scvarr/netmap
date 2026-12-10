@@ -306,9 +306,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .tab-close { width: var(--command-height); justify-content: center; padding: 0; }
 .root-tabs .work-tab { max-inline-size: min(100%, 17rem); }
 .root-tabs [role="tab"] { min-inline-size: 0; }
-.work-tabs:not(.root-tabs) .work-tab:has(.workspace-identifier) { max-inline-size: min(100%, 22rem); }
-.work-tab:has(.workspace-identifier) [role="tab"] { min-inline-size: 0; }
-.work-tab:has(.workspace-identifier) .tab-close { flex: none; }
+.work-tabs:not(.root-tabs) .work-tab:has(.root-tab-label) { max-inline-size: min(100%, 22rem); }
+.work-tab:has(.root-tab-label) [role="tab"] { min-inline-size: 0; }
+.work-tab:has(.root-tab-label) .tab-close { flex: none; }
 .root-tab-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-identifier { color: var(--muted); flex: none; white-space: nowrap; }
 .root-tabs .tab-close { flex: none; }

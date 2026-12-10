@@ -101,9 +101,11 @@ class MountFamily(Base):
     revision: Mapped[UUID] = mapped_column(default=uuid4)
 
 
-def duplicate_name_identifier(table):
+def duplicate_name_identifier(table, *, facts=None):
     peer = table.alias("catalog_name_peer")
     peers = select(peer.c.id).where(peer.c.name == table.c.name, peer.c.id != table.c.id).correlate(table)
+    if facts is not None:
+        peers = peers.where(*(left.is_not_distinct_from(right) for left, right in zip(facts(peer), facts(table))))
     identity = cast(table.c.id, String)
     prefix = func.left(identity, 8, type_=String)
     # UUID ranges let both lookups use the existing (name, id) index.

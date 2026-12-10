@@ -8,7 +8,7 @@ import {
   type Construction, type Definition, type Definitions, type Fiber, type PortDefinition, type Specification,
   type TransceiverAccess,
 } from './transceiver-api';
-import { definitionLabel, mediumLabel } from './transceiver-controls';
+import { definitionLabel, mediumLabel, portLabel } from './transceiver-controls';
 import { transceiverMessages } from './transceiver-i18n';
 
 export type ConstructionFields = {
@@ -77,7 +77,7 @@ function DefinitionPicker({ kind, value, choose, openCatalog, locked, access, lo
       for (const definition of page.items) options.current.set(definition.id, definition);
     }
     return { items: page.items.map((row) => ({
-      id: row.id, label: row.name + ' · ' + row.id + (isPort(row) ? ' · ' + mediumLabel(row.medium, locale) : ''),
+      id: row.id, label: isPort(row) ? portLabel(row, row.medium, row.members.length, locale) : definitionLabel(row),
     })), nextCursor: page.next_cursor };
   }, [context, kind, locale]);
 

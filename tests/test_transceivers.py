@@ -175,9 +175,11 @@ def test_transceiver_library_pages_facets_and_effective_construction(engine):
         filters["medium"] = includes("COPPER")
         assert [row["id"] for row in query(filters=filters)["items"]] == [unpublished]
         options = client.post(TEMPLATES + "/options", json={"q": name, "filters": filters, "column": "medium"})
-        assert options.json() == {"values": ["COPPER", "FIBER"], "labels": {}, "next_cursor": None}
+        assert options.json() == {"values": ["COPPER", "FIBER"], "references": {}, "next_cursor": None}
         references = client.post(TEMPLATES + "/options", json={"q": name, "filters": filters, "column": "port"})
-        assert references.json()["labels"] == {str(copper): "RJ45"}
+        assert references.json()["references"] == {str(copper): {
+            "id": str(copper), "name": "RJ45", "display_identifier": None, "medium": "COPPER", "cardinality": 1,
+        }}
         assert query(filters={"revision": includes("")})["total"] == 104
         assert query(q=name + "%")["total"] == 0
 
@@ -206,6 +208,61 @@ def test_transceiver_selector_pages_archive_and_detail(engine):
         sfp = client.get(TEMPLATES + "/selectors/module-port-types", params={"q": "SFP"}).json()["items"]
         assert any(row["name"] == "SFP" for row in sfp)
         assert scalar(engine, activity, digest=digest) == before
+
+
+def test_transceiver_display_identifiers_use_catalog_peers_outside_the_page(engine):
+    with browser() as client:
+        library_administrator(client)
+        name = "REV-01 mount z"
+        for prefix in ("ab000001", "ab000002"):
+            execute(engine, """INSERT INTO module_port_types (id, name, color, active, revision)
+                VALUES (:id, :name, '#112233', true, gen_random_uuid())""",
+                id=UUID(prefix + "-0000-0000-0000-000000000001"), name=name)
+        execute(engine, """INSERT INTO module_port_types (id, name, color, active, revision)
+            SELECT gen_random_uuid(), 'REV-01 mount a' || n, '#112233', true, gen_random_uuid()
+            FROM generate_series(1, 24) n""")
+        endpoint = TEMPLATES + "/selectors/module-port-types"
+        first = client.get(endpoint, params={"q": "REV-01 mount"}).json()
+        assert len(first["items"]) == 25
+        assert first["items"][0]["display_identifier"] is None
+        mount = first["items"][-1]
+        assert mount["display_identifier"] == "ab000001"
+        second = client.get(endpoint, params={"q": "REV-01 mount", "cursor": first["next_cursor"]}).json()
+        assert second["items"][0]["display_identifier"] == "ab000002"
+        outcome(catalog_change(client, second["items"][0]["id"], "archive", mount=True))
+        assert client.get(endpoint, params={"q": name}).json()["items"] == [mount]
+
+        def create_port(medium):
+            return outcome(library_change(client, "create", data=PORT_DATA | {
+                "name": "REV-01 port", "medium": medium,
+            }))["id"]
+
+        port = create_port("COPPER")
+        optical = create_port("FIBER")
+        options = client.get(TEMPLATES + "/selectors/port-types", params={"q": "REV-01 port"}).json()["items"]
+        assert {item["id"]: item["display_identifier"] for item in options} == {port: None, optical: None}
+        peer = create_port("COPPER")
+        outcome(catalog_change(client, peer, "archive"))
+        template, draft = create_draft(client, "REV-01 template")
+        save(client, template, draft, module_port_type_id=mount["id"], port_type_id=port)
+        detail = read(client, template)
+        assert detail["display_identifier"] is None
+        assert detail["definitions"]["ports"][port]["display_identifier"] == port[:8]
+        assert detail["definitions"]["mounts"][mount["id"]]["display_identifier"] == "ab000001"
+        create_draft(client, "REV-01 template")
+        assert read(client, template)["display_identifier"] == template[:8]
+        page = client.post(TEMPLATES + "/query", json={"q": "REV-01 template"}).json()["items"]
+        row = next(item for item in page if item["id"] == template)
+        assert (row["display_identifier"], row["mount_identifier"], row["port_identifier"]) == (
+            template[:8], "ab000001", port[:8],
+        )
+        options = client.post(TEMPLATES + "/options", json={"column": "port", "q": "REV-01 template"}).json()
+        assert options["references"][port]["display_identifier"] == port[:8]
+        options = client.post(TEMPLATES + "/options", json={
+            "column": "port", "q": "REV-01 template", "search": "no matching option",
+            "filters": {"port": {"mode": "include", "values": [port]}},
+        }).json()
+        assert options["values"] == [] and options["references"][port]["display_identifier"] == port[:8]
 
 
 def test_transceiver_revision_history_is_bounded_and_reads_exact_immutable_id(engine):

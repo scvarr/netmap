@@ -2,15 +2,25 @@ import { useId, useRef, type ReactNode } from 'react';
 import type { Locale } from './i18n';
 import { libraryMessages } from './library-i18n';
 import { transceiverMessages } from './transceiver-i18n';
-import type { Definition, Medium, Metadata } from './transceiver-api';
+import type { DefinitionLabel, Medium, Metadata, TransceiverRow } from './transceiver-api';
 import { WorkspaceDialog } from './workspace-surfaces';
 
 export const blankMetadata: Metadata = { name: '', model: null, description: null };
 export const normalizeMetadata = ({ name, model, description }: Metadata): Metadata => ({
   name: name.trim(), model: model || null, description: description || null,
 });
-export const definitionLabel = (definition: Definition) => definition.name + ' · ' + definition.id.slice(0, 8);
+export const nameWithIdentifier = (name: string, identifier: string | null) =>
+  identifier ? name + ' · ' + identifier : name;
+export const definitionLabel = (definition: DefinitionLabel) =>
+  nameWithIdentifier(definition.name, definition.display_identifier);
+export function templateLabel(row: Pick<TransceiverRow, 'name' | 'model' | 'duplicate_name' | 'display_identifier'>) {
+  const name = row.duplicate_name && row.model ? row.name + ' · ' + row.model : row.name;
+  return nameWithIdentifier(name, row.display_identifier);
+}
 export const mediumLabel = (medium: Medium, locale: Locale) => libraryMessages[locale][medium === 'COPPER' ? 'copper' : 'fiber'];
+export const portLabel = (port: DefinitionLabel, medium: Medium, channels: number, locale: Locale) =>
+  definitionLabel(port) + ' · ' + mediumLabel(medium, locale) + ' · ' +
+  transceiverMessages[locale].cardinality + ' ' + channels;
 
 export function MetadataFields({ value, change, locale, locked }: {
   value: Metadata; change: (value: Metadata) => void; locale: Locale; locked: boolean;

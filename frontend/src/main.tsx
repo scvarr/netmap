@@ -1011,8 +1011,8 @@ function App() {
       const label = id ? transceiverNames[target] ?? transceiverCopy.editor : transceiverCopy.title;
       return {
         id: 'transceiver-tab-' + id, panel: 'transceiver-panel-' + id, label,
-        identifier: id ? id.slice(0, 8) : undefined, workspaceId: id || undefined,
-        closeLabel: workspaceCopy.close(id ? label + ' · ' + id.slice(0, 8) : label),
+        workspaceId: id || undefined,
+        closeLabel: workspaceCopy.close(label),
         active: activeTransceiver === target, open: () => navigate(target), close: () => closeTransceiverTab(target),
       };
     }) : []),

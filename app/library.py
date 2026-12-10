@@ -15,14 +15,14 @@ from app.form_factor_query import (
 from app.library_access import effective_library_role
 from app.library_models import (
     ROLE_LEVEL, FormFactor, LibraryAssignment, LibraryRole, LocationType, ModuleBayType, ModulePortType,
-    MountFamily, PortType,
+    MountFamily, PortType, duplicate_name_identifier,
 )
 from app.mount_type_query import MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
 from app.port_type_query import NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, query_options, query_rows
 from app.transceiver_models import TransceiverDraft, TransceiverRevision, TransceiverTemplate
 from app.transceiver_query import (
     RowsQuery as TransceiverRowsQuery, TransceiverOptionsPage, TransceiverOptionsQuery, TransceiverPage,
-    latest_revisions, transceiver_options, transceiver_rows,
+    latest_revisions, port_display_identifier, template_display_identifier, transceiver_options, transceiver_rows,
 )
 from app.transceivers import (
     ConstructionDocument, RevisionDocument, RevisionPage, RevisionReference, TemplateDocument, TransceiverChange,
@@ -786,6 +786,7 @@ class TransceiverDefinition(BaseModel):
     id: UUID
     name: str
     active: bool
+    display_identifier: str | None
 
 
 class TransceiverPortDefinition(TransceiverDefinition):
@@ -796,6 +797,14 @@ class TransceiverPortDefinition(TransceiverDefinition):
 class TransceiverSelectorPage(BaseModel):
     items: list[TransceiverPortDefinition | TransceiverDefinition]
     next_cursor: str | None
+
+
+def transceiver_definition_query(model):
+    if model is PortType:
+        return select(model.id, model.name, model.active, model.medium, model.members,
+                      port_display_identifier().label("display_identifier"))
+    return select(model.id, model.name, model.active,
+                  duplicate_name_identifier(model.__table__).label("display_identifier"))
 
 
 @router.get("/transceiver-templates/selectors/{kind}")
@@ -812,13 +821,13 @@ def select_transceiver_definition(
         after = page_cursor(cursor, actor)
         if "\x00" in q or (after and "\x00" in after[0]):
             raise Denied("invalid_request", 422, actor)
-        statement = select(model).where(model.active)
+        statement = transceiver_definition_query(model).where(model.active)
         if q.strip():
             statement = statement.where(model.name.icontains(q.strip(), autoescape=True))
         if after:
             statement = statement.where(tuple_(model.name, model.id) > after)
         size = PAGE_SIZES[0]
-        rows = db.scalars(statement.order_by(model.name, model.id).limit(size + 1)).all()
+        rows = db.execute(statement.order_by(model.name, model.id).limit(size + 1)).all()
         last = rows[size - 1] if len(rows) > size else None
         return TransceiverSelectorPage(items=[document.model_validate(row) for row in rows[:size]],
                                        next_cursor=f"{last.id}:{last.name}" if last else None)
@@ -832,6 +841,8 @@ class TransceiverDefinitions(BaseModel):
 class TransceiverDetails(TemplateDocument):
     current: RevisionDocument | None
     definitions: TransceiverDefinitions
+    duplicate_name: bool
+    display_identifier: str | None
 
 
 class TransceiverRevisionDetails(RevisionDocument):
@@ -843,10 +854,13 @@ def transceiver_definitions(db: Session, *constructions: ConstructionDocument) -
     for data in constructions:
         if data.module_port_type_id and data.module_port_type_id not in result.mounts:
             result.mounts[data.module_port_type_id] = TransceiverDefinition.model_validate(
-                db.get(ModulePortType, data.module_port_type_id),
+                db.execute(transceiver_definition_query(ModulePortType)
+                           .where(ModulePortType.id == data.module_port_type_id)).one(),
             )
         if data.port_type_id and data.port_type_id not in result.ports:
-            result.ports[data.port_type_id] = TransceiverPortDefinition.model_validate(db.get(PortType, data.port_type_id))
+            result.ports[data.port_type_id] = TransceiverPortDefinition.model_validate(
+                db.execute(transceiver_definition_query(PortType).where(PortType.id == data.port_type_id)).one(),
+            )
     return result
 
 
@@ -858,16 +872,19 @@ def read_transceiver(request: Request, source: Source, template_id: UUID) -> Tra
         latest = latest_revisions()
         revision = aliased(TransceiverRevision, latest)
         row = db.execute(
-            select(TransceiverTemplate, revision, TransceiverDraft).select_from(TransceiverTemplate)
+            select(TransceiverTemplate, revision, TransceiverDraft,
+                   duplicate_name_identifier(TransceiverTemplate.__table__).is_not(None),
+                   template_display_identifier()).select_from(TransceiverTemplate)
             .outerjoin(latest, true()).outerjoin(TransceiverDraft, TransceiverDraft.template_id == TransceiverTemplate.id)
             .where(TransceiverTemplate.id == template_id),
         ).one_or_none()
         if row is None:
             raise Denied("transceiver_template_missing", 404, actor)
-        template, current_row, draft_row = row
+        template, current_row, draft_row, duplicate, identifier = row
         current = revision_document(db, current_row) if current_row else None
         draft = draft_document(db, draft_row) if draft_row else None
         return TransceiverDetails(**template_summary(template, current.id if current else None).model_dump(),
+                                  duplicate_name=duplicate, display_identifier=identifier,
                                   current=current, draft=draft, definitions=transceiver_definitions(
                                       db, *(item.construction for item in (current, draft) if item),
                                   ))
