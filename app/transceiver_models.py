@@ -11,6 +11,12 @@ from app.database import Base
 SPECIFICATIONS = ("speed_mbps", "reach_m", "tx_wavelength_nm", "rx_wavelength_nm")
 
 
+class TransceiverTemplateIdentity(Base):
+    __tablename__ = "transceiver_template_identities"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+
+
 class TransceiverTemplate(Base):
     __tablename__ = "transceiver_templates"
     __table_args__ = (

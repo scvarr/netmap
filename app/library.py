@@ -27,7 +27,7 @@ from app.transceiver_query import (
     transceiver_options, transceiver_rows, transceiver_use_page,
 )
 from app.transceivers import (
-    ConstructionDocument, RevisionDocument, RevisionPage, RevisionReference, TemplateDocument, TransceiverChange,
+    RevisionDocument, RevisionPage, RevisionReference, TemplateDocument, TransceiverChange,
     TransceiverOutcome, apply_transceiver_change, definition_in_use, draft_document,
     revision_document, revisions_for, template_summary,
 )
@@ -851,19 +851,11 @@ class TransceiverRevisionDetails(RevisionDocument):
     definitions: TransceiverDefinitions
 
 
-def transceiver_definitions(db: Session, *constructions: ConstructionDocument) -> TransceiverDefinitions:
-    result = TransceiverDefinitions()
-    for data in constructions:
-        if data.module_port_type_id and data.module_port_type_id not in result.mounts:
-            result.mounts[data.module_port_type_id] = TransceiverDefinition.model_validate(
-                db.execute(transceiver_definition_query(ModulePortType)
-                           .where(ModulePortType.id == data.module_port_type_id)).one(),
-            )
-        if data.port_type_id and data.port_type_id not in result.ports:
-            result.ports[data.port_type_id] = TransceiverPortDefinition.model_validate(
-                db.execute(transceiver_definition_query(PortType).where(PortType.id == data.port_type_id)).one(),
-            )
-    return result
+def transceiver_definition_snapshot(model, revision, column):
+    definitions = transceiver_definition_query(model).where(
+        model.id.in_((getattr(revision, column), getattr(TransceiverDraft, column))),
+    ).correlate(revision, TransceiverDraft).subquery()
+    return select(func.json_agg(definitions.table_valued())).scalar_subquery()
 
 
 @router.get("/transceiver-templates/{template_id}")
@@ -873,24 +865,34 @@ def read_transceiver(request: Request, source: Source, template_id: UUID) -> Tra
         require_role(db, actor)
         latest = latest_revisions()
         revision = aliased(TransceiverRevision, latest)
+        # Read all construction facts and labels from one statement snapshot. A
+        # locking join that waits can return an old child with a locked parent;
+        # subsequent READ COMMITTED statements would then see different facts.
         row = db.execute(
             select(TransceiverTemplate, revision, TransceiverDraft,
                    duplicate_name_identifier(TransceiverTemplate.__table__).is_not(None),
-                   template_display_identifier()).select_from(TransceiverTemplate)
+                   template_display_identifier(),
+                   transceiver_definition_snapshot(PortType, revision, "port_type_id"),
+                   transceiver_definition_snapshot(ModulePortType, revision, "module_port_type_id"))
+            .select_from(TransceiverTemplate)
             .outerjoin(latest, true()).outerjoin(TransceiverDraft, TransceiverDraft.template_id == TransceiverTemplate.id)
-            .where(TransceiverTemplate.id == template_id)
-            .with_for_update(read=True, of=TransceiverTemplate),
+            .where(TransceiverTemplate.id == template_id),
         ).one_or_none()
         if row is None:
             raise Denied("transceiver_template_missing", 404, actor)
-        template, current_row, draft_row, duplicate, identifier = row
-        current = revision_document(db, current_row) if current_row else None
-        draft = draft_document(db, draft_row) if draft_row else None
+        template, current_row, draft_row, duplicate, identifier, ports, mounts = row
+        definitions = TransceiverDefinitions(
+            ports={item["id"]: item for item in ports or ()},
+            mounts={item["id"]: item for item in mounts or ()},
+        )
+        current = revision_document(current_row, definitions.ports[current_row.port_type_id]) if current_row else None
+        draft = None
+        if draft_row:
+            port = definitions.ports[draft_row.port_type_id] if draft_row.port_type_id else None
+            draft = draft_document(draft_row, port)
         return TransceiverDetails(**template_summary(template, current.id if current else None).model_dump(),
                                   duplicate_name=duplicate, display_identifier=identifier,
-                                  current=current, draft=draft, definitions=transceiver_definitions(
-                                      db, *(item.construction for item in (current, draft) if item),
-                                  ))
+                                  current=current, draft=draft, definitions=definitions)
 
 
 @router.get("/transceiver-templates/{template_id}/revisions")
@@ -924,9 +926,16 @@ def read_transceiver_revision(
         revision = db.get(TransceiverRevision, revision_id)
         if revision is None or revision.template_id != template_id:
             raise Denied("transceiver_revision_missing", 404, actor)
-        document = revision_document(db, revision)
-        return TransceiverRevisionDetails(**document.model_dump(),
-                                          definitions=transceiver_definitions(db, document.construction))
+        port = TransceiverPortDefinition.model_validate(db.execute(
+            transceiver_definition_query(PortType).where(PortType.id == revision.port_type_id),
+        ).one())
+        mount = TransceiverDefinition.model_validate(db.execute(
+            transceiver_definition_query(ModulePortType).where(ModulePortType.id == revision.module_port_type_id),
+        ).one())
+        document = revision_document(revision, port)
+        return TransceiverRevisionDetails(**document.model_dump(), definitions=TransceiverDefinitions(
+            ports={port.id: port}, mounts={mount.id: mount},
+        ))
 
 
 @router.post("/transceiver-templates/operations")

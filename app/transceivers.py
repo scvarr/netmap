@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Protocol
 from uuid import UUID, uuid4
 
 from fastapi import Body
@@ -219,24 +219,36 @@ def definition_in_use(db: Session, definition: PortType | ModulePortType) -> boo
     )))
 
 
-def construction_document(db: Session, row: TransceiverDraft | TransceiverRevision) -> ConstructionDocument:
+class PortFacts(Protocol):
+    @property
+    def medium(self) -> str: ...
+
+    @property
+    def members(self) -> list[str]: ...
+
+
+def construction_document(row: TransceiverDraft | TransceiverRevision, port: PortFacts | None) -> ConstructionDocument:
     data = TransceiverConstructionInput.model_validate(row)
     endpoint = None
     if row.port_type_id is not None:
-        port = db.get(PortType, row.port_type_id)
-        endpoint = EndpointDocument(id=row.endpoint_id, medium=port.medium, cardinality=port.cardinality,
+        assert port is not None and row.endpoint_id is not None
+        endpoint = EndpointDocument(id=row.endpoint_id, medium=port.medium, cardinality=len(port.members),
                                     members=port.members)
     return ConstructionDocument(**data.model_dump(), endpoint=endpoint)
 
 
-def draft_document(db: Session, draft: TransceiverDraft) -> DraftDocument:
+def stored_port(db: Session, row: TransceiverDraft | TransceiverRevision) -> PortType | None:
+    return db.get(PortType, row.port_type_id) if row.port_type_id is not None else None
+
+
+def draft_document(draft: TransceiverDraft, port: PortFacts | None) -> DraftDocument:
     return DraftDocument(id=draft.id, source_revision_id=draft.source_revision_id, generation=draft.generation,
-                         check_id=draft.check_id, construction=construction_document(db, draft))
+                         check_id=draft.check_id, construction=construction_document(draft, port))
 
 
-def revision_document(db: Session, revision: TransceiverRevision) -> RevisionDocument:
+def revision_document(revision: TransceiverRevision, port: PortFacts) -> RevisionDocument:
     return RevisionDocument(id=revision.id, number=revision.number, template_id=revision.template_id,
-                            construction=construction_document(db, revision))
+                            construction=construction_document(revision, port))
 
 
 def template_summary(template: TransceiverTemplate, revision_id: UUID | None) -> TemplateSummary:
@@ -340,7 +352,7 @@ def apply_transceiver_change(
         outcome.draft_id, outcome.generation = draft.id, draft.generation
         outcome.duplicate_name = duplicate_name(db, template)
         return outcome, None, TemplateDocument(
-            **template_summary(template, None).model_dump(), draft=draft_document(db, draft),
+            **template_summary(template, None).model_dump(), draft=draft_document(draft, None),
         ).model_dump(mode="json")
 
     template = db.get(TransceiverTemplate, change.id, with_for_update=True)
@@ -404,7 +416,7 @@ def apply_transceiver_change(
         return outcome, before, template_summary(template, source.id if source else None).model_dump(mode="json")
 
     draft = draft_for(db, template.id, lock=True)
-    before = draft_document(db, draft).model_dump(mode="json") if draft else None
+    before = draft_document(draft, stored_port(db, draft)).model_dump(mode="json") if draft else None
     if isinstance(change, OpenTransceiverDraft):
         if source is None or source.id != change.expected_revision:
             outcome.status = "revision_conflict"
@@ -412,7 +424,7 @@ def apply_transceiver_change(
         if draft is None:
             draft = start_draft(db, template.id, source)
         outcome.draft_id, outcome.generation, outcome.check_id = draft.id, draft.generation, draft.check_id
-        return outcome, before, draft_document(db, draft).model_dump(mode="json")
+        return outcome, before, draft_document(draft, stored_port(db, draft)).model_dump(mode="json")
 
     if draft is None or draft.id != change.draft_id or draft.generation != change.expected_generation:
         outcome.status = "draft_conflict"
@@ -451,11 +463,11 @@ def apply_transceiver_change(
         before = {"current_revision_id": str(source.id) if source else None, "draft": before}
         after = {
             "template": template_summary(template, revision.id).model_dump(mode="json"),
-            "revision": revision_document(db, revision).model_dump(mode="json"),
+            "revision": revision_document(revision, db.get(PortType, revision.port_type_id)).model_dump(mode="json"),
             "draft": None,
         }
         return outcome, before, after
     if isinstance(change, CheckTransceiverDraft) and draft.check_id is None:
         draft.check_id = uuid4()
     outcome.draft_id, outcome.generation, outcome.check_id = draft.id, draft.generation, draft.check_id
-    return outcome, before, draft_document(db, draft).model_dump(mode="json")
+    return outcome, before, draft_document(draft, stored_port(db, draft)).model_dump(mode="json")

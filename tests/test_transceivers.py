@@ -2,6 +2,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from threading import Barrier, Event
+from time import monotonic, sleep
 from uuid import UUID, uuid4
 
 import pytest
@@ -740,6 +741,117 @@ def publish_and_reopen(client, template, draft, **construction):
     return read(client, template)
 
 
+@pytest.mark.parametrize("discard", [False, True], ids=["save-delete-port", "discard-edit-port"])
+def test_transceiver_detail_reads_a_consistent_snapshot(engine, discard):
+    with browser() as client:
+        library_administrator(client)
+        published_port, _ = port_type(client)
+        draft_port, _ = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client)
+        row = publish_and_reopen(client, template, draft, **spec(published_port, mount))
+        draft = save(client, template, row["draft"], **spec(draft_port, mount))
+        before = read(client, template)
+        params = {"template": UUID(template), "draft": UUID(draft["id"]), "port": UUID(draft_port)}
+        reader_started = Event()
+        reader_pid = None
+
+        def capture(conn, _cursor, statement, _params, _context, _executemany):
+            nonlocal reader_pid
+            if "transceiver_templates" in statement and "transceiver_drafts" in statement:
+                reader_pid = conn.connection.driver_connection.info.backend_pid
+                reader_started.set()
+
+        reader_engine = client.app.state.auth_engine
+        event.listen(reader_engine, "before_cursor_execute", capture)
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool, engine.begin() as writer, engine.connect() as observer:
+                writer.execute(text("SELECT id FROM transceiver_templates WHERE id = :template FOR UPDATE"), params)
+                if discard:
+                    writer.execute(text("DELETE FROM transceiver_drafts WHERE id = :draft"), params)
+                    writer.execute(text("UPDATE port_types SET members = ARRAY['Z'] WHERE id = :port"), params)
+                else:
+                    writer.execute(text("""
+                        UPDATE transceiver_drafts SET port_type_id = :published_port, port_structure_id = p.structure_id,
+                            endpoint_id = gen_random_uuid(), generation = generation + 1, check_id = NULL
+                        FROM port_types AS p WHERE transceiver_drafts.id = :draft AND p.id = :published_port
+                    """), params | {"published_port": UUID(published_port)})
+                    writer.execute(text("DELETE FROM port_types WHERE id = :port"), params)
+                pending = pool.submit(read, client, template)
+                assert reader_started.wait(5)
+                writer_pid = writer.connection.driver_connection.info.backend_pid
+                deadline = monotonic() + 5
+                while not pending.done() and monotonic() < deadline:
+                    if observer.execute(text("SELECT :writer = ANY(pg_blocking_pids(:reader))"),
+                                        {"writer": writer_pid, "reader": reader_pid}).scalar_one():
+                        break
+                    sleep(0.01)
+                else:
+                    assert pending.done(), "reader neither completed nor waited for the template lock"
+                writer.commit()
+                observed = pending.result(timeout=5)
+        finally:
+            event.remove(reader_engine, "before_cursor_execute", capture)
+
+        after = read(client, template)
+        assert observed in (before, after)
+        assert draft_port not in after["definitions"]["ports"]
+        if discard:
+            assert after["draft"] is None
+            assert scalar(engine, "SELECT members FROM port_types WHERE id = :port", **params) == ["Z"]
+        else:
+            assert after["draft"]["generation"] == draft["generation"] + 1
+            assert after["draft"]["construction"]["port_type_id"] == published_port
+            assert scalar(engine, "SELECT count(*) FROM port_types WHERE id = :port", **params) == 0
+
+
+def test_published_template_uuid_cannot_be_reinserted_after_aggregate_delete(engine):
+    with browser() as client:
+        library_administrator(client)
+        port, _ = port_type(client)
+        mount = mount_type(client)
+        template, draft = create_draft(client)
+        row = publish_and_reopen(client, template, draft, **spec(port, mount))
+        params = {"id": UUID(template)}
+        insert = """
+            INSERT INTO transceiver_templates (id, name, metadata_revision)
+            VALUES (:id, 'Replacement', gen_random_uuid())
+        """
+        with pytest.raises(IntegrityError) as rejected:
+            with engine.begin() as conn:
+                assert conn.execute(text("DELETE FROM transceiver_templates WHERE id = :id"), params).rowcount == 1
+                conn.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+                conn.execute(text(insert), params)
+        assert rejected.value.orig.diag.constraint_name == "transceiver_template_identities_pkey"
+        assert read(client, template) == row
+        assert read(client, template, "/revisions")["items"] == [
+            {"id": row["current_revision_id"], "number": 1},
+        ]
+        outcome(command_json(client, "delete", **delete_target(row)))
+        assert client.get(f"{TEMPLATES}/{template}").status_code == 404
+        assert scalar(engine, "SELECT count(*) FROM transceiver_revisions WHERE template_id = :id", **params) == 0
+        assert scalar(engine, "SELECT count(*) FROM transceiver_template_identities WHERE id = :id", **params) == 1
+        for sql in (
+            "DELETE FROM transceiver_template_identities WHERE id = :id",
+            "UPDATE transceiver_template_identities SET id = gen_random_uuid() WHERE id = :id",
+            "TRUNCATE transceiver_template_identities",
+        ):
+            with pytest.raises(IntegrityError, match="identity reservations are immutable"):
+                execute(engine, sql, **params)
+        with pytest.raises(IntegrityError) as reused:
+            execute(engine, insert, **params)
+        assert reused.value.orig.diag.constraint_name == "transceiver_template_identities_pkey"
+
+        other, _ = create_draft(client)
+        # Remove the unpublished child's FK so the identity trigger itself must refuse the rename.
+        with pytest.raises(IntegrityError, match="template identity is immutable"):
+            with engine.begin() as conn:
+                conn.execute(text("DELETE FROM transceiver_drafts WHERE template_id = :other"), {"other": UUID(other)})
+                conn.execute(text("UPDATE transceiver_templates SET id = :id WHERE id = :other"),
+                             params | {"other": UUID(other)})
+        assert read(client, other)["draft"] is not None
+
+
 def test_discard_targets_exact_shared_draft_and_preserves_metadata(engine):
     with browser() as admin, browser("127.0.0.154") as operator:
         library_administrator(admin)
@@ -1016,12 +1128,12 @@ def test_lifecycle_dependency_pages_include_draft_current_and_archived_history(e
         assert client.get(f"{PORT_LIST}/{uuid4()}/transceiver-uses").status_code == 404
 
 
-@pytest.mark.parametrize("upgrade", [False, True], ids=["clean", "from-g2_0017"])
-def test_transceiver_g2_0018_migration(transceiver_db, upgrade):
+@pytest.mark.parametrize("prior", [None, "g2_0017", "g2_0018"], ids=["clean", "from-g2_0017", "from-g2_0018"])
+def test_transceiver_lifecycle_migrations(transceiver_db, prior):
     with corrective_database(transceiver_db[0]) as (isolated, changes):
         template, revision = uuid4(), uuid4()
         values = {"template": template, "revision": revision}
-        if upgrade:
+        if prior:
             result = command("alembic", "upgrade", "g2_0017", changes=changes)
             assert result.returncode == 0, result.stderr
             execute(isolated, """
@@ -1048,15 +1160,23 @@ def test_transceiver_g2_0018_migration(transceiver_db, upgrade):
                 SELECT gen_random_uuid(), template_id, id, 1, port_type_id, port_structure_id, endpoint_id, module_port_type_id
                 FROM transceiver_revisions WHERE id = :revision
             """, **values)
-            before = catalog_snapshot(isolated, ("transceiver_drafts", "transceiver_revisions"))
+            if prior == "g2_0018":
+                result = command("alembic", "upgrade", prior, changes=changes)
+                assert result.returncode == 0, result.stderr
+            tables = ("transceiver_drafts", "transceiver_revisions")
+            if prior == "g2_0018":
+                tables += ("transceiver_templates",)
+            before = catalog_snapshot(isolated, tables)
         result = command("alembic", "upgrade", "head", changes=changes)
         assert result.returncode == 0, result.stderr
-        assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0018"
+        assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0019"
         result = command("alembic", "check", changes=changes)
         assert result.returncode == 0, result.stderr
-        if upgrade:
+        if prior:
             assert scalar(isolated, "SELECT active AND lifecycle_revision IS NOT NULL FROM transceiver_templates WHERE id = :template",
                           **values)
-            assert catalog_snapshot(isolated, ("transceiver_drafts", "transceiver_revisions")) == before
+            assert catalog_snapshot(isolated, tables) == before
+            assert scalar(isolated, "SELECT id FROM transceiver_template_identities WHERE id = :template", **values) == template
             execute(isolated, "DELETE FROM transceiver_templates WHERE id = :template", **values)
             assert scalar(isolated, "SELECT count(*) FROM transceiver_revisions WHERE id = :revision", **values) == 0
+            assert scalar(isolated, "SELECT id FROM transceiver_template_identities WHERE id = :template", **values) == template
