@@ -12,6 +12,7 @@ export const catalogRoutes = {
   'mount-families': '/catalogs/mount-families',
   'form-factors': '/catalogs/form-factors',
   'location-types': '/catalogs/location-types',
+  'manufacturers': '/catalogs/manufacturers',
 } as const;
 export type Catalog = keyof typeof catalogRoutes;
 export type CatalogRoute = typeof catalogRoutes[Catalog];

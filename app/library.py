@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Body, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import func, select, true, tuple_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from app.auth_models import ADMIN_GROUP_ID, AppGroup, LocalUser, SecurityEvent
@@ -14,7 +15,7 @@ from app.form_factor_query import (
 )
 from app.library_access import effective_library_role
 from app.library_models import (
-    ROLE_LEVEL, FormFactor, LibraryAssignment, LibraryRole, LocationType, ModuleBayType, ModulePortType,
+    ROLE_LEVEL, FormFactor, LibraryAssignment, LibraryRole, LocationType, Manufacturer, ModuleBayType, ModulePortType,
     MountFamily, PortType, duplicate_name_identifier,
 )
 from app.mount_type_query import MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
@@ -27,7 +28,8 @@ from app.transceiver_query import (
     transceiver_options, transceiver_rows, transceiver_use_page,
 )
 from app.transceivers import (
-    RevisionDocument, RevisionPage, RevisionReference, TemplateDocument, TransceiverChange,
+    CreateTransceiver, EditTransceiverMetadata, RevisionDocument, RevisionPage, RevisionReference,
+    TemplateDocument, TransceiverChange,
     TransceiverOutcome, apply_transceiver_change, definition_in_use, draft_document,
     revision_document, revisions_for, template_summary,
 )
@@ -198,6 +200,19 @@ class Lifecycle(Target):
     action: Literal["archive", "restore", "delete"]
 
 
+class ManufacturerCreate(Confirmation):
+    action: Literal["create"]
+    data: NamedMetadata
+
+
+class ManufacturerEdit(Target):
+    action: Literal["edit"]
+    data: NamedMetadata
+
+
+ManufacturerChange = Annotated[ManufacturerCreate | ManufacturerEdit | Lifecycle, Body(discriminator="action")]
+
+
 class Assign(Confirmation):
     action: Literal["assign"]
     group_id: UUID
@@ -244,7 +259,7 @@ class FormEdit(Target):
 FamilyChange = Annotated[FamilyCreate | FamilyEdit | Lifecycle, Body(discriminator="action")]
 FormChange = Annotated[FormCreate | FormEdit | Lifecycle, Body(discriminator="action")]
 MountCatalog = Literal["module-port-types", "module-bay-types"]
-PhysicalCatalog = Literal["mount-families", "form-factors", "location-types"]
+PhysicalCatalog = Literal["mount-families", "form-factors", "location-types", "manufacturers"]
 TRANSCEIVER_CATALOG = "transceiver-templates"
 MOUNT_MODELS: dict[MountCatalog, type[ModulePortType] | type[ModuleBayType]] = {
     "module-port-types": ModulePortType,
@@ -442,7 +457,7 @@ def change_library(request: Request, source: Source, change: Change) -> Outcome:
 
 def record_library_change(
     request: Request,
-    change: Change | MountChange | FamilyChange | FormChange | TransceiverChange,
+    change: Change | MountChange | FamilyChange | FormChange | ManufacturerChange | TransceiverChange,
     catalog: MountCatalog | PhysicalCatalog | Literal["transceiver-templates"] | None = None,
 ) -> Outcome | TransceiverOutcome:
     with Session(request.app.state.auth_engine) as db, db.begin():
@@ -450,6 +465,10 @@ def record_library_change(
         actor = context_actor(db, request, lock_access=True)
         require_role(db, actor, required_role(change.action))
         intent = change.model_dump(mode="json", exclude={"operation_id"})
+        # Null contributes no manufacturer identity. Preserve the canonical
+        # representation already recorded for these intentions at g2_0019.
+        if isinstance(change, (CreateTransceiver, EditTransceiverMetadata)) and change.data.manufacturer_id is None:
+            intent["data"].pop("manufacturer_id")
         if catalog is not None:
             intent["catalog"] = catalog
         event = own_library_event(db, actor, change.operation_id)
@@ -467,6 +486,8 @@ def record_library_change(
             outcome, before, after = apply_form_change(db, change)
         elif catalog == "location-types":
             outcome, before, after = apply_location_type_change(db, change)
+        elif catalog == "manufacturers":
+            outcome, before, after = apply_manufacturer_change(db, change)
         elif catalog == TRANSCEIVER_CATALOG:
             outcome, before, after = apply_transceiver_change(db, change)
         elif catalog is not None:
@@ -535,8 +556,8 @@ def family_facts(row: MountFamily) -> dict:
 
 
 def physical_change_conflict(
-    row: MountFamily | FormFactor | LocationType,
-    change: FamilyEdit | FormEdit | MountEdit | Lifecycle,
+    row: MountFamily | FormFactor | LocationType | Manufacturer,
+    change: FamilyEdit | FormEdit | MountEdit | ManufacturerEdit | Lifecycle,
 ) -> Outcome | None:
     if row.revision != change.expected_revision:
         return Outcome(status="revision_conflict")
@@ -600,6 +621,56 @@ def apply_family_change(db: Session, change: FamilyChange):
         row.active = change.action == "restore"
     row.revision = uuid4()
     return outcome, before, family_facts(row)
+
+
+class ManufacturerDocument(NamedMetadata):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    active: bool
+    revision: UUID
+    display_identifier: str | None = None
+
+
+class ManufacturerPage(CatalogPageInfo):
+    items: list[ManufacturerDocument]
+
+
+def manufacturer_facts(row: Manufacturer) -> dict:
+    return ManufacturerDocument.model_validate(row).model_dump(mode="json", exclude={"display_identifier"})
+
+
+def apply_manufacturer_change(db: Session, change: ManufacturerChange):
+    if isinstance(change, ManufacturerCreate):
+        row = Manufacturer(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
+        db.add(row)
+        return Outcome(status="applied", id=row.id, action=change.action), None, manufacturer_facts(row)
+    row = db.get(Manufacturer, change.id, with_for_update=True)
+    if row is None:
+        return Outcome(status="missing_target"), None, None
+    before = manufacturer_facts(row)
+    if conflict := physical_change_conflict(row, change):
+        return conflict, before, before
+    outcome = Outcome(status="applied", id=row.id, action=change.action)
+    if change.action == "delete":
+        references = select(TransceiverTemplate.id).where(TransceiverTemplate.manufacturer_id == row.id)
+        if db.scalar(select(references.exists())):
+            return Outcome(status="definition_in_use"), before, before
+        try:
+            with db.begin_nested():
+                db.delete(row)
+                db.flush()
+        except IntegrityError as error:
+            if getattr(getattr(error.orig, "diag", None), "constraint_name", None) != "fk_transceiver_template_manufacturer":
+                raise
+            return Outcome(status="definition_in_use"), before, before
+        return outcome, before, None
+    if isinstance(change, ManufacturerEdit):
+        row.name = change.data.name
+        row.description = change.data.description
+    else:
+        row.active = change.action == "restore"
+    row.revision = uuid4()
+    return outcome, before, manufacturer_facts(row)
 
 
 def apply_form_change(db: Session, change: FormChange):
@@ -809,6 +880,23 @@ def transceiver_definition_query(model):
                   duplicate_name_identifier(model.__table__).label("display_identifier"))
 
 
+def library_selector_page(db: Session, actor: SignedIn, model, q: str, cursor: str | None) -> TransceiverSelectorPage:
+    after = page_cursor(cursor, actor)
+    if "\x00" in q or (after and "\x00" in after[0]):
+        raise Denied("invalid_request", 422, actor)
+    statement = transceiver_definition_query(model).where(model.active)
+    if term := q.strip():
+        statement = statement.where(model.name.icontains(term, autoescape=True))
+    if after:
+        statement = statement.where(tuple_(model.name, model.id) > after)
+    size = PAGE_SIZES[0]
+    rows = db.execute(statement.order_by(model.name, model.id).limit(size + 1)).all()
+    last = rows[size - 1] if len(rows) > size else None
+    document = TransceiverPortDefinition if model is PortType else TransceiverDefinition
+    return TransceiverSelectorPage(items=[document.model_validate(row) for row in rows[:size]],
+                                   next_cursor=f"{last.id}:{last.name}" if last else None)
+
+
 @router.get("/transceiver-templates/selectors/{kind}")
 def select_transceiver_definition(
     request: Request, source: Source, kind: Literal["port-types", "module-port-types"],
@@ -818,21 +906,8 @@ def select_transceiver_definition(
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        model, document = ((PortType, TransceiverPortDefinition) if kind == "port-types"
-                           else (ModulePortType, TransceiverDefinition))
-        after = page_cursor(cursor, actor)
-        if "\x00" in q or (after and "\x00" in after[0]):
-            raise Denied("invalid_request", 422, actor)
-        statement = transceiver_definition_query(model).where(model.active)
-        if q.strip():
-            statement = statement.where(model.name.icontains(q.strip(), autoescape=True))
-        if after:
-            statement = statement.where(tuple_(model.name, model.id) > after)
-        size = PAGE_SIZES[0]
-        rows = db.execute(statement.order_by(model.name, model.id).limit(size + 1)).all()
-        last = rows[size - 1] if len(rows) > size else None
-        return TransceiverSelectorPage(items=[document.model_validate(row) for row in rows[:size]],
-                                       next_cursor=f"{last.id}:{last.name}" if last else None)
+        model = PortType if kind == "port-types" else ModulePortType
+        return library_selector_page(db, actor, model, q, cursor)
 
 
 class TransceiverDefinitions(BaseModel):
@@ -843,6 +918,7 @@ class TransceiverDefinitions(BaseModel):
 class TransceiverDetails(TemplateDocument):
     current: RevisionDocument | None
     definitions: TransceiverDefinitions
+    manufacturer: TransceiverDefinition | None
     duplicate_name: bool
     display_identifier: str | None
 
@@ -869,18 +945,19 @@ def read_transceiver(request: Request, source: Source, template_id: UUID) -> Tra
         # locking join that waits can return an old child with a locked parent;
         # subsequent READ COMMITTED statements would then see different facts.
         row = db.execute(
-            select(TransceiverTemplate, revision, TransceiverDraft,
+            select(TransceiverTemplate, revision, TransceiverDraft, Manufacturer,
                    duplicate_name_identifier(TransceiverTemplate.__table__).is_not(None),
                    template_display_identifier(),
                    transceiver_definition_snapshot(PortType, revision, "port_type_id"),
                    transceiver_definition_snapshot(ModulePortType, revision, "module_port_type_id"))
             .select_from(TransceiverTemplate)
             .outerjoin(latest, true()).outerjoin(TransceiverDraft, TransceiverDraft.template_id == TransceiverTemplate.id)
+            .outerjoin(Manufacturer, Manufacturer.id == TransceiverTemplate.manufacturer_id)
             .where(TransceiverTemplate.id == template_id),
         ).one_or_none()
         if row is None:
             raise Denied("transceiver_template_missing", 404, actor)
-        template, current_row, draft_row, duplicate, identifier, ports, mounts = row
+        template, current_row, draft_row, manufacturer, duplicate, identifier, ports, mounts = row
         definitions = TransceiverDefinitions(
             ports={item["id"]: item for item in ports or ()},
             mounts={item["id"]: item for item in mounts or ()},
@@ -892,7 +969,8 @@ def read_transceiver(request: Request, source: Source, template_id: UUID) -> Tra
             draft = draft_document(draft_row, port)
         return TransceiverDetails(**template_summary(template, current.id if current else None).model_dump(),
                                   duplicate_name=duplicate, display_identifier=identifier,
-                                  current=current, draft=draft, definitions=definitions)
+                                  current=current, draft=draft, definitions=definitions,
+                                  manufacturer=TransceiverDefinition.model_validate(manufacturer) if manufacturer else None)
 
 
 @router.get("/transceiver-templates/{template_id}/revisions")
@@ -968,6 +1046,88 @@ def read_transceiver_dependencies(
         if db.get(TransceiverTemplate, template_id, with_for_update={"read": True}) is None:
             raise Denied("transceiver_template_missing", 404, actor)
         return transceiver_dependency_page(db, template_id, construction_cursor(cursor, actor))
+
+
+@router.post("/manufacturers/query")
+def list_manufacturers(request: Request, source: Source, query: MountRowsQuery) -> ManufacturerPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        rows, total, page, has_any, duplicate_names = mount_rows(db, Manufacturer, query)
+        return ManufacturerPage(items=[ManufacturerDocument.model_validate(row) for row in rows],
+                                total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
+
+
+@router.post("/manufacturers/options")
+def list_manufacturer_options(request: Request, source: Source, query: MountOptionsQuery) -> OptionsPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        return mount_options(db, Manufacturer, query)
+
+
+@router.get("/manufacturers/selector")
+def select_manufacturer(
+    request: Request, source: Source,
+    q: Annotated[str, Query(max_length=NAME_LIMIT)] = "",
+    cursor: Annotated[str | None, Query(max_length=NAME_LIMIT + 37)] = None,
+) -> TransceiverSelectorPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        return library_selector_page(db, actor, Manufacturer, q, cursor)
+
+
+@router.get("/manufacturers/{manufacturer_id}")
+def read_manufacturer(request: Request, source: Source, manufacturer_id: UUID) -> ManufacturerDocument:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        row = db.get(Manufacturer, manufacturer_id)
+        if row is None:
+            raise Denied("record_missing", 404, actor)
+        return ManufacturerDocument.model_validate(row)
+
+
+@router.post("/manufacturers/operations")
+def change_manufacturer(request: Request, source: Source, change: ManufacturerChange) -> Outcome:
+    return record_library_change(request, change, "manufacturers")
+
+
+class ManufacturerUse(BaseModel):
+    id: UUID
+    name: str
+    model: str | None
+    active: bool
+    duplicate_name: bool
+    display_identifier: str | None
+
+
+class ManufacturerUsesPage(BaseModel):
+    items: list[ManufacturerUse]
+    next_cursor: UUID | None
+
+
+@router.get("/manufacturers/{manufacturer_id}/transceiver-uses")
+def read_manufacturer_uses(
+    request: Request, source: Source, manufacturer_id: UUID, cursor: UUID | None = None,
+) -> ManufacturerUsesPage:
+    with Session(request.app.state.auth_engine) as db, db.begin():
+        actor = context_actor(db, request, record_activity=False)
+        require_role(db, actor)
+        if db.get(Manufacturer, manufacturer_id, with_for_update={"read": True, "key_share": True}) is None:
+            raise Denied("record_missing", 404, actor)
+        template = TransceiverTemplate
+        statement = select(template.id, template.name, template.model, template.active,
+                           duplicate_name_identifier(template.__table__).is_not(None).label("duplicate_name"),
+                           template_display_identifier().label("display_identifier")
+                           ).where(template.manufacturer_id == manufacturer_id)
+        if cursor:
+            statement = statement.where(template.id > cursor)
+        size = PAGE_SIZES[0]
+        rows = db.execute(statement.order_by(template.id).limit(size + 1)).all()
+        return ManufacturerUsesPage(items=[ManufacturerUse.model_validate(row._mapping) for row in rows[:size]],
+                                    next_cursor=rows[size - 1].id if len(rows) > size else None)
 
 
 @router.get("/{kind}/{definition_id}/transceiver-uses")

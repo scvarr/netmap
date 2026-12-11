@@ -35,17 +35,18 @@ const selectedFromUrl = () => {
   return id && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : null;
 };
 export function LibrarySurface({ catalog, context, login, role, locale, visible, onSessionChanged, onDenied,
-  openTransceiverReference }: {
+  openTransceiverReference, openTransceiver }: {
   catalog: Catalog; context: string; login: string; role: LibraryRole; locale: Locale; visible: boolean;
   onSessionChanged: () => void; onDenied: (denied?: LibraryDeniedScope) => void;
   openTransceiverReference: (id: string, reference: ConstructionReference) => void;
+  openTransceiver: (id: string) => void;
 }) {
   const copy = catalogMessages[locale][catalog];
   const libraryRoute = catalogRoutes[catalog];
   const endpoint = '/' + catalog;
   const portCatalog = catalog === 'port-types';
   const formCatalog = catalog === 'form-factors';
-  const coloredCatalog = !formCatalog && catalog !== 'mount-families';
+  const coloredCatalog = !formCatalog && catalog !== 'mount-families' && catalog !== 'manufacturers';
   const workspaceCopy = workspaceMessages[locale];
   const canWrite = role !== 'auditor';
   const canAdminister = role === 'administrator';
@@ -526,7 +527,9 @@ export function LibrarySurface({ catalog, context, login, role, locale, visible,
       <LibraryTypeProperties key={selected} row={currentPort} error={detailError === selected} copy={copy} locale={locale}
         close={() => choose(null)} retry={() => setDetailRetry((previous) => previous + 1)}
         restoreFocus={() => focusPort(selected)}
-        usage={catalog === 'port-types' || catalog === 'module-port-types' ? {
+        usage={catalog === 'manufacturers' ? {
+          catalog, access: { context, login, role, onSessionChanged, onDenied }, open: openTransceiver,
+        } : catalog === 'port-types' || catalog === 'module-port-types' ? {
           catalog, access: { context, login, role, onSessionChanged, onDenied }, open: openTransceiverReference,
         } : undefined}
         commands={canWrite ? { canDelete: canAdminister, blocked: !!operation || running,

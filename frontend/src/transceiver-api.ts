@@ -15,7 +15,7 @@ export function transceiverForPath(path: string): TransceiverRoute | undefined {
 }
 
 export const transceiverColumns = [
-  'name', 'model', 'mount', 'port', 'medium', 'cardinality', 'fiber_type', 'revision', 'state',
+  'name', 'model', 'manufacturer', 'mount', 'port', 'medium', 'cardinality', 'fiber_type', 'revision', 'state',
 ] as const;
 export type TransceiverColumn = (typeof transceiverColumns)[number];
 export type Criteria = { q: string; filters: Partial<Record<TransceiverColumn, ValueSelection>> };
@@ -26,6 +26,8 @@ export type Medium = 'COPPER' | 'FIBER';
 export type Fiber = 'SM' | 'MM';
 export type TransceiverRow = {
   id: string; name: string; model: string | null; mount_id: string | null; mount: string | null;
+  manufacturer_id: string | null; manufacturer: string | null; manufacturer_active: boolean | null;
+  manufacturer_identifier: string | null;
   duplicate_name: boolean; display_identifier: string | null;
   mount_identifier: string | null; port_identifier: string | null;
   port_id: string | null; port: string | null; medium: Medium | null; cardinality: number | null;
@@ -34,7 +36,7 @@ export type TransceiverRow = {
 export type TransceiverPage = {
   items: TransceiverRow[]; total: number; page: number; size: number; page_sizes: number[]; has_any: boolean;
 };
-export type Metadata = { name: string; model: string | null; description: string | null };
+export type Metadata = { name: string; model: string | null; description: string | null; manufacturer_id: string | null };
 export const specificationFields = ['speed_mbps', 'reach_m', 'tx_wavelength_nm', 'rx_wavelength_nm'] as const;
 export type Specification = (typeof specificationFields)[number];
 export type Construction = Record<Specification, number | null> & {
@@ -57,6 +59,7 @@ export type Transceiver = Metadata & {
   duplicate_name: boolean; display_identifier: string | null;
   id: string; metadata_revision: string; lifecycle_revision: string; active: boolean;
   current: Revision | null; draft: Draft | null; definitions: Definitions;
+  manufacturer: Definition | null;
 };
 
 type LifecycleTarget = { id: string; expected_lifecycle_revision: string };
@@ -94,13 +97,15 @@ export type TransceiverUse = ConstructionReference & {
   template_id: string; name: string; model: string | null; active: boolean;
   duplicate_name: boolean; display_identifier: string | null;
 };
+export type ManufacturerUse = Omit<TransceiverUse, keyof ConstructionReference | 'template_id'> & { id: string };
 export type ConstructionIssue =
   | 'port_type_missing' | 'module_port_type_missing' | 'port_type_archived' | 'module_port_type_archived'
   | 'port_type_required' | 'module_port_type_required' | 'fiber_type_required' | 'fiber_type_not_applicable'
   | 'module_port_type_locked';
 export type TransceiverOutcome = {
   status: 'applied' | 'missing_target' | 'revision_conflict' | 'draft_conflict' | 'check_conflict'
-    | 'invalid_construction' | 'unknown' | 'retired_operation' | 'lifecycle_conflict' | 'invalid_state' | 'definition_in_use';
+    | 'invalid_construction' | 'unknown' | 'retired_operation' | 'lifecycle_conflict' | 'invalid_state' | 'definition_in_use'
+    | 'manufacturer_unavailable';
   action: TransceiverCommand['action'] | null; id: string | null; metadata_revision: string | null;
   draft_id: string | null; generation: number | null; check_id: string | null;
   revision: RevisionReference | null; duplicate_name: boolean; issues?: ConstructionIssue[];

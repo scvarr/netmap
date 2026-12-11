@@ -6,11 +6,11 @@ import { libraryMessages } from './library-i18n';
 import { TablePagination } from './table-pagination';
 import {
   reportTransceiverAccess, transceiverColumns, transceiverEndpoint, useTransceiverOperation,
-  type Criteria, type DefinitionLabel, type LifecycleCommand, type Medium, type OperationResult, type TransceiverAccess, type TransceiverColumn,
+  type Criteria, type Definition, type DefinitionLabel, type LifecycleCommand, type Medium, type OperationResult, type TransceiverAccess, type TransceiverColumn,
   type TransceiverPage, type TransceiverQuery, type TransceiverRow,
 } from './transceiver-api';
 import {
-  MetadataFields, TransceiverConfirm, blankMetadata, definitionLabel, mediumLabel, nameWithIdentifier,
+  MetadataFields, TransceiverConfirm, blankMetadata, definitionLabel, manufacturerLabel, mediumLabel, nameWithIdentifier,
   normalizeMetadata, portLabel, templateLabel,
 } from './transceiver-controls';
 import { transceiverMessages } from './transceiver-i18n';
@@ -70,10 +70,10 @@ function TableHeader({ field, access, locale, criteria, direction, apply }: {
       [id, row.medium && row.cardinality !== null ? portLabel(row, row.medium, row.cardinality, locale) : definitionLabel(row)])) };
   }, [context, criteria, field, locale]);
   function valueLabel(value: string) {
-    if (value === '') return copy.unassigned;
+    if (value === '') return field === 'manufacturer' ? copy.unknownManufacturer : copy.unassigned;
     if (field === 'medium' && (value === 'COPPER' || value === 'FIBER')) return mediumLabel(value, locale);
     if (field === 'state' && (value === 'draft' || value === 'published' || value === 'published_with_draft' || value === 'archived')) return copy[value];
-    if (field === 'mount' || field === 'port') return copy[field];
+    if (field === 'mount' || field === 'port' || field === 'manufacturer') return copy[field];
     return value;
   }
   return <th scope="col" aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined}>
@@ -99,6 +99,12 @@ const TableRows = memo(function TableRows({ rows, locale, role, open }: {
         {row.display_identifier && <small className="port-identifier" title={row.id}>{row.display_identifier}</small>}
       </div></th>
       <td><span className="compact-table-text">{row.model || '—'}</span></td>
+      <td><span className="compact-table-text" title={row.manufacturer_id ?? undefined}>
+        {manufacturerLabel(row.manufacturer_id && row.manufacturer ? {
+          id: row.manufacturer_id, name: row.manufacturer, active: !!row.manufacturer_active,
+          display_identifier: row.manufacturer_identifier,
+        } : null, locale)}
+      </span></td>
       <td><span className="compact-table-text" title={row.mount_id ?? undefined}>
         {row.mount ? nameWithIdentifier(row.mount, row.mount_identifier) : '—'}
       </span></td>
@@ -138,6 +144,7 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
   const [retry, setRetry] = useState(0);
   const [creating, setCreating] = useState(false);
   const [metadata, setMetadata] = useState(blankMetadata);
+  const [manufacturer, setManufacturer] = useState<Definition | null>(null);
   const [invalidName, setInvalidName] = useState(false);
   const [forget, setForget] = useState(false);
   const search = useRef<HTMLInputElement>(null);
@@ -149,7 +156,9 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
   const read = useRef<AbortController | null>(null);
   const lastSearch = useRef(query.q);
   const operation = useTransceiverOperation(access, 'create');
-  const [createFailure, setCreateFailure] = useState(false);
+  const [createFailure, setCreateFailure] = useState<'manufacturer_unavailable' | 'missing_target'>();
+  const createError = createFailure === 'manufacturer_unavailable' ? copy[createFailure]
+    : createFailure ? common[createFailure] : undefined;
   const canWrite = access.role !== 'auditor';
   const accessRef = useRef(access);
   accessRef.current = access;
@@ -223,7 +232,7 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
   function finish(result?: OperationResult) {
     if (!result) return;
     if (result.outcome.status !== 'applied' || !result.outcome.id) {
-      setCreateFailure(true);
+      setCreateFailure(result.outcome.status === 'manufacturer_unavailable' ? 'manufacturer_unavailable' : 'missing_target');
       return;
     }
     setCreating(false);
@@ -254,7 +263,7 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
     event.preventDefault();
     const data = normalizeMetadata(metadata);
     if (!data.name) { setInvalidName(true); return; }
-    setCreateFailure(false);
+    setCreateFailure(undefined);
     void operation.submit({ action: 'create', data }).then(finish);
   }
 
@@ -263,7 +272,9 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
   return <div className="administration library-catalog transceiver-library">
     <div className="administration-toolbar library-toolbar">
       {canWrite && <button ref={create} type="button" className="primary" disabled={!!operation.pending || operation.running}
-        onClick={() => { setMetadata(blankMetadata); setInvalidName(false); setCreateFailure(false); setCreating(true); }}>{copy.create}</button>}
+        onClick={() => {
+          setMetadata(blankMetadata); setManufacturer(null); setInvalidName(false); setCreateFailure(undefined); setCreating(true);
+        }}>{copy.create}</button>}
       <div className="library-filters"><input ref={search} type="search" value={query.q} maxLength={255}
         aria-label={copy.search} placeholder={copy.search} onChange={(event) => {
           read.current?.abort(); setQuery({ ...query, q: event.target.value, page: 1 });
@@ -282,7 +293,7 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
       {removed.size > 0 && copy.deleteDone}
       {loading && common.loading}
       {readFailed && <>{common.unavailable} <button type="button" onClick={() => setRetry(retry + 1)}>{common.retry}</button></>}
-      {!creating && (operation.error ? common[operation.error] : operation.pending ? common.unknown : createFailure ? common.missing_target : null)}
+      {!creating && (operation.error ? common[operation.error] : operation.pending ? common.unknown : createError)}
       {!creating && operation.pending && canWrite && <>
         <button type="button" disabled={operation.running} onClick={() => void operation.recover().then(finish)}>{common.check}</button>
         <button type="button" disabled={operation.running} onClick={() => setForget(true)}>{copy.discardReceipt}</button>
@@ -298,8 +309,11 @@ export function TransceiverLibrary({ access, locale, visible, version, open, onC
       <form className="transceiver-form" onSubmit={submit}>
         <h2>{copy.create}</h2>
         <MetadataFields value={metadata} change={(value) => { setMetadata(value); setInvalidName(false); }} locale={locale}
+          access={access} manufacturer={manufacturer} chooseManufacturer={(value) => {
+            setManufacturer(value); setMetadata({ ...metadata, manufacturer_id: value?.id ?? null }); setCreateFailure(undefined);
+          }}
           locked={!!operation.pending || operation.running} />
-        <div role="status">{invalidName && copy.requiredName} {operation.error && common[operation.error]}</div>
+        <div role="status">{invalidName && copy.requiredName} {operation.error ? common[operation.error] : createError}</div>
         <div className="workspace-actions">
           <button type="button" disabled={operation.running} onClick={() => setCreating(false)}>{common.cancel}</button>
           <button type="submit" className="primary" disabled={!!operation.pending || operation.running}>{copy.create}</button>

@@ -22,11 +22,15 @@ class TransceiverTemplate(Base):
     __table_args__ = (
         CheckConstraint("length(btrim(name)) > 0", name="ck_transceiver_template_name"),
         Index("ix_transceiver_template_name", "name"),
+        Index("ix_transceiver_template_manufacturer", "manufacturer_id", "id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(255))
     model: Mapped[str | None] = mapped_column(String(255))
+    manufacturer_id: Mapped[UUID | None] = mapped_column(ForeignKey(
+        "manufacturers.id", name="fk_transceiver_template_manufacturer", ondelete="RESTRICT",
+    ))
     description: Mapped[str | None] = mapped_column(Text)
     metadata_revision: Mapped[UUID] = mapped_column(default=uuid4)
     active: Mapped[bool] = mapped_column(server_default=true())

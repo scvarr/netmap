@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sqlalchemy import Integer, String, case, cast, func, literal_column, select, true
 from sqlalchemy.orm import Session
 
-from app.library_models import FormFactor, LocationType, ModuleBayType, ModulePortType, MountFamily, PortType
+from app.library_models import FormFactor, LocationType, Manufacturer, ModuleBayType, ModulePortType, MountFamily, PortType
 from app.transceiver_models import TransceiverTemplate
 
 NAME_LIMIT = 255
@@ -23,7 +23,7 @@ columns = {
 
 NamedCatalog = (
     type[PortType] | type[ModuleBayType] | type[ModulePortType] | type[MountFamily] | type[FormFactor]
-    | type[LocationType]
+    | type[LocationType] | type[Manufacturer]
 )
 
 

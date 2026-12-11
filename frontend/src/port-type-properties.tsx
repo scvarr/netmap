@@ -5,7 +5,7 @@ import type { Locale } from './i18n';
 import { familyLabel, isFormFactor, showDimension } from './form-factor-fields';
 import { CatalogIcon } from './catalog-table-controls';
 import { WorkspaceDialog } from './workspace-surfaces';
-import type { ConstructionReference, DefinitionKind, TransceiverAccess, TransceiverUse } from './transceiver-api';
+import type { ConstructionReference, DefinitionKind, ManufacturerUse, TransceiverAccess, TransceiverUse } from './transceiver-api';
 import { RevisionTitle, templateLabel } from './transceiver-controls';
 import { TransceiverReferenceList } from './transceiver-dependencies';
 import { transceiverMessages } from './transceiver-i18n';
@@ -13,7 +13,10 @@ import { transceiverMessages } from './transceiver-i18n';
 export function LibraryTypeProperties({ row, error, copy, close, retry, restoreFocus, commands, locale, usage }: {
   row: CatalogRow | null; error: boolean; copy: LibraryCopy; locale: Locale;
   close: () => void; retry: () => void; restoreFocus: () => void;
-  usage?: { catalog: DefinitionKind; access: TransceiverAccess; open: (id: string, source: ConstructionReference) => void };
+  usage?: { access: TransceiverAccess } & (
+    { catalog: DefinitionKind; open: (id: string, source: ConstructionReference) => void } |
+    { catalog: 'manufacturers'; open: (id: string) => void }
+  );
   commands?: { canDelete: boolean; blocked: boolean;
     edit: (event: MouseEvent<HTMLButtonElement>, row: CatalogRow) => void;
     lifecycle: (event: MouseEvent<HTMLButtonElement>, row: CatalogRow, action: Action) => void };
@@ -76,12 +79,18 @@ export function LibraryTypeProperties({ row, error, copy, close, retry, restoreF
           </button>
         </>}
       </div>
-      {row && usage && usesOpen && <TransceiverReferenceList<TransceiverUse>
+      {row && usage && usesOpen && (usage.catalog === 'manufacturers' ? <TransceiverReferenceList<ManufacturerUse>
+        path={'/manufacturers/' + row.id + '/transceiver-uses'} access={usage.access} locale={locale}
+        rowKey={(entry) => entry.id}
+        render={(entry) => <button type="button" title={entry.id} onClick={() => usage.open(entry.id)}>
+          {templateLabel(entry)}{!entry.active && ' · ' + transceiverCopy.archived}
+        </button>} /> : <TransceiverReferenceList<TransceiverUse>
         path={'/' + usage.catalog + '/' + row.id + '/transceiver-uses'} access={usage.access} locale={locale}
+        rowKey={(entry) => entry.kind + ':' + entry.construction_id}
         render={(entry) => <button type="button" title={entry.template_id} onClick={() => usage.open(entry.template_id, entry)}>
           {templateLabel(entry)} · <RevisionTitle kind={entry.kind} number={entry.number} locale={locale} />
           {!entry.active && ' · ' + transceiverCopy.archived}
-        </button>} />}
+        </button>} />)}
       {row && commands?.canDelete && <div className="port-properties-delete">
         <button type="button" disabled={commands.blocked}
           onClick={(event) => commands.lifecycle(event, row, 'delete')}>

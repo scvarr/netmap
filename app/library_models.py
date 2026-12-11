@@ -119,6 +119,24 @@ def duplicate_name_identifier(table, *, facts=None):
 MountFamily.display_identifier = column_property(duplicate_name_identifier(MountFamily.__table__))
 
 
+class Manufacturer(Base):
+    __tablename__ = "manufacturers"
+    __table_args__ = (
+        CheckConstraint("length(btrim(name)) > 0", name="ck_manufacturer_name"),
+        Index("ix_manufacturer_name", "name", "id"),
+        Index("ix_manufacturer_state_name", "active", "name", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(default=True)
+    revision: Mapped[UUID] = mapped_column(default=uuid4)
+
+
+Manufacturer.display_identifier = column_property(duplicate_name_identifier(Manufacturer.__table__))
+
+
 class FormFactor(Base):
     __tablename__ = "form_factors"
     __table_args__ = (

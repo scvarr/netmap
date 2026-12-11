@@ -4,19 +4,19 @@ import { LibraryError, libraryRequest } from './library-api';
 import { libraryMessages } from './library-i18n';
 import {
   draftTarget, lifecycleTarget, reportTransceiverAccess, transceiverEndpoint, useTransceiverOperation,
-  type ConstructionIssue, type DefinitionKind, type DraftTarget, type LifecycleCommand, type Metadata,
+  type ConstructionIssue, type Definition, type DefinitionKind, type DraftTarget, type LifecycleCommand, type Metadata,
   type OperationResult, type Transceiver, type TransceiverAccess, type TransceiverCommand,
 } from './transceiver-api';
 import {
   ConstructionInputs, ConstructionValues, constructionFields, normalizedConstruction, sameConstruction,
   type ConstructionFields,
 } from './transceiver-construction';
-import { MetadataFields, TransceiverConfirm, normalizeMetadata, templateLabel } from './transceiver-controls';
+import { MetadataFields, TransceiverConfirm, manufacturerLabel, normalizeMetadata, templateLabel } from './transceiver-controls';
 import { TransceiverDependenciesDialog } from './transceiver-dependencies';
 import { TransceiverHistory } from './transceiver-history';
 import { transceiverMessages, type TransceiverCopy } from './transceiver-i18n';
 
-type MetadataEdit = { base: string; lifecycle: string; value: Metadata };
+type MetadataEdit = { base: string; lifecycle: string; value: Metadata; manufacturer: Definition | null };
 type DraftEdit = { base: DraftTarget; value: ConstructionFields };
 type CheckedDraft = { target: DraftTarget; checkId: string; fields: ConstructionFields; saved: boolean };
 type Conflict = 'metadata' | 'draft';
@@ -42,7 +42,8 @@ function editorView(context: string, id: string) {
 }
 
 function sameMetadata(left: Metadata, right: Metadata) {
-  return left.name === right.name && left.model === right.model && left.description === right.description;
+  return left.name === right.name && left.model === right.model && left.description === right.description &&
+    left.manufacturer_id === right.manufacturer_id;
 }
 
 function sameTarget(left: DraftTarget, right: DraftTarget) {
@@ -236,6 +237,8 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
         setIssues(outcome.issues ?? []);
       } else if (outcome.status === 'definition_in_use') {
         setNotice('protectedTemplate');
+      } else if (outcome.status === 'manufacturer_unavailable') {
+        setNotice(outcome.status);
       } else {
         setNotice(outcome.status === 'missing_target' ? 'transceiver_template_missing' : 'recordUnavailable');
       }
@@ -527,8 +530,16 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
       <form className="transceiver-section" onSubmit={saveMetadata}>
         <h3>{copy.metadata}</h3>
         <MetadataFields value={metaEdit?.value ?? record} locale={locale} locked={editingLocked}
+          access={access}
+          manufacturer={metaEdit && metaEdit.value.manufacturer_id !== record.manufacturer_id
+            ? metaEdit.manufacturer : record.manufacturer}
+          chooseManufacturer={(manufacturer) => setMetaEdit({
+            base: metaEdit?.base ?? record.metadata_revision, lifecycle: metaEdit?.lifecycle ?? record.lifecycle_revision,
+            value: { ...(metaEdit?.value ?? record), manufacturer_id: manufacturer?.id ?? null }, manufacturer,
+          })}
           change={(value) => setMetaEdit({ base: metaEdit?.base ?? record.metadata_revision,
-            lifecycle: metaEdit?.lifecycle ?? record.lifecycle_revision, value })} />
+            lifecycle: metaEdit?.lifecycle ?? record.lifecycle_revision, value,
+            manufacturer: metaEdit ? metaEdit.manufacturer : record.manufacturer })} />
         {metaDirty && <p role="status">{copy.unsavedMetadata}</p>}
         {metaConflict && <div className="transceiver-conflict">
           <p role="alert">{copy.conflict}</p>
@@ -536,6 +547,7 @@ export function TransceiverEditor({ id, access, locale, visible, created, openCa
             <dl className="transceiver-values">
               <div><dt>{copy.name}</dt><dd>{record.name}</dd></div>
               <div><dt>{copy.model}</dt><dd>{record.model || '—'}</dd></div>
+              <div><dt>{copy.manufacturer}</dt><dd>{manufacturerLabel(record.manufacturer, locale)}</dd></div>
               <div className="transceiver-wide"><dt>{copy.description}</dt><dd>{record.description || '—'}</dd></div>
             </dl>
           </details>

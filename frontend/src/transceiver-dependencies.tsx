@@ -3,7 +3,7 @@ import type { Locale } from './i18n';
 import { LibraryError, catalogRoutes, libraryRequest } from './library-api';
 import { libraryMessages } from './library-i18n';
 import {
-  reportTransceiverAccess, transceiverEndpoint, type ConstructionReference, type Definition,
+  reportTransceiverAccess, transceiverEndpoint, type Definition,
   type DefinitionKind, type TransceiverAccess, type TransceiverDependency,
 } from './transceiver-api';
 import { transceiverMessages } from './transceiver-i18n';
@@ -35,6 +35,7 @@ export function TransceiverDependenciesDialog({ id, access, locale, openCatalog,
   return <WorkspaceDialog title={copy.dependencies} initialFocus={closeButton} close={close} restoreFocus={restoreFocus}>
     <h2>{copy.dependencies}</h2>
     <TransceiverReferenceList<TransceiverDependency> path={transceiverEndpoint + '/' + id + '/dependencies'}
+      rowKey={(entry) => entry.kind + ':' + entry.construction_id}
       access={access} locale={locale} render={(entry) => <div className="transceiver-dependency">
         <h3><RevisionTitle kind={entry.kind} number={entry.number} locale={locale} /></h3>
         <dl>
@@ -50,8 +51,8 @@ export function TransceiverDependenciesDialog({ id, access, locale, openCatalog,
   </WorkspaceDialog>;
 }
 
-export function TransceiverReferenceList<T extends ConstructionReference>({ path, access, locale, render }: {
-  path: string; access: TransceiverAccess; locale: Locale; render: (reference: T) => ReactNode;
+export function TransceiverReferenceList<T>({ path, access, locale, render, rowKey }: {
+  path: string; access: TransceiverAccess; locale: Locale; render: (reference: T) => ReactNode; rowKey: (reference: T) => string;
 }) {
   const common = libraryMessages[locale];
   const copy = transceiverMessages[locale];
@@ -89,7 +90,7 @@ export function TransceiverReferenceList<T extends ConstructionReference>({ path
     </div>}
     {page?.items.length === 0 && <p role="status">{copy.noReferences}</p>}
     {!!page?.items.length && <ul className="transceiver-reference-list">
-      {page.items.map((row) => <li key={row.kind + ':' + row.construction_id}>{render(row)}</li>)}
+      {page.items.map((row) => <li key={rowKey(row)}>{render(row)}</li>)}
     </ul>}
     {(cursors.length > 0 || page?.next_cursor) && <div className="workspace-actions">
       <button type="button" disabled={loading || !cursors.length} onClick={() => setCursors(cursors.slice(0, -1))}>{common.previous}</button>

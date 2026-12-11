@@ -1275,7 +1275,7 @@ function App() {
             key={catalog} id={catalog + '-panel'} role="tabpanel" aria-labelledby={catalog + '-tab'} hidden={activeCatalog !== catalog}>
             <LibrarySurface catalog={catalog} context={identity.settings_context!} login={identity.login} role={library.role!}
               locale={locale} visible={activeCatalog === catalog} onSessionChanged={invalidateSession} onDenied={library.recheck}
-              openTransceiverReference={openTransceiverReference} />
+              openTransceiverReference={openTransceiverReference} openTransceiver={openTransceiver} />
           </div>)}
           {transceiverAccess && transceiverTabs.map((target) => {
             const id = target === transceiverRoute ? '' : target.slice(transceiverRoute.length + 1);

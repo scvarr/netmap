@@ -25,6 +25,122 @@ async function createThroughLibrary(page: Page, name: string) {
   await expect(page.getByRole('heading', { name, exact: true }).last()).toBeVisible();
 }
 
+test('R02-03M · manufacturer catalog, exact assignment and archived reference', async ({ page }, info) => {
+  const english = info.project.name === 'mobile';
+  const catalog = '/catalogs/manufacturers';
+  const maker = 'R02-03M ' + randomUUID();
+  const name = templateName();
+  const text = (ru: string, en: string) => english ? en : ru;
+  const unknown = text('Неизвестный', 'Unknown');
+  await page.goto('/start');
+  await button(page, 'Настройки').click();
+  const theme = page.locator('[id="setting-ui.theme"]');
+  const locale = page.locator('[id="setting-ui.locale"]');
+  await theme.selectOption(english ? 'dark' : 'light');
+  try {
+    if (english) await locale.selectOption('en');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', english ? 'dark' : 'light');
+    await expect(page.locator('html')).toHaveAttribute('lang', english ? 'en' : 'ru');
+    await button(page, text('Справочники', 'Catalogs')).press('Enter');
+    await button(page, text('Производители', 'Manufacturers')).press('Enter');
+    await expect(page).toHaveURL(catalog);
+    await button(page, text('Создать', 'Create')).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(text('Название', 'Name'), { exact: true }).fill(maker);
+    await dialog.getByRole('button', { name: text('Продолжить', 'Continue'), exact: true }).click();
+    await dialog.getByRole('button', { name: text('Подтвердить', 'Confirm'), exact: true }).click();
+    const properties = page.getByRole('button', {
+      name: text('Свойства производителя', 'Manufacturer properties') + ' · ' + maker, exact: true,
+    });
+    await expect(properties).toBeVisible();
+    await page.screenshot({ path: info.outputPath('manufacturers.png') });
+    await page.goto(library);
+    const transceiverCreate = text('Создать трансивер', 'Create transceiver');
+    await button(page, transceiverCreate).click();
+    await dialog.getByLabel(text('Название', 'Name'), { exact: true }).fill(name);
+    const pick = text('Выбрать производителя', 'Choose a manufacturer');
+    await dialog.getByRole('button', { name: pick }).click();
+    const combo = dialog.getByRole('combobox', { name: text('Поиск производителя', 'Search manufacturers') });
+    await expect(combo).toBeFocused();
+    await expect(dialog.getByRole('option', { name: unknown, exact: true })).toBeVisible();
+    await combo.fill(maker);
+    const option = dialog.getByRole('option', { name: maker, exact: true });
+    await expect(option).toBeVisible();
+    await expect(option).toBeEnabled();
+    await page.screenshot({ path: info.outputPath('manufacturer-selector.png') });
+    await combo.press('ArrowDown');
+    await combo.press('Enter');
+    await expect(dialog.getByRole('button', { name: pick })).toBeFocused();
+    await dialog.getByRole('button', { name: transceiverCreate }).click();
+    await expect(page).toHaveURL(new RegExp(library + '/[0-9a-f-]{36}$'));
+    const editorPath = page.url();
+    const server = await api(page);
+    const templateId = editorPath.split('/').at(-1)!;
+    const initial = await server.get('/' + templateId);
+    expect(initial.manufacturer.name).toBe(maker);
+
+    await page.goto(catalog);
+    await properties.click();
+    await dialog.getByRole('button', { name: text('Архивировать', 'Archive'), exact: true }).click();
+    await page.getByRole('button', { name: text('Подтвердить', 'Confirm'), exact: true }).click();
+    await expect(dialog.getByText(text('В архиве', 'Archived'), { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: text('Где используется', 'Where used'), exact: true }).click();
+    await expect(dialog.getByRole('button', { name, exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('manufacturer-uses.png') });
+    await dialog.getByRole('button', { name, exact: true }).click();
+    await expect(page).toHaveURL(editorPath);
+    await expect(page.getByText(maker + ' · ' + text('В архиве', 'Archived'), { exact: true })).toBeVisible();
+    await button(page, unknown).click();
+    await button(page, text('Сохранить метаданные', 'Save metadata')).click();
+    await expect(page.getByText(text('Метаданные сохранены.', 'Metadata saved.'), { exact: true })).toBeVisible();
+    const updated = await server.get('/' + templateId);
+    expect(updated.manufacturer_id).toBeNull();
+    expect(updated.draft).toEqual(initial.draft);
+
+    await button(page, text('К трансиверам', 'Back to transceivers')).click();
+    await page.getByRole('searchbox', { name: text('Поиск трансиверов', 'Search transceivers') }).fill(name);
+    const table = page.getByRole('table');
+    await expect(table).toContainText(name);
+    const column = text('Производитель', 'Manufacturer');
+    await table.getByRole('button', { name: new RegExp('^' + column + ' · ') }).click();
+    const filter = page.getByRole('dialog', { name: column, exact: true });
+    await expect(filter.getByRole('checkbox', { name: unknown, exact: true })).toBeVisible();
+    await filter.getByRole('checkbox', { name: text('Выбрать все значения', 'Select all values') }).uncheck();
+    await filter.getByRole('checkbox', { name: unknown, exact: true }).check();
+    await filter.getByRole('button', { name: text('По убыванию', 'Descending') }).click();
+    const query = page.waitForRequest((request) => request.url().endsWith(endpoint + '/query') &&
+      request.postDataJSON().sort === 'manufacturer');
+    await filter.getByRole('button', { name: text('Применить', 'Apply') }).click();
+    expect((await query).postDataJSON().filters.manufacturer).toEqual({ mode: 'include', values: [''] });
+    await expect(table.getByRole('columnheader').filter({ hasText: column })).toHaveAttribute('aria-sort', 'descending');
+    await expect(table.getByRole('row').filter({ hasText: name })).toContainText(unknown);
+
+    await page.goto(catalog + '?' + new URLSearchParams({ id: initial.manufacturer_id }));
+    await dialog.getByRole('button', { name: text('Разархивировать', 'Restore'), exact: true }).click();
+    await page.getByRole('button', { name: text('Подтвердить', 'Confirm'), exact: true }).click();
+    await expect(dialog.getByText(text('Активен', 'Active'), { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: text('Изменить', 'Edit'), exact: true }).click();
+    await dialog.getByLabel(text('Название', 'Name'), { exact: true }).fill(maker + ' 2');
+    await dialog.getByRole('button', { name: text('Продолжить', 'Continue'), exact: true }).click();
+    await dialog.getByRole('button', { name: text('Подтвердить', 'Confirm'), exact: true }).click();
+    await expect(dialog.getByText(maker + ' 2', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: text('Удалить', 'Delete'), exact: true }).click();
+    const confirm = page.getByRole('button', { name: text('Подтвердить', 'Confirm'), exact: true });
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByRole('button', { name: text('Удалить', 'Delete'), exact: true })).toBeFocused();
+    await dialog.getByRole('button', { name: text('Удалить', 'Delete'), exact: true }).click();
+    await confirm.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('searchbox', { name: text('Поиск по названию', 'Search by name') })).toBeFocused();
+  } finally {
+    await page.goto('/settings');
+    await locale.selectOption('ru');
+    await theme.selectOption('system');
+    await expect(page.getByText(/Сохраняем личные настройки|Saving personal settings/)).toHaveCount(0);
+  }
+});
+
 async function choose(page: Page, label: string, search: string, value: string) {
   await button(page, label).click();
   const combo = page.getByRole('combobox', { name: search });
@@ -346,10 +462,10 @@ test('AC-02/12 · table retains controls during search and uses server filter op
     await search.fill(name + ' absent');
     await expect(search).toBeFocused();
     await expect(table).toContainText(name);
-    await expect(table.getByRole('columnheader')).toHaveCount(10);
+    await expect(table.getByRole('columnheader')).toHaveCount(11);
   } finally { release(); }
   await expect(page.getByText('Нет записей, соответствующих поиску и фильтрам.')).toBeVisible();
-  await expect(table.getByRole('columnheader')).toHaveCount(10);
+  await expect(table.getByRole('columnheader')).toHaveCount(11);
   await search.fill(name);
   const row = table.getByRole('button', { name: new RegExp('^' + name) });
   await row.click();

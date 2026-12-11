@@ -1,26 +1,32 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import String, case, cast, func, literal, or_, select, true, tuple_, union_all
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import String, Uuid, case, cast, func, literal, or_, select, true, tuple_, union_all
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
-from app.library_models import ModulePortType, PortType, duplicate_name_identifier
+from app.library_models import Manufacturer, ModulePortType, PortType, duplicate_name_identifier
 from app.port_type_query import Direction, OPTION_SIZE, PAGE_SIZES, Selection, Value, natural_name
 from app.transceiver_models import TransceiverDraft as Draft, TransceiverRevision as Revision
 from app.transceiver_models import TransceiverTemplate as Template
 
 State = Literal["draft", "published", "published_with_draft", "archived"]
 Column = Literal[
-    "name", "model", "mount", "port", "medium", "cardinality", "fiber_type", "revision", "state",
+    "name", "model", "manufacturer", "mount", "port", "medium", "cardinality", "fiber_type", "revision", "state",
 ]
 NULL_VALUE = ""
+REFERENCE_COLUMNS = ("mount", "port", "manufacturer")
 
 
 class TransceiverRow(BaseModel):
     id: UUID
     name: str
     model: str | None
+    manufacturer_id: UUID | None
+    manufacturer: str | None
+    manufacturer_active: bool | None
+    manufacturer_identifier: str | None
     duplicate_name: bool
     display_identifier: str | None
     mount_id: UUID | None
@@ -115,6 +121,14 @@ class Criteria(BaseModel):
     q: Value = ""
     filters: dict[Column, Selection] = Field(default_factory=dict)
 
+    @model_validator(mode="after")
+    def validate_manufacturer_filter(self):
+        if selection := self.filters.get("manufacturer"):
+            for value in selection.values:
+                if value != NULL_VALUE:
+                    UUID(value)
+        return self
+
 
 class RowsQuery(Criteria):
     sort: Column = "name"
@@ -141,7 +155,8 @@ def construction_rows(templates, current, match, *, sort_key=None):
         return case((current.c.id.is_not(None), published), else_=draft)
 
     statement = (select(
-        templates.c.id, templates.c.name, templates.c.model,
+        templates.c.id, templates.c.name, templates.c.model, templates.c.manufacturer_id,
+        Manufacturer.name.label("manufacturer"), Manufacturer.active.label("manufacturer_active"),
         ModulePortType.id.label("mount_id"), ModulePortType.name.label("mount"),
         PortType.id.label("port_id"), PortType.name.label("port"), PortType.medium,
         func.cardinality(PortType.members).label("cardinality"),
@@ -151,6 +166,7 @@ def construction_rows(templates, current, match, *, sort_key=None):
         case((templates.c.active.is_(False), "archived"), (current.c.id.is_(None), "draft"), (Draft.id.is_(None), "published"),
              else_="published_with_draft").label("state"),
     ).select_from(templates).outerjoin(current, match).outerjoin(Draft, Draft.template_id == templates.c.id)
+        .outerjoin(Manufacturer, Manufacturer.id == templates.c.manufacturer_id)
         .outerjoin(ModulePortType, ModulePortType.id == effective(current.c.module_port_type_id, Draft.module_port_type_id))
         .outerjoin(PortType, PortType.id == effective(current.c.port_type_id, Draft.port_type_id)))
     return statement.add_columns(sort_key) if sort_key is not None else statement
@@ -166,17 +182,26 @@ def library_rows(*, natural_sort: bool = False):
 
 
 def option_value(rows, column: Column):
-    field = rows.c[column + "_id"] if column in ("mount", "port") else rows.c[column]
+    field = rows.c[column + "_id"] if column in REFERENCE_COLUMNS else rows.c[column]
     return func.coalesce(cast(field, String), NULL_VALUE)
 
 
 def conditions(rows, query: Criteria, except_column: Column | None = None):
     if term := query.q.strip():
         yield or_(*(field.icontains(term, autoescape=True) for field in (
-            rows.c.name, rows.c.model, rows.c.mount, rows.c.port, cast(rows.c.id, String),
+            rows.c.name, rows.c.model, rows.c.manufacturer, rows.c.mount, rows.c.port, cast(rows.c.id, String),
         )))
     for column, selection in query.filters.items():
         if column != except_column:
+            if column == "manufacturer":
+                field = rows.c.manufacturer_id
+                ids = {UUID(key) for key in selection.values if key != NULL_VALUE}
+                includes_null = NULL_VALUE in selection.values
+                if selection.mode == "include":
+                    yield or_(field.in_(ids), field.is_(None)) if includes_null else field.in_(ids)
+                else:
+                    yield field.not_in(ids) & field.is_not(None) if includes_null else or_(field.not_in(ids), field.is_(None))
+                continue
             value = option_value(rows, column)
             yield value.in_(selection.values) if selection.mode == "include" else value.not_in(selection.values)
 
@@ -185,13 +210,19 @@ def transceiver_rows(db: Session, query: RowsQuery) -> TransceiverPage:
     # A metadata sort without search or filters can page template keys
     # before resolving construction. Other queries need the effective facts
     # to determine membership or order.
-    metadata_only = query.sort in ("name", "model") and not query.filters and not query.q.strip()
+    metadata_only = (query.sort in ("name", "model", "manufacturer") and not query.q.strip()
+                     and query.filters.keys() <= {"name", "model", "manufacturer"})
     if metadata_only:
-        templates = select(Template.id, Template.name, Template.model, Template.active)
+        templates = select(Template.id, Template.name, Template.model, Template.active, Template.manufacturer_id)
         if query.sort == "name":
             templates = templates.add_columns(natural_name(Template).label("natural_name"))
-        rows = templates.subquery("templates")
-        count_source = Template.__table__
+        if query.sort == "manufacturer":
+            templates = templates.add_columns(Manufacturer.name.label("manufacturer")).outerjoin(
+                Manufacturer, Manufacturer.id == Template.manufacturer_id,
+            )
+        metadata = templates.subquery("templates")
+        rows = select(metadata).where(*conditions(metadata, query)).subquery("filtered_metadata")
+        count_source = rows if query.filters else Template.__table__
     else:
         library = library_rows(natural_sort=query.sort == "name")
         rows = select(library).where(*conditions(library, query)).cte("filtered")
@@ -202,7 +233,7 @@ def transceiver_rows(db: Session, query: RowsQuery) -> TransceiverPage:
 
     def ordering(columns):
         field = columns.natural_name if query.sort == "name" else columns[query.sort]
-        if query.sort in ("model", "port", "mount"):
+        if query.sort in ("model", *REFERENCE_COLUMNS):
             field = func.lower(field)
         if query.direction == "asc":
             return field.asc().nulls_last(), columns.id.asc()
@@ -219,9 +250,11 @@ def transceiver_rows(db: Session, query: RowsQuery) -> TransceiverPage:
         duplicate_name_identifier(Template.__table__).is_not(None).label("duplicate_name"),
         template_display_identifier().label("display_identifier"),
         duplicate_name_identifier(ModulePortType.__table__).label("mount_identifier"),
+        duplicate_name_identifier(Manufacturer.__table__).label("manufacturer_identifier"),
         port_display_identifier().label("port_identifier"),
     ).select_from(counts).outerjoin(page, true()).outerjoin(Template, Template.id == page.c.id)
         .outerjoin(ModulePortType, ModulePortType.id == page.c.mount_id).outerjoin(PortType, PortType.id == page.c.port_id)
+        .outerjoin(Manufacturer, Manufacturer.id == page.c.manufacturer_id)
         .order_by(*ordering(page.c))).mappings().all()
     return TransceiverPage(items=[TransceiverRow.model_validate(row) for row in result if row["id"] is not None],
                            total=result[0]["total"], page=result[0]["page"], size=query.size,
@@ -231,7 +264,7 @@ def transceiver_rows(db: Session, query: RowsQuery) -> TransceiverPage:
 def transceiver_options(db: Session, query: TransceiverOptionsQuery) -> TransceiverOptionsPage:
     rows = library_rows()
     value = option_value(rows, query.column)
-    reference = query.column in ("mount", "port")
+    reference = query.column in REFERENCE_COLUMNS
     label = rows.c[query.column] if reference else value
     filters = list(conditions(rows, query, query.column))
     if term := query.search.strip():
@@ -239,27 +272,33 @@ def transceiver_options(db: Session, query: TransceiverOptionsQuery) -> Transcei
                        if reference else value.icontains(term, autoescape=True))
     if query.after is not None:
         filters.append(value > query.after)
-    found = db.execute(select(value, label).where(*filters).distinct().order_by(value).limit(OPTION_SIZE + 1)).all()
-    page = found[:OPTION_SIZE]
-    values = [key for key, _ in page]
-    result = TransceiverOptionsPage(values=values, next_cursor=values[-1] if len(found) > OPTION_SIZE else None)
+    options = select(value.label("value")).where(*filters).distinct().order_by(value).limit(OPTION_SIZE + 1).cte("options")
+    summary = select(func.array_agg(aggregate_order_by(options.c.value, options.c.value)).label("values"))
+    statement = summary
     if reference:
         selection = query.filters.get(query.column)
-        ids = set()
-        for value in [*values, *(selection.values if selection else [])]:
+        selected_ids = set()
+        for selected in selection.values if selection else ():
             try:
-                ids.add(UUID(value))
+                selected_ids.add(UUID(selected))
             except ValueError:
                 continue
+        ids = select(cast(func.nullif(options.c.value, NULL_VALUE), Uuid)).order_by(options.c.value).limit(OPTION_SIZE)
+        model = {"port": PortType, "mount": ModulePortType, "manufacturer": Manufacturer}[query.column]
         if query.column == "port":
-            statement = select(PortType.id, PortType.name, port_display_identifier().label("display_identifier"),
-                               PortType.medium, func.cardinality(PortType.members).label("cardinality")).where(PortType.id.in_(ids))
+            labels = select(PortType.id, PortType.name, port_display_identifier().label("display_identifier"),
+                            PortType.medium, func.cardinality(PortType.members).label("cardinality"))
         else:
-            statement = select(ModulePortType.id, ModulePortType.name,
-                               duplicate_name_identifier(ModulePortType.__table__).label("display_identifier")
-                               ).where(ModulePortType.id.in_(ids))
-        result.references = {str(row.id): DefinitionLabel.model_validate(row._mapping) for row in db.execute(statement)}
-    return result
+            labels = select(model.id, model.name, duplicate_name_identifier(model.__table__).label("display_identifier"))
+        labels = labels.where(or_(model.id.in_(ids), model.id.in_(selected_ids))).subquery("labels")
+        statement = summary.add_columns(select(func.json_agg(labels.table_valued())).scalar_subquery().label("labels"))
+    found = db.execute(statement).one()
+    keys = found._mapping["values"] or []
+    values = keys[:OPTION_SIZE]
+    return TransceiverOptionsPage(
+        values=values, next_cursor=values[-1] if len(keys) > OPTION_SIZE else None,
+        references={row["id"]: DefinitionLabel.model_validate(row) for row in (found.labels or [])} if reference else {},
+    )
 
 
 def construction_reference_page(draft_filter, revision_filter, cursor: tuple[bool, UUID] | None):

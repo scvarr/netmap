@@ -1,6 +1,8 @@
 import type { Locale } from './i18n';
 
 const ru = {
+  manufacturer: 'Производитель', unknownManufacturer: 'Неизвестный', searchManufacturer: 'Поиск производителя',
+  pickManufacturer: 'Выбрать производителя', manufacturer_unavailable: 'Производитель больше недоступен для назначения. Выберите другое значение.',
   menu: 'Библиотеки', title: 'Трансиверы', editor: 'Трансивер', create: 'Создать трансивер',
   name: 'Название', model: 'Модель', description: 'Описание', mount: 'Тип места', port: 'Физическое окончание',
   medium: 'Среда', cardinality: 'Каналы', members: 'Обозначения каналов', fiber_type: 'SM/MM',
@@ -67,6 +69,8 @@ const ru = {
 
 export type TransceiverCopy = Record<keyof typeof ru, string>;
 const en: TransceiverCopy = {
+  manufacturer: 'Manufacturer', unknownManufacturer: 'Unknown', searchManufacturer: 'Search manufacturers',
+  pickManufacturer: 'Choose a manufacturer', manufacturer_unavailable: 'This manufacturer is no longer available for assignment. Choose another value.',
   menu: 'Libraries', title: 'Transceivers', editor: 'Transceiver', create: 'Create transceiver',
   name: 'Name', model: 'Model', description: 'Description', mount: 'Mount type', port: 'Physical termination',
   medium: 'Medium', cardinality: 'Channels', members: 'Channel labels', fiber_type: 'SM/MM',

@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth_routes import Confirmation
-from app.library_models import ModulePortType, PortType
+from app.library_models import Manufacturer, ModulePortType, PortType
 from app.port_type_query import NAME_LIMIT
 from app.transceiver_models import TransceiverDraft, TransceiverRevision, TransceiverTemplate
 
@@ -35,6 +35,7 @@ class TransceiverMetadata(BaseModel):
                     AfterValidator(reject_nul)]
     model: Annotated[str, StringConstraints(max_length=NAME_LIMIT), AfterValidator(reject_nul)] | None = None
     description: SafeText | None = None
+    manufacturer_id: UUID | None = None
 
 
 class TransceiverConstructionInput(BaseModel):
@@ -177,7 +178,7 @@ ConstructionIssue = Literal[
 class TransceiverOutcome(BaseModel):
     status: Literal[
         "applied", "missing_target", "revision_conflict", "draft_conflict", "check_conflict",
-        "invalid_construction", "lifecycle_conflict", "invalid_state", "definition_in_use",
+        "invalid_construction", "lifecycle_conflict", "invalid_state", "definition_in_use", "manufacturer_unavailable",
     ]
     action: Literal[
         "create", "edit_metadata", "open_draft", "save_draft", "check_draft", "publish",
@@ -338,11 +339,24 @@ def publication_issues(db: Session, draft: TransceiverDraft) -> list[Constructio
     return issues
 
 
+def lock_active_manufacturer(db: Session, manufacturer_id: UUID) -> Manufacturer | None:
+    # FOR SHARE serializes assignment with both archive and delete, while
+    # allowing concurrent assignments to the same active manufacturer.
+    return db.scalar(select(Manufacturer).where(
+        Manufacturer.id == manufacturer_id, Manufacturer.active,
+    ).with_for_update(read=True))
+
+
 def apply_transceiver_change(
     db: Session, change: TransceiverChange,
 ) -> tuple[TransceiverOutcome, dict | None, dict | None]:
     outcome = TransceiverOutcome(status="applied", action=change.action)
     if isinstance(change, CreateTransceiver):
+        manufacturer_id = change.data.manufacturer_id
+        manufacturer = lock_active_manufacturer(db, manufacturer_id) if manufacturer_id else None
+        if manufacturer_id and manufacturer is None:
+            outcome.status = "manufacturer_unavailable"
+            return outcome, None, None
         template = TransceiverTemplate(**change.data.model_dump(), id=uuid4(), metadata_revision=uuid4())
         db.add(template)
         db.flush([template])
@@ -353,7 +367,7 @@ def apply_transceiver_change(
         outcome.duplicate_name = duplicate_name(db, template)
         return outcome, None, TemplateDocument(
             **template_summary(template, None).model_dump(), draft=draft_document(draft, None),
-        ).model_dump(mode="json")
+        ).model_dump(mode="json") | {"manufacturer_name": manufacturer.name if manufacturer else None}
 
     template = db.get(TransceiverTemplate, change.id, with_for_update=True)
     if template is None:
@@ -407,13 +421,23 @@ def apply_transceiver_change(
         if template.metadata_revision != change.expected_revision:
             outcome.status = "revision_conflict"
             return outcome, before, before
+        old_manufacturer = db.get(Manufacturer, template.manufacturer_id) if template.manufacturer_id else None
+        before["manufacturer_name"] = old_manufacturer.name if old_manufacturer else None
+        manufacturer_id = change.data.manufacturer_id
+        manufacturer = old_manufacturer
+        if manufacturer_id != template.manufacturer_id:
+            manufacturer = lock_active_manufacturer(db, manufacturer_id) if manufacturer_id else None
+            if manufacturer_id and manufacturer is None:
+                outcome.status = "manufacturer_unavailable"
+                return outcome, before, before
         if change.data != TransceiverMetadata.model_validate(template):
             for field, value in change.data.model_dump().items():
                 setattr(template, field, value)
             template.metadata_revision = uuid4()
         outcome.metadata_revision = template.metadata_revision
         outcome.duplicate_name = duplicate_name(db, template)
-        return outcome, before, template_summary(template, source.id if source else None).model_dump(mode="json")
+        after = template_summary(template, source.id if source else None).model_dump(mode="json")
+        return outcome, before, after | {"manufacturer_name": manufacturer.name if manufacturer else None}
 
     draft = draft_for(db, template.id, lock=True)
     before = draft_document(draft, stored_port(db, draft)).model_dump(mode="json") if draft else None

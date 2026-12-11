@@ -1128,7 +1128,7 @@ def test_lifecycle_dependency_pages_include_draft_current_and_archived_history(e
         assert client.get(f"{PORT_LIST}/{uuid4()}/transceiver-uses").status_code == 404
 
 
-@pytest.mark.parametrize("prior", [None, "g2_0017", "g2_0018"], ids=["clean", "from-g2_0017", "from-g2_0018"])
+@pytest.mark.parametrize("prior", [None, "g2_0017", "g2_0018"])
 def test_transceiver_lifecycle_migrations(transceiver_db, prior):
     with corrective_database(transceiver_db[0]) as (isolated, changes):
         template, revision = uuid4(), uuid4()
@@ -1167,11 +1167,9 @@ def test_transceiver_lifecycle_migrations(transceiver_db, prior):
             if prior == "g2_0018":
                 tables += ("transceiver_templates",)
             before = catalog_snapshot(isolated, tables)
-        result = command("alembic", "upgrade", "head", changes=changes)
+        result = command("alembic", "upgrade", "g2_0019", changes=changes)
         assert result.returncode == 0, result.stderr
         assert scalar(isolated, "SELECT version_num FROM alembic_version") == "g2_0019"
-        result = command("alembic", "check", changes=changes)
-        assert result.returncode == 0, result.stderr
         if prior:
             assert scalar(isolated, "SELECT active AND lifecycle_revision IS NOT NULL FROM transceiver_templates WHERE id = :template",
                           **values)
