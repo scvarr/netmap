@@ -1,4 +1,5 @@
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import Integer, String, case, cast, func, literal_column, select, true
@@ -109,15 +110,28 @@ class OptionsPage(BaseModel):
     next_cursor: str | None
 
 
-def query_rows(db: Session, query: RowsQuery):
+def get_port_type(db: Session, port_type_id: UUID, *, workspace_id: UUID | None,
+                  lock: Literal["update", "share", "key_share"] | None = None) -> PortType | None:
+    statement = select(PortType).where(PortType.id == port_type_id, PortType.workspace_id == workspace_id)
+    if lock is not None:
+        statement = statement.with_for_update(read=lock != "update", key_share=lock == "key_share")
+        statement = statement.execution_options(populate_existing=True)
+    return db.scalar(statement)
+
+
+def query_rows(db: Session, query: RowsQuery, *, workspace_id: UUID | None):
     sort_column = natural_name(PortType) if query.sort == "name" else columns[query.sort]
     if query.sort == "state":
         sort_column = PortType.active.is_(False)
-    return named_catalog_page(db, PortType, tuple(query.conditions()), sort_column, query.direction, query.page, query.size)
+    return named_catalog_page(
+        db, PortType, tuple(query.conditions()), sort_column, query.direction, query.page, query.size,
+        scope=(PortType.workspace_id == workspace_id,),
+    )
 
 
 def named_catalog_page(db: Session, model: NamedCatalog, conditions, sort_column, direction: Direction,
-                       requested_page: int, size: int):
+                       requested_page: int, size: int, *, scope: tuple = ()):
+    conditions = (*scope, *conditions)
     counts = select(func.count().label("total")).select_from(model).where(*conditions).cte("counts")
     # One statement gives rows, total and page clamping a common MVCC snapshot.
     # Numeric pages permit arbitrary jumps without reading preceding pages over HTTP.
@@ -129,9 +143,9 @@ def named_catalog_page(db: Session, model: NamedCatalog, conditions, sort_column
     # Load metadata only for the bounded page. Detect duplicate names across the whole catalog.
     page = (select(model.id, model.name, sort_key).where(*conditions)
             .order_by(order(sort_key), order(model.id)).limit(size).offset(offset).cte("catalog_page"))
-    duplicate_names = (select(model.name).where(model.name.in_(select(page.c.name)))
+    duplicate_names = (select(model.name).where(*scope, model.name.in_(select(page.c.name)))
                        .group_by(model.name).having(func.count() > 1).cte("duplicate_names"))
-    has_any = select(model.id).exists()
+    has_any = select(model.id).where(*scope).exists()
     statement = (select(model, counts.c.total, page_number, has_any, duplicate_names.c.name)
                  .select_from(counts).outerjoin(page, true())
                  .outerjoin(model, model.id == page.c.id)
@@ -146,9 +160,9 @@ def named_catalog_page(db: Session, model: NamedCatalog, conditions, sort_column
     )
 
 
-def query_options(db: Session, query: OptionsQuery) -> OptionsPage:
+def query_options(db: Session, query: OptionsQuery, *, workspace_id: UUID | None) -> OptionsPage:
     field = columns[query.column]
-    conditions = list(query.conditions(query.column))
+    conditions = [PortType.workspace_id == workspace_id, *query.conditions(query.column)]
     if query.search.strip():
         label = case((PortType.active, "active"), else_="archived") if query.column == "state" else cast(field, String)
         conditions.append(label.icontains(query.search.strip(), autoescape=True))

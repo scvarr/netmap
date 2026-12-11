@@ -19,7 +19,9 @@ from app.library_models import (
     MountFamily, PortType, duplicate_name_identifier,
 )
 from app.mount_type_query import MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
-from app.port_type_query import NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, query_options, query_rows
+from app.port_type_query import (
+    NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, get_port_type, query_options, query_rows,
+)
 from app.transceiver_models import TransceiverDraft, TransceiverRevision, TransceiverTemplate
 from app.transceiver_query import (
     DefinitionKind, RowsQuery as TransceiverRowsQuery, TransceiverDependenciesPage, TransceiverOptionsPage,
@@ -33,6 +35,7 @@ from app.transceivers import (
     TransceiverOutcome, apply_transceiver_change, definition_in_use, draft_document,
     revision_document, revisions_for, template_summary,
 )
+from app.workspaces import PORT_TYPE_AUDIT_KIND, own_event
 
 router = APIRouter(prefix="/auth/library")
 AUDIT_KIND = "library_change"
@@ -307,9 +310,13 @@ def list_port_types(request: Request, source: Source, query: RowsQuery) -> PortT
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        rows, total, page, has_any, duplicate_names = query_rows(db, query)
-        return PortTypePage(items=[PortTypeDocument.model_validate(row) for row in rows],
-                            total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
+        return port_type_page(db, query, workspace_id=None)
+
+
+def port_type_page(db: Session, query: RowsQuery, *, workspace_id: UUID | None) -> PortTypePage:
+    rows, total, page, has_any, duplicate_names = query_rows(db, query, workspace_id=workspace_id)
+    return PortTypePage(items=[PortTypeDocument.model_validate(row) for row in rows],
+                        total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
 
 
 @router.post("/port-types/options")
@@ -317,7 +324,7 @@ def list_port_type_options(request: Request, source: Source, query: OptionsQuery
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        return query_options(db, query)
+        return query_options(db, query, workspace_id=None)
 
 
 @router.get("/port-types/{port_type_id}")
@@ -325,7 +332,7 @@ def read_port_type(request: Request, source: Source, port_type_id: UUID) -> Port
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        row = db.get(PortType, port_type_id)
+        row = get_port_type(db, port_type_id, workspace_id=None)
         if row is None:
             raise Denied("port_type_missing", 404, actor)
         return PortTypeDocument.model_validate(row)
@@ -419,12 +426,13 @@ def port_facts(row: PortType) -> dict:
     return PortTypeDocument.model_validate(row).model_dump(mode="json")
 
 
-def apply_port_change(db: Session, change: Create | Edit | Lifecycle) -> tuple[Outcome, dict | None, dict | None]:
+def apply_port_change(db: Session, change: Create | Edit | Lifecycle, *,
+                      workspace_id: UUID | None) -> tuple[Outcome, dict | None, dict | None]:
     if isinstance(change, Create):
-        row = PortType(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
+        row = PortType(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4(), workspace_id=workspace_id)
         db.add(row)
         return Outcome(status="applied", id=row.id, action=change.action), None, port_facts(row)
-    row = db.get(PortType, change.id, with_for_update=True)
+    row = get_port_type(db, change.id, workspace_id=workspace_id, lock="update")
     if row is None:
         return Outcome(status="missing_target"), None, None
     before = port_facts(row)
@@ -477,6 +485,9 @@ def record_library_change(
             if event.library_change["intent"] != intent:
                 raise Denied("intent_conflict", 409, actor)
             return recorded_outcome(event)
+        workspace_event = own_event(db, actor, change.operation_id)
+        if workspace_event is not None and workspace_event.kind == PORT_TYPE_AUDIT_KIND:
+            raise Denied("intent_conflict", 409, actor)
 
         if isinstance(change, Assign):
             outcome, before, after = apply_assignment(db, change)
@@ -493,7 +504,7 @@ def record_library_change(
         elif catalog is not None:
             outcome, before, after = apply_mount_change(db, MOUNT_MODELS[catalog], change)
         else:
-            outcome, before, after = apply_port_change(db, change)
+            outcome, before, after = apply_port_change(db, change, workspace_id=None)
         target = change.group_id if isinstance(change, Assign) else getattr(change, "id", outcome.id)
         db.add(SecurityEvent(
             at=now(), kind=AUDIT_KIND, actor_id=actor.user.id, subject_id=target,
@@ -875,7 +886,7 @@ class TransceiverSelectorPage(BaseModel):
 def transceiver_definition_query(model):
     if model is PortType:
         return select(model.id, model.name, model.active, model.medium, model.members,
-                      port_display_identifier().label("display_identifier"))
+                      port_display_identifier().label("display_identifier")).where(model.workspace_id.is_(None))
     return select(model.id, model.name, model.active,
                   duplicate_name_identifier(model.__table__).label("display_identifier"))
 
@@ -1137,8 +1148,11 @@ def read_definition_transceivers(
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        model = PortType if kind == "port-types" else ModulePortType
-        if db.get(model, definition_id, with_for_update={"read": True, "key_share": True}) is None:
+        if kind == "port-types":
+            definition = get_port_type(db, definition_id, workspace_id=None, lock="key_share")
+        else:
+            definition = db.get(ModulePortType, definition_id, with_for_update={"read": True, "key_share": True})
+        if definition is None:
             raise Denied("record_missing", 404, actor)
         return transceiver_use_page(db, kind, definition_id, construction_cursor(cursor, actor))
 

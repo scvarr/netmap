@@ -2,7 +2,9 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, Uuid, case, cast, func, select
+from sqlalchemy import (
+    CheckConstraint, Computed, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, Uuid, case, cast, func, select,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
@@ -35,9 +37,9 @@ class PortType(Base):
         CheckConstraint("medium IN ('COPPER', 'FIBER')", name="ck_port_type_medium"),
         CheckConstraint("cardinality(members) > 0", name="ck_port_type_members"),
         CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_port_type_color"),
-        UniqueConstraint("id", "structure_id", name="uq_port_type_structure"),
-        Index("ix_port_type_name", "name", "id"),
-        Index("ix_port_type_state_name", "active", "name", "id"),
+        UniqueConstraint("id", "structure_id", "shared", name="uq_port_type_owned_structure"),
+        Index("ix_port_type_owner_name", "workspace_id", "name", "id"),
+        Index("ix_port_type_owner_state_name", "workspace_id", "active", "name", "id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -49,6 +51,10 @@ class PortType(Base):
     active: Mapped[bool] = mapped_column(default=True)
     revision: Mapped[UUID] = mapped_column(default=uuid4)
     structure_id: Mapped[UUID] = mapped_column(server_default=func.gen_random_uuid())
+    workspace_id: Mapped[UUID | None] = mapped_column(ForeignKey(
+        "network_workspaces.id", name="fk_port_type_workspace", onupdate="RESTRICT", ondelete="RESTRICT",
+    ))
+    shared: Mapped[bool] = mapped_column(Computed("workspace_id IS NULL", persisted=True))
 
     @property
     def cardinality(self) -> int:
@@ -101,9 +107,11 @@ class MountFamily(Base):
     revision: Mapped[UUID] = mapped_column(default=uuid4)
 
 
-def duplicate_name_identifier(table, *, facts=None):
+def duplicate_name_identifier(table, *, facts=None, peer_scope=None):
     peer = table.alias("catalog_name_peer")
     peers = select(peer.c.id).where(peer.c.name == table.c.name, peer.c.id != table.c.id).correlate(table)
+    if peer_scope is not None:
+        peers = peers.where(peer_scope(peer))
     if facts is not None:
         peers = peers.where(*(left.is_not_distinct_from(right) for left, right in zip(facts(peer), facts(table))))
     identity = cast(table.c.id, String)

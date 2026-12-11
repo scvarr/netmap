@@ -64,7 +64,7 @@ def failing_audit(engine, kind):
     assert kind in {
         "admin_bootstrapped", "admin_password_reset", "password_changed", "login_succeeded", "logout",
         "auth_policy_change", "local_administration", "workspace_metadata", "workspace_access", "workspace_lifecycle",
-        "library_change", "library_seeded",
+        "library_change", "library_seeded", "workspace_port_type",
     }
     execute(engine, f"""
         CREATE FUNCTION integration_reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -110,7 +110,7 @@ def deployed():
         with ThreadPoolExecutor(max_workers=3) as pool:
             reports = list(pool.map(lambda _: command("alembic", "upgrade", "head"), range(3)))
         assert all(report.returncode == 0 for report in reports), [report.stderr for report in reports]
-        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0017"
+        assert scalar(engine, "SELECT version_num FROM alembic_version") == "g2_0022"
         assert scalar(engine, "SELECT count(*) FROM port_types") == 77
         assert event_count(engine, "library_seeded") == 2
         with engine.connect() as conn:

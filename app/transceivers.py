@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.auth_routes import Confirmation
 from app.library_models import Manufacturer, ModulePortType, PortType
-from app.port_type_query import NAME_LIMIT
+from app.port_type_query import NAME_LIMIT, get_port_type
 from app.transceiver_models import TransceiverDraft, TransceiverRevision, TransceiverTemplate
 
 CONNECTION_POINT = "CONNECTION_POINT"
@@ -211,6 +211,8 @@ def draft_for(db: Session, template_id: UUID, *, lock: bool = False) -> Transcei
 
 def definition_in_use(db: Session, definition: PortType | ModulePortType) -> bool:
     if isinstance(definition, PortType):
+        if definition.workspace_id is not None:
+            return False  # Transceivers can only reference shared definitions.
         draft_ref, revision_ref = TransceiverDraft.port_type_id, TransceiverRevision.port_type_id
     else:
         draft_ref, revision_ref = TransceiverDraft.module_port_type_id, TransceiverRevision.module_port_type_id
@@ -239,7 +241,7 @@ def construction_document(row: TransceiverDraft | TransceiverRevision, port: Por
 
 
 def stored_port(db: Session, row: TransceiverDraft | TransceiverRevision) -> PortType | None:
-    return db.get(PortType, row.port_type_id) if row.port_type_id is not None else None
+    return get_port_type(db, row.port_type_id, workspace_id=None) if row.port_type_id is not None else None
 
 
 def draft_document(draft: TransceiverDraft, port: PortFacts | None) -> DraftDocument:
@@ -278,7 +280,7 @@ def start_draft(db: Session, template_id: UUID, source: TransceiverRevision | No
 
 def dependencies(db: Session, data: TransceiverConstructionInput | TransceiverDraft):
     # Lock exact definitions in the same order as the publication guard.
-    port = (db.get(PortType, data.port_type_id, with_for_update={"read": True}, populate_existing=True)
+    port = (get_port_type(db, data.port_type_id, workspace_id=None, lock="share")
             if data.port_type_id else None)
     mount = (db.get(ModulePortType, data.module_port_type_id, with_for_update={"read": True}, populate_existing=True)
              if data.module_port_type_id else None)
@@ -487,7 +489,7 @@ def apply_transceiver_change(
         before = {"current_revision_id": str(source.id) if source else None, "draft": before}
         after = {
             "template": template_summary(template, revision.id).model_dump(mode="json"),
-            "revision": revision_document(revision, db.get(PortType, revision.port_type_id)).model_dump(mode="json"),
+            "revision": revision_document(revision, stored_port(db, revision)).model_dump(mode="json"),
             "draft": None,
         }
         return outcome, before, after

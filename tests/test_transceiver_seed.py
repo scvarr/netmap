@@ -81,14 +81,14 @@ def assert_seed(db, *, skip=(), skip_makers=(), user_ids=()):
         assert set(actual_ids) == {row[0] for row in expected} | set(user_ids)
 
 
-def migrate(env, target="head"):
+def migrate(env, target):
     result = command("alembic", "upgrade", target, changes=env)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_clean_install_seed_and_ordinary_lifecycle(transceiver_db, monkeypatch):
     db, env = transceiver_db
-    assert scalar(db, "SELECT version_num FROM alembic_version") == "g2_0021"
+    assert scalar(db, "SELECT version_num FROM alembic_version") == "g2_0022"
     assert_seed(db)
     assert scalar(db, "SELECT count(*) FROM manufacturers") == 4
     assert scalar(db, "SELECT count(*) FROM security_audit WHERE library_operation_id IS NOT NULL") == 0
@@ -123,7 +123,7 @@ def test_clean_install_seed_and_ordinary_lifecycle(transceiver_db, monkeypatch):
         assert client.get(f"{TEMPLATES}/{identifier}").status_code == 404
 
     assert admin("bootstrap", changes=env) == "ready"
-    migrate(env)
+    migrate(env, "head")
     assert_seed(db, skip=(1,))
     assert scalar(db, "SELECT id FROM transceiver_template_identities WHERE id = :id", id=identifier) == UUID(identifier)
 
@@ -170,7 +170,7 @@ def test_upgrade_preserves_user_rows_and_uses_exact_compatible_dependencies(tran
         user_template = scalar(db, "SELECT to_jsonb(t) FROM transceiver_templates t WHERE id = :id", id=template)
         preserved = ("port_types", "module_port_types", "transceiver_drafts", "security_audit")
         snapshot = catalog_snapshot(db, preserved)
-        migrate(env)
+        migrate(env, "g2_0021")
         assert_seed(db, skip=skip, user_ids=(template,))
         assert catalog_snapshot(db, preserved) == snapshot
         assert scalar(db, "SELECT to_jsonb(m) FROM manufacturers m WHERE id = :id", id=maker) == user_maker
@@ -216,7 +216,7 @@ def test_upgrade_skips_occupied_manufacturer_and_template_identities(transceiver
         active = scalar(db, "SELECT to_jsonb(m) FROM manufacturers m WHERE id = :id", id=active_id)
         archived = scalar(db, "SELECT to_jsonb(m) FROM manufacturers m WHERE id = :id", id=archived_id)
         user_template = scalar(db, "SELECT to_jsonb(t) FROM transceiver_templates t WHERE id = :id", id=occupied)
-        migrate(env)
+        migrate(env, "g2_0021")
         assert_seed(db, skip=(1, 2, 3), skip_makers=("Huawei", "Lenovo"), user_ids=(occupied,))
         assert scalar(db, "SELECT to_jsonb(m) FROM manufacturers m WHERE id = :id", id=active_id) == active
         assert scalar(db, "SELECT to_jsonb(m) FROM manufacturers m WHERE id = :id", id=archived_id) == archived

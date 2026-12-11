@@ -1,7 +1,7 @@
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Index, String, Text, UniqueConstraint,
+    BigInteger, CheckConstraint, Computed, Float, ForeignKey, ForeignKeyConstraint, Index, String, Text, UniqueConstraint,
     text, true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -38,6 +38,9 @@ class TransceiverTemplate(Base):
 
 
 class TransceiverConstruction:
+    port_type_shared: Mapped[bool | None] = mapped_column(
+        Computed("CASE WHEN port_type_id IS NOT NULL THEN true END", persisted=True),
+    )
     fiber_type: Mapped[str | None] = mapped_column(String(2))
     speed_mbps: Mapped[float | None] = mapped_column(Float)
     reach_m: Mapped[float | None] = mapped_column(Float)
@@ -49,7 +52,8 @@ class TransceiverConstruction:
 def construction_constraints(kind: str) -> tuple:
     return (
         ForeignKeyConstraint(
-            ["port_type_id", "port_structure_id"], ["port_types.id", "port_types.structure_id"],
+            ["port_type_id", "port_structure_id", "port_type_shared"],
+            ["port_types.id", "port_types.structure_id", "port_types.shared"],
             name=f"fk_transceiver_{kind}_port_structure", match="FULL", onupdate="RESTRICT", ondelete="RESTRICT",
         ),
         CheckConstraint("fiber_type IN ('SM', 'MM')", name=f"ck_transceiver_{kind}_fiber_type"),
