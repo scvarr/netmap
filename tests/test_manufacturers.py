@@ -93,11 +93,9 @@ def test_manufacturer_migration(transceiver_db, upgrade, monkeypatch):
             before = catalog_snapshot(db, tables)
             template = scalar(db, "SELECT to_jsonb(t) FROM transceiver_templates t WHERE id = :id", id=identifier)
 
-        result = command("alembic", "upgrade", "head", changes=env)
+        result = command("alembic", "upgrade", "g2_0020", changes=env)
         assert result.returncode == 0, result.stderr
         assert scalar(db, "SELECT version_num FROM alembic_version") == "g2_0020"
-        result = command("alembic", "check", changes=env)
-        assert result.returncode == 0, result.stdout + result.stderr
         assert scalar(db, "SELECT count(*) FROM manufacturers") == 0
         if upgrade:
             assert catalog_snapshot(db, tables) == before

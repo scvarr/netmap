@@ -162,7 +162,8 @@ def test_transceiver_library_pages_facets_and_effective_construction(engine):
         assert last["page"] == 3 and len(last["items"]) == 5
         all_ids = [item["id"] for item in large["items"] + last["items"]]
         assert sorted(set(all_ids)) == all_ids
-        assert query(q="", size=100)["items"] == large["items"]
+        draft_states = {"state": {"mode": "include", "values": ["published_with_draft", "draft"]}}
+        assert query(q="", size=100, filters=draft_states)["items"] == large["items"]
         assert query(direction="desc")["items"][0]["id"] == all_ids[-1]
         assert query(q=unpublished)["items"][0]["id"] == unpublished
 
