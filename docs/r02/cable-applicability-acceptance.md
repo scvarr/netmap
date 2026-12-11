@@ -3,7 +3,7 @@
 > Исторический документ. Corrective 01 заменяет первоначальный контракт применимости.
 
 База `781d4b06e1778b2f9ce05224c2eabc9e131bae94`.
-[Согласованный контракт](https://github.com/scvarr/netmap/blob/41f05252e0bfe7e5c77a490740d5f7ad4514c2be/docs/r02/02d-cable-applicability.md) · [Начальные разрешения и источники](cable-applicability-presets.md) · [CA-13](../contracts/03-catalogs.md#ca-13--применимость-семейств-кабелей)
+[Согласованный контракт](https://github.com/scvarr/netmap/blob/41f05252e0bfe7e5c77a490740d5f7ad4514c2be/docs/r02/02d-cable-applicability.md) · [Начальные разрешения и источники](cable-applicability-presets.md) · [Действующий CA-13](../contracts/03-catalogs.md#ca-13--проверка-физической-линии)
 
 | ID | Проверка |
 | --- | --- |

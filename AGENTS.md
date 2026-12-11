@@ -66,6 +66,25 @@ history beginning at `g2_0001`. Run Compose explicitly with
 `-p netmap-g2`. Applied G2 revisions follow the forward-migration rule.
 Data transfer from G1 is outside R01-00.
 
+## Docker resource cleanup (FN-065)
+
+- Before each new milestone, inventory Compose projects with
+  `docker compose ls --all`, including stopped projects. Inventory containers,
+  networks, volumes and images, and record disk usage with `docker system df`.
+- Remove only disposable NetMap resources from completed checks whose ownership
+  and lack of remaining need are confirmed. Verify provenance using labels,
+  Compose configuration or check records, and inspect mounts, network
+  attachments and image references, including those of stopped containers.
+  Delete temporary volumes and images only when no retained environment uses
+  or needs them. Clean build cache only with evidence of isolation or ownership.
+- After checks, remove the disposable resources created for them unless needed
+  for acceptance. Protect `netmap`, `netmap-g2`, other projects, persistent
+  operational data, shared resources and resources of uncertain ownership.
+- Never run global prune or remove resources solely by name or `exited` status.
+  Never run `down --volumes` without verifying every affected volume.
+- Recheck the inventory and disk usage after cleanup. Report what was removed
+  and what was retained, why, and the measured change in space usage.
+
 ## Testing workflow
 
 - Use targeted tests for the affected behavioural contract by default during
