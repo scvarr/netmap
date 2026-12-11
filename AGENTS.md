@@ -30,6 +30,10 @@ Permanent NetMap rules:
 - Canonical topology is the runtime source of truth; presentation is not
   topology evidence. Blueprint and Port Block are authoring/provenance/
   presentation constructs, not canonical topology entities.
+- DECIDED TARGET: each Workspace and the shared library own closed domain
+  graphs. Live domain references resolve only within their owner. Definitions
+  cross ownership boundaries by independent copy; provenance is historical.
+  Workspace autonomy is logical within one application and database.
 - Identity never depends on labels, numbering, coordinates, layout/order, or
   presentation. Immutable versions remain immutable.
 - Give each operational parameter one typed source with an owner, default,
