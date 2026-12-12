@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -26,6 +26,7 @@ NamedCatalog = (
     type[PortType] | type[ModuleBayType] | type[ModulePortType] | type[MountFamily] | type[FormFactor]
     | type[LocationType] | type[Manufacturer]
 )
+OwnedDefinition = TypeVar("OwnedDefinition", bound=PortType | ModulePortType | ModuleBayType | LocationType | Manufacturer)
 
 
 def natural_name(model: NamedCatalog | type[TransceiverTemplate]):
@@ -112,7 +113,14 @@ class OptionsPage(BaseModel):
 
 def get_port_type(db: Session, port_type_id: UUID, *, workspace_id: UUID | None,
                   lock: Literal["update", "share", "key_share"] | None = None) -> PortType | None:
-    statement = select(PortType).where(PortType.id == port_type_id, PortType.workspace_id == workspace_id)
+    return get_owned_definition(db, PortType, port_type_id, workspace_id=workspace_id, lock=lock)
+
+
+def get_owned_definition(
+    db: Session, model: type[OwnedDefinition], identifier: UUID, *, workspace_id: UUID | None,
+    lock: Literal["update", "share", "key_share"] | None = None,
+) -> OwnedDefinition | None:
+    statement = select(model).where(model.id == identifier, model.workspace_id == workspace_id)
     if lock is not None:
         statement = statement.with_for_update(read=lock != "update", key_share=lock == "key_share")
         statement = statement.execution_options(populate_existing=True)

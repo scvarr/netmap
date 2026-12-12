@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.auth_routes import Confirmation
 from app.library_models import Manufacturer, ModulePortType, PortType
-from app.port_type_query import NAME_LIMIT, get_port_type
+from app.port_type_query import NAME_LIMIT, get_owned_definition, get_port_type
 from app.transceiver_models import TransceiverDraft, TransceiverRevision, TransceiverTemplate
 
 CONNECTION_POINT = "CONNECTION_POINT"
@@ -210,9 +210,9 @@ def draft_for(db: Session, template_id: UUID, *, lock: bool = False) -> Transcei
 
 
 def definition_in_use(db: Session, definition: PortType | ModulePortType) -> bool:
+    if definition.workspace_id is not None:
+        return False  # Transceivers can only reference shared definitions.
     if isinstance(definition, PortType):
-        if definition.workspace_id is not None:
-            return False  # Transceivers can only reference shared definitions.
         draft_ref, revision_ref = TransceiverDraft.port_type_id, TransceiverRevision.port_type_id
     else:
         draft_ref, revision_ref = TransceiverDraft.module_port_type_id, TransceiverRevision.module_port_type_id
@@ -282,7 +282,7 @@ def dependencies(db: Session, data: TransceiverConstructionInput | TransceiverDr
     # Lock exact definitions in the same order as the publication guard.
     port = (get_port_type(db, data.port_type_id, workspace_id=None, lock="share")
             if data.port_type_id else None)
-    mount = (db.get(ModulePortType, data.module_port_type_id, with_for_update={"read": True}, populate_existing=True)
+    mount = (get_owned_definition(db, ModulePortType, data.module_port_type_id, workspace_id=None, lock="share")
              if data.module_port_type_id else None)
     return port, mount
 
@@ -345,7 +345,7 @@ def lock_active_manufacturer(db: Session, manufacturer_id: UUID) -> Manufacturer
     # FOR SHARE serializes assignment with both archive and delete, while
     # allowing concurrent assignments to the same active manufacturer.
     return db.scalar(select(Manufacturer).where(
-        Manufacturer.id == manufacturer_id, Manufacturer.active,
+        Manufacturer.id == manufacturer_id, Manufacturer.workspace_id.is_(None), Manufacturer.active,
     ).with_for_update(read=True))
 
 
@@ -423,7 +423,8 @@ def apply_transceiver_change(
         if template.metadata_revision != change.expected_revision:
             outcome.status = "revision_conflict"
             return outcome, before, before
-        old_manufacturer = db.get(Manufacturer, template.manufacturer_id) if template.manufacturer_id else None
+        old_manufacturer = (get_owned_definition(db, Manufacturer, template.manufacturer_id, workspace_id=None)
+                            if template.manufacturer_id else None)
         before["manufacturer_name"] = old_manufacturer.name if old_manufacturer else None
         manufacturer_id = change.data.manufacturer_id
         manufacturer = old_manufacturer

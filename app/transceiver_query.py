@@ -6,7 +6,7 @@ from sqlalchemy import String, Uuid, case, cast, func, literal, or_, select, tru
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
-from app.library_models import Manufacturer, ModulePortType, PortType, duplicate_name_identifier
+from app.library_models import Manufacturer, ModulePortType, PortType, duplicate_name_identifier, owned_name_identifier
 from app.port_type_query import Direction, OPTION_SIZE, PAGE_SIZES, Selection, Value, natural_name
 from app.transceiver_models import TransceiverDraft as Draft, TransceiverRevision as Revision
 from app.transceiver_models import TransceiverTemplate as Template
@@ -167,8 +167,9 @@ def construction_rows(templates, current, match, *, sort_key=None):
         case((templates.c.active.is_(False), "archived"), (current.c.id.is_(None), "draft"), (Draft.id.is_(None), "published"),
              else_="published_with_draft").label("state"),
     ).select_from(templates).outerjoin(current, match).outerjoin(Draft, Draft.template_id == templates.c.id)
-        .outerjoin(Manufacturer, Manufacturer.id == templates.c.manufacturer_id)
-        .outerjoin(ModulePortType, ModulePortType.id == effective(current.c.module_port_type_id, Draft.module_port_type_id))
+        .outerjoin(Manufacturer, (Manufacturer.id == templates.c.manufacturer_id) & Manufacturer.workspace_id.is_(None))
+        .outerjoin(ModulePortType, (ModulePortType.id == effective(current.c.module_port_type_id, Draft.module_port_type_id))
+                   & ModulePortType.workspace_id.is_(None))
         .outerjoin(PortType, (PortType.id == effective(current.c.port_type_id, Draft.port_type_id))
                    & PortType.workspace_id.is_(None)))
     return statement.add_columns(sort_key) if sort_key is not None else statement
@@ -220,7 +221,7 @@ def transceiver_rows(db: Session, query: RowsQuery) -> TransceiverPage:
             templates = templates.add_columns(natural_name(Template).label("natural_name"))
         if query.sort == "manufacturer":
             templates = templates.add_columns(Manufacturer.name.label("manufacturer")).outerjoin(
-                Manufacturer, Manufacturer.id == Template.manufacturer_id,
+                Manufacturer, (Manufacturer.id == Template.manufacturer_id) & Manufacturer.workspace_id.is_(None),
             )
         metadata = templates.subquery("templates")
         rows = select(metadata).where(*conditions(metadata, query)).subquery("filtered_metadata")
@@ -251,13 +252,13 @@ def transceiver_rows(db: Session, query: RowsQuery) -> TransceiverPage:
         page, counts.c.total, page_number.label("page"), has_any,
         duplicate_name_identifier(Template.__table__).is_not(None).label("duplicate_name"),
         template_display_identifier().label("display_identifier"),
-        duplicate_name_identifier(ModulePortType.__table__).label("mount_identifier"),
-        duplicate_name_identifier(Manufacturer.__table__).label("manufacturer_identifier"),
+        owned_name_identifier(ModulePortType.__table__).label("mount_identifier"),
+        owned_name_identifier(Manufacturer.__table__).label("manufacturer_identifier"),
         port_display_identifier().label("port_identifier"),
     ).select_from(counts).outerjoin(page, true()).outerjoin(Template, Template.id == page.c.id)
-        .outerjoin(ModulePortType, ModulePortType.id == page.c.mount_id)
+        .outerjoin(ModulePortType, (ModulePortType.id == page.c.mount_id) & ModulePortType.workspace_id.is_(None))
         .outerjoin(PortType, (PortType.id == page.c.port_id) & PortType.workspace_id.is_(None))
-        .outerjoin(Manufacturer, Manufacturer.id == page.c.manufacturer_id)
+        .outerjoin(Manufacturer, (Manufacturer.id == page.c.manufacturer_id) & Manufacturer.workspace_id.is_(None))
         .order_by(*ordering(page.c))).mappings().all()
     return TransceiverPage(items=[TransceiverRow.model_validate(row) for row in result if row["id"] is not None],
                            total=result[0]["total"], page=result[0]["page"], size=query.size,
@@ -292,10 +293,12 @@ def transceiver_options(db: Session, query: TransceiverOptionsQuery) -> Transcei
             labels = select(
                 PortType.id, PortType.name, port_display_identifier().label("display_identifier"),
                 PortType.medium, func.cardinality(PortType.members).label("cardinality"),
-            ).where(PortType.workspace_id.is_(None))
+            )
         else:
-            labels = select(model.id, model.name, duplicate_name_identifier(model.__table__).label("display_identifier"))
-        labels = labels.where(or_(model.id.in_(ids), model.id.in_(selected_ids))).subquery("labels")
+            labels = select(model.id, model.name, owned_name_identifier(model.__table__).label("display_identifier"))
+        labels = labels.where(
+            model.workspace_id.is_(None), or_(model.id.in_(ids), model.id.in_(selected_ids)),
+        ).subquery("labels")
         statement = summary.add_columns(select(func.json_agg(labels.table_valued())).scalar_subquery().label("labels"))
     found = db.execute(statement).one()
     keys = found._mapping["values"] or []
@@ -344,9 +347,9 @@ def transceiver_dependency_page(db: Session, template_id: UUID,
         port_display_identifier().label("port_identifier"), PortType.medium, func.cardinality(PortType.members).label("cardinality"),
         ModulePortType.id.label("mount_id"), ModulePortType.name.label("mount_name"),
         ModulePortType.active.label("mount_active"),
-        duplicate_name_identifier(ModulePortType.__table__).label("mount_identifier"),
+        owned_name_identifier(ModulePortType.__table__).label("mount_identifier"),
     ).outerjoin(PortType, (PortType.id == page.c.port_type_id) & PortType.workspace_id.is_(None)).outerjoin(
-        ModulePortType, ModulePortType.id == page.c.module_port_type_id,
+        ModulePortType, (ModulePortType.id == page.c.module_port_type_id) & ModulePortType.workspace_id.is_(None),
     )
     rows = db.execute(query).mappings().all()
     items = []

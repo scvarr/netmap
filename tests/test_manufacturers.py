@@ -1,5 +1,6 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from threading import Event
 from uuid import UUID, uuid4
 
@@ -216,7 +217,8 @@ def test_assignment_serializes_with_manufacturer_lifecycle(engine, action, assig
                 assert release.wait(5)
             return result
 
-    operations = ((apply_transceiver_change, assign), (apply_manufacturer_change, lifecycle))
+    operations = ((apply_transceiver_change, assign),
+                  (partial(apply_manufacturer_change, workspace_id=None), lifecycle))
     first, second = operations if assign_first else operations[::-1]
     with ThreadPoolExecutor(max_workers=2) as pool:
         first_result = pool.submit(apply, *first, True)

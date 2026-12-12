@@ -21,6 +21,10 @@ class TransceiverTemplate(Base):
     __tablename__ = "transceiver_templates"
     __table_args__ = (
         CheckConstraint("length(btrim(name)) > 0", name="ck_transceiver_template_name"),
+        ForeignKeyConstraint(
+            ["manufacturer_id", "manufacturer_shared"], ["manufacturers.id", "manufacturers.shared"],
+            name="fk_transceiver_template_manufacturer", match="FULL", onupdate="RESTRICT", ondelete="RESTRICT",
+        ),
         Index("ix_transceiver_template_name", "name"),
         Index("ix_transceiver_template_manufacturer", "manufacturer_id", "id"),
     )
@@ -28,9 +32,10 @@ class TransceiverTemplate(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(255))
     model: Mapped[str | None] = mapped_column(String(255))
-    manufacturer_id: Mapped[UUID | None] = mapped_column(ForeignKey(
-        "manufacturers.id", name="fk_transceiver_template_manufacturer", ondelete="RESTRICT",
-    ))
+    manufacturer_id: Mapped[UUID | None]
+    manufacturer_shared: Mapped[bool | None] = mapped_column(
+        Computed("CASE WHEN (manufacturer_id IS NOT NULL) THEN true ELSE NULL::boolean END", persisted=True),
+    )
     description: Mapped[str | None] = mapped_column(Text)
     metadata_revision: Mapped[UUID] = mapped_column(default=uuid4)
     active: Mapped[bool] = mapped_column(server_default=true())
@@ -40,6 +45,9 @@ class TransceiverTemplate(Base):
 class TransceiverConstruction:
     port_type_shared: Mapped[bool | None] = mapped_column(
         Computed("CASE WHEN port_type_id IS NOT NULL THEN true END", persisted=True),
+    )
+    module_port_type_shared: Mapped[bool | None] = mapped_column(
+        Computed("CASE WHEN (module_port_type_id IS NOT NULL) THEN true ELSE NULL::boolean END", persisted=True),
     )
     fiber_type: Mapped[str | None] = mapped_column(String(2))
     speed_mbps: Mapped[float | None] = mapped_column(Float)
@@ -55,6 +63,10 @@ def construction_constraints(kind: str) -> tuple:
             ["port_type_id", "port_structure_id", "port_type_shared"],
             ["port_types.id", "port_types.structure_id", "port_types.shared"],
             name=f"fk_transceiver_{kind}_port_structure", match="FULL", onupdate="RESTRICT", ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["module_port_type_id", "module_port_type_shared"], ["module_port_types.id", "module_port_types.shared"],
+            name=f"fk_transceiver_{kind}_module_port_type", match="FULL", onupdate="RESTRICT", ondelete="RESTRICT",
         ),
         CheckConstraint("fiber_type IN ('SM', 'MM')", name=f"ck_transceiver_{kind}_fiber_type"),
         *(CheckConstraint(f"{field} > 0 AND {field} < 'Infinity'::double precision",
@@ -76,7 +88,7 @@ class TransceiverRevision(TransceiverConstruction, Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     template_id: Mapped[UUID] = mapped_column(ForeignKey("transceiver_templates.id", ondelete="CASCADE"))
     number: Mapped[int] = mapped_column(BigInteger)
-    module_port_type_id: Mapped[UUID] = mapped_column(ForeignKey("module_port_types.id", ondelete="RESTRICT"))
+    module_port_type_id: Mapped[UUID]
     port_type_id: Mapped[UUID]
     port_structure_id: Mapped[UUID]
     endpoint_id: Mapped[UUID]
@@ -100,7 +112,7 @@ class TransceiverDraft(TransceiverConstruction, Base):
     source_revision_id: Mapped[UUID | None]
     generation: Mapped[int] = mapped_column(BigInteger)
     check_id: Mapped[UUID | None]
-    module_port_type_id: Mapped[UUID | None] = mapped_column(ForeignKey("module_port_types.id", ondelete="RESTRICT"))
+    module_port_type_id: Mapped[UUID | None]
     port_type_id: Mapped[UUID | None]
     port_structure_id: Mapped[UUID | None]
     endpoint_id: Mapped[UUID | None]

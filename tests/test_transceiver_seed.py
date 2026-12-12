@@ -88,7 +88,7 @@ def migrate(env, target):
 
 def test_clean_install_seed_and_ordinary_lifecycle(transceiver_db, monkeypatch):
     db, env = transceiver_db
-    assert scalar(db, "SELECT version_num FROM alembic_version") == "g2_0022"
+    assert scalar(db, "SELECT version_num FROM alembic_version") == "g2_0023"
     assert_seed(db)
     assert scalar(db, "SELECT count(*) FROM manufacturers") == 4
     assert scalar(db, "SELECT count(*) FROM security_audit WHERE library_operation_id IS NOT NULL") == 0

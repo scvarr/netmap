@@ -19,6 +19,7 @@ router = APIRouter(prefix="/auth/workspaces")
 AUDIT_KIND = "workspace_metadata"
 LIFECYCLE_AUDIT_KIND = "workspace_lifecycle"
 PORT_TYPE_AUDIT_KIND = "workspace_port_type"
+CATALOG_AUDIT_KIND = "workspace_catalog"
 OPEN_WORKSPACES_BATCH_LIMIT = 50
 LifecycleAction = Literal["archive", "restore"]
 StateFilter = Literal["active", "archived", "all"]

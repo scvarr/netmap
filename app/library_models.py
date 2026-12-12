@@ -3,7 +3,8 @@ from enum import StrEnum
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
-    CheckConstraint, Computed, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, Uuid, case, cast, func, select,
+    CheckConstraint, Computed, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, Uuid, case, cast, func, or_,
+    select,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
@@ -65,8 +66,9 @@ class ModulePortType(Base):
     __tablename__ = "module_port_types"
     __table_args__ = (
         CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_module_port_type_color"),
-        Index("ix_module_port_type_name", "name", "id"),
-        Index("ix_module_port_type_state_name", "active", "name", "id"),
+        Index("ix_module_port_type_owner_name", "workspace_id", "name", "id"),
+        Index("ix_module_port_type_owner_state_name", "workspace_id", "active", "name", "id"),
+        UniqueConstraint("id", "shared", name="uq_module_port_type_owned"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -75,14 +77,18 @@ class ModulePortType(Base):
     color: Mapped[str] = mapped_column(String(7))
     active: Mapped[bool] = mapped_column(default=True)
     revision: Mapped[UUID] = mapped_column(default=uuid4)
+    workspace_id: Mapped[UUID | None] = mapped_column(ForeignKey(
+        "network_workspaces.id", name="fk_module_port_type_workspace", onupdate="RESTRICT", ondelete="RESTRICT",
+    ))
+    shared: Mapped[bool] = mapped_column(Computed("workspace_id IS NULL", persisted=True))
 
 
 class ModuleBayType(Base):
     __tablename__ = "module_bay_types"
     __table_args__ = (
         CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_module_bay_type_color"),
-        Index("ix_module_bay_type_name", "name", "id"),
-        Index("ix_module_bay_type_state_name", "active", "name", "id"),
+        Index("ix_module_bay_type_owner_name", "workspace_id", "name", "id"),
+        Index("ix_module_bay_type_owner_state_name", "workspace_id", "active", "name", "id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -91,6 +97,9 @@ class ModuleBayType(Base):
     color: Mapped[str] = mapped_column(String(7))
     active: Mapped[bool] = mapped_column(default=True)
     revision: Mapped[UUID] = mapped_column(default=uuid4)
+    workspace_id: Mapped[UUID | None] = mapped_column(ForeignKey(
+        "network_workspaces.id", name="fk_module_bay_type_workspace", onupdate="RESTRICT", ondelete="RESTRICT",
+    ))
 
 
 class MountFamily(Base):
@@ -124,6 +133,15 @@ def duplicate_name_identifier(table, *, facts=None, peer_scope=None):
     return case((prefix_peer.exists(), identity), (peers.exists(), prefix))
 
 
+def owned_name_identifier(table):
+    return duplicate_name_identifier(
+        table, peer_scope=lambda peer: or_(
+            peer.c.workspace_id == table.c.workspace_id,
+            peer.c.workspace_id.is_(None) & table.c.workspace_id.is_(None),
+        ),
+    )
+
+
 MountFamily.display_identifier = column_property(duplicate_name_identifier(MountFamily.__table__))
 
 
@@ -131,8 +149,9 @@ class Manufacturer(Base):
     __tablename__ = "manufacturers"
     __table_args__ = (
         CheckConstraint("length(btrim(name)) > 0", name="ck_manufacturer_name"),
-        Index("ix_manufacturer_name", "name", "id"),
-        Index("ix_manufacturer_state_name", "active", "name", "id"),
+        Index("ix_manufacturer_owner_name", "workspace_id", "name", "id"),
+        Index("ix_manufacturer_owner_state_name", "workspace_id", "active", "name", "id"),
+        UniqueConstraint("id", "shared", name="uq_manufacturer_owned"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -140,9 +159,13 @@ class Manufacturer(Base):
     description: Mapped[str | None] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(default=True)
     revision: Mapped[UUID] = mapped_column(default=uuid4)
+    workspace_id: Mapped[UUID | None] = mapped_column(ForeignKey(
+        "network_workspaces.id", name="fk_manufacturer_workspace", onupdate="RESTRICT", ondelete="RESTRICT",
+    ))
+    shared: Mapped[bool] = mapped_column(Computed("workspace_id IS NULL", persisted=True))
 
 
-Manufacturer.display_identifier = column_property(duplicate_name_identifier(Manufacturer.__table__))
+Manufacturer.display_identifier = column_property(owned_name_identifier(Manufacturer.__table__))
 
 
 class FormFactor(Base):
@@ -179,8 +202,8 @@ class LocationType(Base):
     __tablename__ = "location_types"
     __table_args__ = (
         CheckConstraint("color ~ '^#[0-9A-F]{6}$'", name="ck_location_type_color"),
-        Index("ix_location_type_name", "name", "id"),
-        Index("ix_location_type_state_name", "active", "name", "id"),
+        Index("ix_location_type_owner_name", "workspace_id", "name", "id"),
+        Index("ix_location_type_owner_state_name", "workspace_id", "active", "name", "id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -189,6 +212,9 @@ class LocationType(Base):
     color: Mapped[str] = mapped_column(String(7))
     active: Mapped[bool] = mapped_column(default=True)
     revision: Mapped[UUID] = mapped_column(default=uuid4)
+    workspace_id: Mapped[UUID | None] = mapped_column(ForeignKey(
+        "network_workspaces.id", name="fk_location_type_workspace", onupdate="RESTRICT", ondelete="RESTRICT",
+    ))
 
 
-LocationType.display_identifier = column_property(duplicate_name_identifier(LocationType.__table__))
+LocationType.display_identifier = column_property(owned_name_identifier(LocationType.__table__))

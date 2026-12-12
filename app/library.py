@@ -16,11 +16,12 @@ from app.form_factor_query import (
 from app.library_access import effective_library_role
 from app.library_models import (
     ROLE_LEVEL, FormFactor, LibraryAssignment, LibraryRole, LocationType, Manufacturer, ModuleBayType, ModulePortType,
-    MountFamily, PortType, duplicate_name_identifier,
+    MountFamily, PortType, duplicate_name_identifier, owned_name_identifier,
 )
 from app.mount_type_query import MountOptionsQuery, MountRowsQuery, mount_options, mount_rows
 from app.port_type_query import (
-    NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, get_port_type, query_options, query_rows,
+    NAME_LIMIT, PAGE_SIZES, OptionsPage, OptionsQuery, RowsQuery, get_owned_definition, get_port_type,
+    query_options, query_rows,
 )
 from app.transceiver_models import TransceiverDraft, TransceiverRevision, TransceiverTemplate
 from app.transceiver_query import (
@@ -35,7 +36,7 @@ from app.transceivers import (
     TransceiverOutcome, apply_transceiver_change, definition_in_use, draft_document,
     revision_document, revisions_for, template_summary,
 )
-from app.workspaces import PORT_TYPE_AUDIT_KIND, own_event
+from app.workspaces import CATALOG_AUDIT_KIND, PORT_TYPE_AUDIT_KIND, own_event
 
 router = APIRouter(prefix="/auth/library")
 AUDIT_KIND = "library_change"
@@ -486,7 +487,7 @@ def record_library_change(
                 raise Denied("intent_conflict", 409, actor)
             return recorded_outcome(event)
         workspace_event = own_event(db, actor, change.operation_id)
-        if workspace_event is not None and workspace_event.kind == PORT_TYPE_AUDIT_KIND:
+        if workspace_event is not None and workspace_event.kind in (PORT_TYPE_AUDIT_KIND, CATALOG_AUDIT_KIND):
             raise Denied("intent_conflict", 409, actor)
 
         if isinstance(change, Assign):
@@ -496,13 +497,13 @@ def record_library_change(
         elif catalog == "form-factors":
             outcome, before, after = apply_form_change(db, change)
         elif catalog == "location-types":
-            outcome, before, after = apply_location_type_change(db, change)
+            outcome, before, after = apply_location_type_change(db, change, workspace_id=None)
         elif catalog == "manufacturers":
-            outcome, before, after = apply_manufacturer_change(db, change)
+            outcome, before, after = apply_manufacturer_change(db, change, workspace_id=None)
         elif catalog == TRANSCEIVER_CATALOG:
             outcome, before, after = apply_transceiver_change(db, change)
         elif catalog is not None:
-            outcome, before, after = apply_mount_change(db, MOUNT_MODELS[catalog], change)
+            outcome, before, after = apply_mount_change(db, MOUNT_MODELS[catalog], change, workspace_id=None)
         else:
             outcome, before, after = apply_port_change(db, change, workspace_id=None)
         target = change.group_id if isinstance(change, Assign) else getattr(change, "id", outcome.id)
@@ -525,12 +526,14 @@ def mount_facts(row: ModulePortType | ModuleBayType) -> dict:
     return MountTypeDocument.model_validate(row).model_dump(mode="json")
 
 
-def apply_mount_change(db: Session, model: type[ModulePortType] | type[ModuleBayType], change: MountChange):
+def apply_mount_change(
+    db: Session, model: type[ModulePortType] | type[ModuleBayType], change: MountChange, *, workspace_id: UUID | None,
+):
     if isinstance(change, MountCreate):
-        row = model(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
+        row = model(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4(), workspace_id=workspace_id)
         db.add(row)
         return Outcome(status="applied", id=row.id, action=change.action), None, mount_facts(row)
-    row = db.get(model, change.id, with_for_update=True)
+    row = get_owned_definition(db, model, change.id, workspace_id=workspace_id, lock="update")
     if row is None:
         return Outcome(status="missing_target"), None, None
     before = mount_facts(row)
@@ -584,12 +587,12 @@ def location_type_facts(row: LocationType) -> dict:
     }
 
 
-def apply_location_type_change(db: Session, change: MountChange):
+def apply_location_type_change(db: Session, change: MountChange, *, workspace_id: UUID | None):
     if isinstance(change, MountCreate):
-        row = LocationType(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
+        row = LocationType(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4(), workspace_id=workspace_id)
         db.add(row)
         return Outcome(status="applied", id=row.id, action=change.action), None, location_type_facts(row)
-    row = db.get(LocationType, change.id, with_for_update=True)
+    row = get_owned_definition(db, LocationType, change.id, workspace_id=workspace_id, lock="update")
     if row is None:
         return Outcome(status="missing_target"), None, None
     before = location_type_facts(row)
@@ -650,12 +653,12 @@ def manufacturer_facts(row: Manufacturer) -> dict:
     return ManufacturerDocument.model_validate(row).model_dump(mode="json", exclude={"display_identifier"})
 
 
-def apply_manufacturer_change(db: Session, change: ManufacturerChange):
+def apply_manufacturer_change(db: Session, change: ManufacturerChange, *, workspace_id: UUID | None):
     if isinstance(change, ManufacturerCreate):
-        row = Manufacturer(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4())
+        row = Manufacturer(**change.data.model_dump(), id=uuid4(), active=True, revision=uuid4(), workspace_id=workspace_id)
         db.add(row)
         return Outcome(status="applied", id=row.id, action=change.action), None, manufacturer_facts(row)
-    row = db.get(Manufacturer, change.id, with_for_update=True)
+    row = get_owned_definition(db, Manufacturer, change.id, workspace_id=workspace_id, lock="update")
     if row is None:
         return Outcome(status="missing_target"), None, None
     before = manufacturer_facts(row)
@@ -663,6 +666,9 @@ def apply_manufacturer_change(db: Session, change: ManufacturerChange):
         return conflict, before, before
     outcome = Outcome(status="applied", id=row.id, action=change.action)
     if change.action == "delete":
+        if workspace_id is not None:
+            db.delete(row)
+            return outcome, before, None
         references = select(TransceiverTemplate.id).where(TransceiverTemplate.manufacturer_id == row.id)
         if db.scalar(select(references.exists())):
             return Outcome(status="definition_in_use"), before, before
@@ -726,7 +732,7 @@ def list_mount_families(request: Request, source: Source, query: MountRowsQuery)
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        rows, total, page, has_any, duplicate_names = mount_rows(db, MountFamily, query)
+        rows, total, page, has_any, duplicate_names = mount_rows(db, MountFamily, query, workspace_id=None)
         return MountFamilyPage(items=[MountFamilyDocument.model_validate(row) for row in rows],
                                total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
 
@@ -736,7 +742,7 @@ def list_mount_family_options(request: Request, source: Source, query: MountOpti
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        return mount_options(db, MountFamily, query)
+        return mount_options(db, MountFamily, query, workspace_id=None)
 
 
 @router.get("/mount-families/selector")
@@ -819,9 +825,13 @@ def list_location_types(request: Request, source: Source, query: MountRowsQuery)
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        rows, total, page, has_any, duplicates = mount_rows(db, LocationType, query)
-        return LocationTypePage(items=[LocationTypeDocument.model_validate(row) for row in rows],
-                                total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicates)
+        return location_type_page(db, query, workspace_id=None)
+
+
+def location_type_page(db: Session, query: MountRowsQuery, *, workspace_id: UUID | None) -> LocationTypePage:
+    rows, total, page, has_any, duplicates = mount_rows(db, LocationType, query, workspace_id=workspace_id)
+    return LocationTypePage(items=[LocationTypeDocument.model_validate(row) for row in rows],
+                            total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicates)
 
 
 @router.post("/location-types/options")
@@ -829,7 +839,7 @@ def list_location_options(request: Request, source: Source, query: MountOptionsQ
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        return mount_options(db, LocationType, query)
+        return mount_options(db, LocationType, query, workspace_id=None)
 
 
 @router.get("/location-types/{location_type_id}")
@@ -837,7 +847,7 @@ def read_location_type(request: Request, source: Source, location_type_id: UUID)
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        row = db.get(LocationType, location_type_id)
+        row = get_owned_definition(db, LocationType, location_type_id, workspace_id=None)
         if row is None:
             raise Denied("location_type_missing", 404, actor)
         return LocationTypeDocument.model_validate(row)
@@ -888,7 +898,7 @@ def transceiver_definition_query(model):
         return select(model.id, model.name, model.active, model.medium, model.members,
                       port_display_identifier().label("display_identifier")).where(model.workspace_id.is_(None))
     return select(model.id, model.name, model.active,
-                  duplicate_name_identifier(model.__table__).label("display_identifier"))
+                  owned_name_identifier(model.__table__).label("display_identifier")).where(model.workspace_id.is_(None))
 
 
 def library_selector_page(db: Session, actor: SignedIn, model, q: str, cursor: str | None) -> TransceiverSelectorPage:
@@ -963,7 +973,8 @@ def read_transceiver(request: Request, source: Source, template_id: UUID) -> Tra
                    transceiver_definition_snapshot(ModulePortType, revision, "module_port_type_id"))
             .select_from(TransceiverTemplate)
             .outerjoin(latest, true()).outerjoin(TransceiverDraft, TransceiverDraft.template_id == TransceiverTemplate.id)
-            .outerjoin(Manufacturer, Manufacturer.id == TransceiverTemplate.manufacturer_id)
+            .outerjoin(Manufacturer, (Manufacturer.id == TransceiverTemplate.manufacturer_id)
+                       & Manufacturer.workspace_id.is_(None))
             .where(TransceiverTemplate.id == template_id),
         ).one_or_none()
         if row is None:
@@ -1064,9 +1075,13 @@ def list_manufacturers(request: Request, source: Source, query: MountRowsQuery) 
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        rows, total, page, has_any, duplicate_names = mount_rows(db, Manufacturer, query)
-        return ManufacturerPage(items=[ManufacturerDocument.model_validate(row) for row in rows],
-                                total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
+        return manufacturer_page(db, query, workspace_id=None)
+
+
+def manufacturer_page(db: Session, query: MountRowsQuery, *, workspace_id: UUID | None) -> ManufacturerPage:
+    rows, total, page, has_any, duplicate_names = mount_rows(db, Manufacturer, query, workspace_id=workspace_id)
+    return ManufacturerPage(items=[ManufacturerDocument.model_validate(row) for row in rows],
+                            total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
 
 
 @router.post("/manufacturers/options")
@@ -1074,7 +1089,7 @@ def list_manufacturer_options(request: Request, source: Source, query: MountOpti
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        return mount_options(db, Manufacturer, query)
+        return mount_options(db, Manufacturer, query, workspace_id=None)
 
 
 @router.get("/manufacturers/selector")
@@ -1094,7 +1109,7 @@ def read_manufacturer(request: Request, source: Source, manufacturer_id: UUID) -
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        row = db.get(Manufacturer, manufacturer_id)
+        row = get_owned_definition(db, Manufacturer, manufacturer_id, workspace_id=None)
         if row is None:
             raise Denied("record_missing", 404, actor)
         return ManufacturerDocument.model_validate(row)
@@ -1126,7 +1141,7 @@ def read_manufacturer_uses(
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        if db.get(Manufacturer, manufacturer_id, with_for_update={"read": True, "key_share": True}) is None:
+        if get_owned_definition(db, Manufacturer, manufacturer_id, workspace_id=None, lock="key_share") is None:
             raise Denied("record_missing", 404, actor)
         template = TransceiverTemplate
         statement = select(template.id, template.name, template.model, template.active,
@@ -1151,7 +1166,7 @@ def read_definition_transceivers(
         if kind == "port-types":
             definition = get_port_type(db, definition_id, workspace_id=None, lock="key_share")
         else:
-            definition = db.get(ModulePortType, definition_id, with_for_update={"read": True, "key_share": True})
+            definition = get_owned_definition(db, ModulePortType, definition_id, workspace_id=None, lock="key_share")
         if definition is None:
             raise Denied("record_missing", 404, actor)
         return transceiver_use_page(db, kind, definition_id, construction_cursor(cursor, actor))
@@ -1162,9 +1177,14 @@ def list_mount_types(request: Request, source: Source, catalog: MountCatalog, qu
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        rows, total, page, has_any, duplicate_names = mount_rows(db, MOUNT_MODELS[catalog], query)
-        return MountTypePage(items=[MountTypeDocument.model_validate(row) for row in rows],
-                             total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
+        return mount_type_page(db, MOUNT_MODELS[catalog], query, workspace_id=None)
+
+
+def mount_type_page(db: Session, model: type[ModulePortType] | type[ModuleBayType], query: MountRowsQuery, *,
+                    workspace_id: UUID | None) -> MountTypePage:
+    rows, total, page, has_any, duplicate_names = mount_rows(db, model, query, workspace_id=workspace_id)
+    return MountTypePage(items=[MountTypeDocument.model_validate(row) for row in rows],
+                         total=total, page=page, size=query.size, has_any=has_any, duplicate_names=duplicate_names)
 
 
 @router.post("/{catalog}/options")
@@ -1173,7 +1193,7 @@ def list_mount_type_options(request: Request, source: Source, catalog: MountCata
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        return mount_options(db, MOUNT_MODELS[catalog], query)
+        return mount_options(db, MOUNT_MODELS[catalog], query, workspace_id=None)
 
 
 @router.get("/{catalog}/{mount_type_id}")
@@ -1181,7 +1201,7 @@ def read_mount_type(request: Request, source: Source, catalog: MountCatalog, mou
     with Session(request.app.state.auth_engine) as db, db.begin():
         actor = context_actor(db, request, record_activity=False)
         require_role(db, actor)
-        row = db.get(MOUNT_MODELS[catalog], mount_type_id)
+        row = get_owned_definition(db, MOUNT_MODELS[catalog], mount_type_id, workspace_id=None)
         if row is None:
             raise Denied("mount_type_missing", 404, actor)
         return MountTypeDocument.model_validate(row)

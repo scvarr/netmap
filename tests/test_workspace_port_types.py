@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from app import workspace_assignments, workspace_port_types, workspaces
+from app import workspace_assignments, workspace_catalog_operations, workspace_port_types, workspaces
 from app.auth_models import ADMIN_GROUP_ID
 from test_local_auth import (
     LIBRARY, PORT_DATA, PORT_LIST, WORKSPACES, admin, assignment_command, assignment_revision, browser, command,
@@ -93,13 +93,11 @@ def test_g2_0022_preserves_existing_workspaces_library_and_transceiver_links(tra
             "security_audit": (),
         }
         before = {table: records(db, table) for table in tables}
-        migrate(env, "head")
+        migrate(env, "g2_0022")
         assert scalar(db, "SELECT version_num FROM alembic_version") == "g2_0022"
         assert {table: records(db, table, *added) for table, added in tables.items()} == before
         assert scalar(db, "SELECT count(*) FROM port_types WHERE workspace_id IS NOT NULL OR NOT shared") == 0
         assert scalar(db, "SELECT port_type_shared FROM transceiver_drafts WHERE template_id = :id", id=template_id(1))
-        checked = command("alembic", "check", changes=env)
-        assert checked.returncode == 0, checked.stdout + checked.stderr
 
 
 def test_catalogs_are_closed_in_lists_options_cards_and_common_transceivers(engine):
@@ -366,7 +364,7 @@ def test_concurrent_intents_follow_workspace_and_access_lock_order(engine, monke
         payload = intent(scope, data=PORT_DATA)
         entered, release, waiting = Event(), Event(), Event()
         pids = {}
-        actor_original = workspace_port_types.context_actor
+        actor_original = workspace_catalog_operations.context_actor
 
         def capture_actor(db, request, **options):
             if entered.is_set():
@@ -381,13 +379,13 @@ def test_concurrent_intents_follow_workspace_and_access_lock_order(engine, monke
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             if transition == "archive-restore":
-                actual_guard = workspace_port_types.require_engineering_write
+                actual_guard = workspace_catalog_operations.require_engineering_write
 
                 def hold_old_intent(db, *args):
                     hold(db)
                     return actual_guard(db, *args)
 
-                monkeypatch.setattr(workspace_port_types, "require_engineering_write", hold_old_intent)
+                monkeypatch.setattr(workspace_catalog_operations, "require_engineering_write", hold_old_intent)
                 pending = pool.submit(submit, editor, scope, payload)
                 try:
                     assert entered.wait(5)
@@ -403,7 +401,7 @@ def test_concurrent_intents_follow_workspace_and_access_lock_order(engine, monke
                     receipt(editor, scope, payload), "lifecycle_conflict",
                 )
             else:
-                monkeypatch.setattr(workspace_port_types, "context_actor", capture_actor)
+                monkeypatch.setattr(workspace_catalog_operations, "context_actor", capture_actor)
                 if transition == "archive":
                     get_workspace = workspaces.get_workspace
 

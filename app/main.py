@@ -18,6 +18,7 @@ from app.local_administration import router as administration_router
 from app.library import router as library_router
 from app.user_settings import router as settings_router
 from app.workspace_assignments import router as workspace_assignments_router
+from app.workspace_catalogs import router as workspace_catalogs_router
 from app.workspace_port_types import router as workspace_port_types_router
 from app.workspaces import router as workspaces_router
 
@@ -50,6 +51,7 @@ app.include_router(administration_router)
 app.include_router(workspaces_router)
 app.include_router(workspace_assignments_router)
 app.include_router(workspace_port_types_router)
+app.include_router(workspace_catalogs_router)
 app.include_router(library_router)
 
 

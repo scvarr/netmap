@@ -3,8 +3,9 @@
 ## CURRENT
 
 **G2 · L1 PRODUCT COMPLETE — OPEN. R02 — OPEN. T-05 — OPEN.**
-Принятая граница реализации в `main` — R02-03D на
-`7ff6ed922cc76cc1fd2ede9f52536602e9aad984`. Текущая ревизия Alembic — `g2_0021`.
+Принятая граница реализации в `main` — R02-04.1A на
+`1dded74f8fc5cd1630cdebcf2253e92d29f39bb6` с ревизией `g2_0022`.
+R02-04.1B — **IMPLEMENTED** на `g2_0023`. Внешняя приёмка впереди.
 
 **R01 · Основание, Workspace и доступ — CLOSED/ACCEPTED.** Срез R01
 завершён на `g2_0009`. [Итоговая сверка R01-DOCS-03](https://github.com/scvarr/netmap/commit/3e6e478c47af0f2ce245cd8f023c02c49dfdf119).
@@ -28,10 +29,11 @@
 R02-DOCS-00 и FN-065 закреплены на принятой границе документации.
 [Коммит сверки](https://github.com/scvarr/netmap/commit/43be4d2967b9e158c0885035bb95def770185e85).
 
-CURRENT содержит общую библиотеку R02-01–03 и защищённые Workspace R01.
-Локальных предметных определений, их независимого копирования,
-предварительного наполнения и публикации из Workspace в общей библиотеке
-в принятой реализации пока нет.
+Принятая реализация содержит общую библиотеку R02-01–03, защищённые
+Workspace R01 и локальный PortType R02-04.1A. R02-04.1B добавляет локальные
+ModulePortType, ModuleBayType, LocationType и Manufacturer и замыкает
+связи общих трансиверов в библиотеке.
+[Реализованное владение](contracts/03-catalogs.md#локальные-справочники-r02-041b).
 
 ### Принятые этапы R02
 
@@ -48,6 +50,7 @@ CURRENT содержит общую библиотеку R02-01–03 и защи
 | R02-03C | CLOSED/ACCEPTED | Архивирование, разархивирование, удаление библиотечного шаблона, отмена редактирования и просмотр зависимостей. [Контракт](contracts/03-catalogs.md#жизненный-цикл-трансиверов-r02-03c) · [Ручная приёмка R02-03A/B/C](r02/transceiver-lifecycle-acceptance.md). |
 | R02-03M | CLOSED/ACCEPTED | Общий справочник производителей и необязательная ссылка в метаданных трансивера. [Контракт](contracts/03-catalogs.md#производители-r02-03m) · [Итоговый коммит](https://github.com/scvarr/netmap/commit/5603b5d0f873c5c306ce6a8cf81412d2ccb9e644). |
 | R02-03D | CLOSED/ACCEPTED | Стартовые публикации 20 моделей D-Link, Huawei, Lenovo и Cisco через `g2_0021`. [Реестр](r02/transceiver-seed-presets.md) · [Итоговый коммит](https://github.com/scvarr/netmap/commit/7ff6ed922cc76cc1fd2ede9f52536602e9aad984). |
+| R02-04.1A | CLOSED/ACCEPTED | Локальный PortType и ограничение физических ссылок общих трансиверов через `g2_0022`. [Контракт](contracts/03-catalogs.md#владение-porttype-r02-041a). |
 
 ## Исторический G1
 

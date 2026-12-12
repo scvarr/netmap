@@ -1,4 +1,5 @@
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import case
@@ -57,15 +58,22 @@ class MountOptionsQuery(MountCriteria):
         return self
 
 
-def mount_rows(db: Session, model: MountModel, query: MountRowsQuery):
+def mount_scope(model: MountModel, workspace_id: UUID | None) -> tuple:
+    return () if model is MountFamily else (model.workspace_id == workspace_id,)
+
+
+def mount_rows(db: Session, model: MountModel, query: MountRowsQuery, *, workspace_id: UUID | None):
     sort = natural_name(model) if query.sort == "name" else model.active.is_(False)
-    return named_catalog_page(db, model, tuple(query.conditions(model)), sort, query.direction, query.page, query.size)
+    return named_catalog_page(
+        db, model, tuple(query.conditions(model)), sort, query.direction, query.page, query.size,
+        scope=mount_scope(model, workspace_id),
+    )
 
 
-def mount_options(db: Session, model: MountModel, query: MountOptionsQuery) -> OptionsPage:
+def mount_options(db: Session, model: MountModel, query: MountOptionsQuery, *, workspace_id: UUID | None) -> OptionsPage:
     state = query.column == "state"
     field = model.active if state else model.name
-    conditions = list(query.conditions(model, query.column))
+    conditions = [*mount_scope(model, workspace_id), *query.conditions(model, query.column)]
     if query.search.strip():
         label = case((model.active, "active"), else_="archived") if state else model.name
         conditions.append(label.icontains(query.search.strip(), autoescape=True))
