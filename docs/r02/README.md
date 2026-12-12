@@ -1,12 +1,12 @@
 # R02 · предметные справочники и конструкторы
 
-**12.12.2026.** R01, R02-01, FN-064, R02-02A/B/C/D, R02-03A/B/C/M/D, R02-DOCS-00, R02-04-DOCS, R02-04.1A — CLOSED/ACCEPTED. R02, G2, T-05 — OPEN. HEAD main и функциональная граница: `1dded74f8fc5cd1630cdebcf2253e92d29f39bb6`; схема g2_0022 (head), применение в рабочем окружении подтверждено выводом пользователя. FN-065 закреплён в AGENTS.md. Предыдущие remote-ветки документационных этапов отсутствуют. Удаление feat/r02-04-1a-port-type-ownership и пересборка GitNexus ожидаются.
+**12.12.2026.** R01, R02-01, FN-064, R02-02A/B/C/D, R02-03A/B/C/M/D, R02-DOCS-00, R02-04-DOCS, R02-04.1A — CLOSED/ACCEPTED. R02, G2, T-05 — OPEN. HEAD main и функциональная граница: `1dded74f8fc5cd1630cdebcf2253e92d29f39bb6`; схема g2_0022 (head), применение в рабочем окружении подтверждено выводом пользователя. FN-065 закреплён в AGENTS.md. Предыдущие remote-ветки документационных этапов отсутствуют. Удалённая feat/r02-04-1a-port-type-ownership отсутствует; локальное обслуживание и GitNexus подтверждены пользователем.
 
 ## Активный срез
 
 **R02-04-DOCS CLOSED/ACCEPTED:** [итог](https://github.com/scvarr/netmap/commit/d581e9709a3ed6b2231eb9587ac18673f55d6938). Автономность Workspace закреплена в main. [Согласованное направление архитектуры и UX](R02-04.md). [Новая последовательность R02-04.1–6](https://github.com/scvarr/netmap/blob/main/docs/BACKLOG.md#r02-04--автономное-владение).
 
-**R02-04.1A CLOSED/ACCEPTED:** [итог](https://github.com/scvarr/netmap/commit/1dded74f8fc5cd1630cdebcf2253e92d29f39bb6), merge подтверждён. [Контракт и результат](R02-04.md#r02-041a--ownership-foundation--porttype). Следующий .1B NOT STARTED: ModulePortType, ModuleBayType, LocationType, Manufacturer; детальный контракт согласовать до ветки. Затем .1C (MountFamily/FormFactor). Не начинать .2/.3/UI/.5/.6. UX-направление согласовано, нормативное закрепление и реализация в будущем UI-срезе перед локальными интерфейсами.
+**R02-04.1A CLOSED/ACCEPTED:** [итог](https://github.com/scvarr/netmap/commit/1dded74f8fc5cd1630cdebcf2253e92d29f39bb6), merge подтверждён. [Контракт и результат](R02-04.md#r02-041a--ownership-foundation--porttype). **R02-04.1B CONTRACT AGREED · NOT STARTED:** [границы](R02-04.md#r02-041b--independent-catalogs); ModulePortType, ModuleBayType, LocationType, Manufacturer. Предлагаемая рабочая ветка `feat/r02-04-1b-independent-catalogs`, создание ещё не подтверждено. Затем .1C (MountFamily/FormFactor). Не начинать .2/.3/UI/.5/.6. UX-направление согласовано, нормативное закрепление и реализация в будущем UI-срезе перед локальными интерфейсами.
 
 ## Оставшиеся направления
 
